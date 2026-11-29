@@ -1,19 +1,14 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
+import '../../models/staff_data.dart';
+import '../../services/ingredient_service.dart' show ServiceException;
+import '../../services/staff_service.dart';
 import '../partials/bottom_nav.dart';
 import '../partials/colors.dart';
 import '../partials/header.dart';
 import 'tambah_staff.dart';
-
-// ============================ MODEL (DUMMY) ============================
-const kRoleStaff = ['Purchasing', 'Kitchen Staff', 'Staff Kasir'];
-
-class Staff {
-  final String nama, email, peran;
-  final DateTime dibuat;
-  bool aktif;
-  Staff(this.nama, this.email, this.peran, this.dibuat, {this.aktif = true});
-}
 
 const _bulan = [
   'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli',
@@ -33,35 +28,69 @@ class DaftarStaffPage extends StatefulWidget {
 }
 
 class _DaftarStaffPageState extends State<DaftarStaffPage> {
-  final List<Staff> _staff = [
-    Staff('Purchasing 1', 'purchasing@gmail.com', 'Purchasing', DateTime(2025, 11, 27)),
-    Staff('Purchasing 1', 'purchasing@gmail.com', 'Purchasing', DateTime(2025, 11, 27), aktif: false),
-    Staff('Kitchen 1', 'kitchen@gmail.com', 'Kitchen Staff', DateTime(2025, 11, 27)),
-    Staff('Kasir 1', 'kasir@gmail.com', 'Staff Kasir', DateTime(2025, 11, 27)),
-  ];
+  List<StaffData> _staff = [];
+  bool _loading = true;
+  String? _error;
+  StreamSubscription<List<StaffData>>? _sub;
   int _role = 0;
   String _q = '';
 
-  Future<void> _tambah() async {
-    final s = await Navigator.push<Staff>(
-        context, MaterialPageRoute(builder: (_) => const TambahStaffPage()));
-    if (s == null || !mounted) return;
-    setState(() {
-      _staff.insert(0, s);
-      _role = kRoleStaff.indexOf(s.peran);
-    });
-    ScaffoldMessenger.of(context)
-        .showSnackBar(const SnackBar(content: Text('Akun staff berhasil ditambahkan')));
+  @override
+  void initState() {
+    super.initState();
+    _sub = StaffService.instance.watchAll().listen(
+          (list) {
+        if (!mounted) return;
+        setState(() {
+          _staff = list;
+          _loading = false;
+          _error = null;
+        });
+      },
+      onError: (e) {
+        debugPrint('staff watchAll error: $e');
+        if (!mounted) return;
+        setState(() {
+          _loading = false;
+          _error = 'Gagal memuat data staff.';
+        });
+      },
+    );
   }
 
-  Future<bool> _konfirmasi(Staff s) async {
+  @override
+  void dispose() {
+    _sub?.cancel();
+    super.dispose();
+  }
+
+  void _pesan(String teks) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(teks)));
+  }
+
+  Future<void> _tambah() async {
+    final role = await Navigator.push<String>(
+        context, MaterialPageRoute(builder: (_) => const TambahStaffPage()));
+    if (role == null || !mounted) return;
+    final i = kStaffRoles.indexWhere((r) => r.key == role);
+    if (i >= 0) setState(() => _role = i);
+    _pesan('Akun staff berhasil ditambahkan');
+  }
+
+  Future<bool> _konfirmasi(StaffData s) async {
     final ok = await showDialog<bool>(
       context: context,
-      builder: (_) => _StatusDialog(nama: s.nama, aktifkan: !s.aktif),
+      builder: (_) => _StatusDialog(nama: s.name, aktifkan: !s.isActive),
     );
     if (ok == true) {
-      // TODO FE: kirim perubahan status ke API
-      setState(() => s.aktif = !s.aktif);
+      try {
+        await StaffService.instance.setActive(s.uid, !s.isActive);
+      } on ServiceException catch (e) {
+        _pesan(e.message);
+      }
     }
     return false; // item tidak dihapus dari list, hanya status berubah
   }
@@ -70,8 +99,8 @@ class _DaftarStaffPageState extends State<DaftarStaffPage> {
   Widget build(BuildContext context) {
     final list = _staff
         .where((s) =>
-            s.peran == kRoleStaff[_role] &&
-            s.nama.toLowerCase().contains(_q.toLowerCase()))
+    s.role == kStaffRoles[_role].key &&
+        s.name.toLowerCase().contains(_q.toLowerCase()))
         .toList();
 
     return Scaffold(
@@ -112,7 +141,7 @@ class _DaftarStaffPageState extends State<DaftarStaffPage> {
             child: ListView.separated(
               padding: const EdgeInsets.symmetric(horizontal: 25),
               scrollDirection: Axis.horizontal,
-              itemCount: kRoleStaff.length,
+              itemCount: kStaffRoles.length,
               separatorBuilder: (_, __) => const SizedBox(width: 8),
               itemBuilder: (_, i) => GestureDetector(
                 onTap: () => setState(() => _role = i),
@@ -123,7 +152,7 @@ class _DaftarStaffPageState extends State<DaftarStaffPage> {
                     color: i == _role ? AppColors.barDark : AppColors.filterRowBg,
                     borderRadius: BorderRadius.circular(8),
                   ),
-                  child: Text(kRoleStaff[i],
+                  child: Text(kStaffRoles[i].label,
                       style: _t(13, FontWeight.w600,
                           i == _role ? Colors.white : AppColors.sectionTitle)),
                 ),
@@ -131,18 +160,7 @@ class _DaftarStaffPageState extends State<DaftarStaffPage> {
             ),
           ),
           const SizedBox(height: 8),
-          Expanded(
-            child: list.isEmpty
-                ? Center(
-                    child: Text('Staff tidak ditemukan',
-                        style: _t(14, FontWeight.w400, AppColors.mutedText)))
-                : ListView.builder(
-                    padding: const EdgeInsets.only(bottom: 90),
-                    itemCount: list.length,
-                    itemBuilder: (_, i) => _StaffTile(
-                        staff: list[i], onSwipe: () => _konfirmasi(list[i])),
-                  ),
-          ),
+          Expanded(child: _buildBody(list)),
         ],
       ),
       floatingActionButton: SizedBox(
@@ -159,19 +177,39 @@ class _DaftarStaffPageState extends State<DaftarStaffPage> {
       bottomNavigationBar: const OwnerBottomNav(currentIndex: 3),
     );
   }
+
+  Widget _buildBody(List<StaffData> list) {
+    if (_loading) {
+      return const Center(child: CircularProgressIndicator(color: AppColors.orangeAccent));
+    }
+    if (_error != null) {
+      return Center(child: Text(_error!, style: _t(14, FontWeight.w400, AppColors.mutedText)));
+    }
+    if (list.isEmpty) {
+      return Center(
+          child: Text(_staff.isEmpty ? 'Belum ada akun staff' : 'Staff tidak ditemukan',
+              style: _t(14, FontWeight.w400, AppColors.mutedText)));
+    }
+    return ListView.builder(
+      padding: const EdgeInsets.only(bottom: 90),
+      itemCount: list.length,
+      itemBuilder: (_, i) =>
+          _StaffTile(staff: list[i], onSwipe: () => _konfirmasi(list[i])),
+    );
+  }
 }
 
 // ============================ ITEM ============================
 class _StaffTile extends StatelessWidget {
-  final Staff staff;
+  final StaffData staff;
   final Future<bool> Function() onSwipe;
   const _StaffTile({required this.staff, required this.onSwipe});
 
   @override
   Widget build(BuildContext context) {
-    final aktif = staff.aktif;
+    final aktif = staff.isActive;
     return Dismissible(
-      key: ObjectKey(staff),
+      key: ValueKey(staff.uid),
       direction: DismissDirection.endToStart,
       dismissThresholds: const {DismissDirection.endToStart: 0.25},
       confirmDismiss: (_) => onSwipe(),
@@ -206,10 +244,10 @@ class _StaffTile extends StatelessWidget {
             const SizedBox(width: 12),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(staff.nama, style: _t(14, FontWeight.w600, AppColors.textDark)),
+                Text(staff.name, style: _t(14, FontWeight.w600, AppColors.textDark)),
                 Text(staff.email, style: _t(11, FontWeight.w400, AppColors.neutralText)),
                 const SizedBox(height: 2),
-                Text('Dibuat pada ${_tgl(staff.dibuat)}',
+                Text('Dibuat pada ${_tgl(staff.createdAt)}',
                     style: _t(11, FontWeight.w500, AppColors.accent)),
               ]),
             ),
