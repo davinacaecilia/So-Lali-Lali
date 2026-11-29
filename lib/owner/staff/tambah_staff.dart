@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../../models/staff_data.dart';
+import '../../services/ingredient_service.dart' show ServiceException;
+import '../../services/staff_service.dart';
 import '../partials/colors.dart';
-import 'daftar_staff.dart';
 
 TextStyle _t(double s, FontWeight w, Color c, {double? h}) =>
     TextStyle(fontFamily: kFont, fontSize: s, fontWeight: w, color: c, height: h);
@@ -18,8 +20,9 @@ class _TambahStaffPageState extends State<TambahStaffPage> {
   final _email = TextEditingController();
   final _pass = TextEditingController();
   final _konf = TextEditingController();
-  String? _peran;
+  String? _peran; // kunci peran
   String? _err;
+  bool _saving = false;
 
   @override
   void dispose() {
@@ -29,7 +32,8 @@ class _TambahStaffPageState extends State<TambahStaffPage> {
     super.dispose();
   }
 
-  void _submit() {
+  Future<void> _submit() async {
+    if (_saving) return;
     String? e;
     if (_peran == null || _nama.text.trim().isEmpty || _email.text.trim().isEmpty ||
         _pass.text.isEmpty || _konf.text.isEmpty) {
@@ -43,9 +47,21 @@ class _TambahStaffPageState extends State<TambahStaffPage> {
     }
     setState(() => _err = e);
     if (e != null) return;
-    // TODO FE: kirim ke API (password tidak disimpan di sisi aplikasi)
-    Navigator.pop(context,
-        Staff(_nama.text.trim(), _email.text.trim(), _peran!, DateTime.now()));
+
+    setState(() => _saving = true);
+    try {
+      await StaffService.instance.addStaff(
+        name: _nama.text,
+        email: _email.text,
+        password: _pass.text,
+        role: _peran!,
+      );
+      if (mounted) Navigator.pop(context, _peran); // kembalikan kunci peran
+    } on ServiceException catch (ex) {
+      if (mounted) setState(() => _err = ex.message);
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
   }
 
   @override
@@ -66,12 +82,11 @@ class _TambahStaffPageState extends State<TambahStaffPage> {
               Align(
                 alignment: Alignment.centerLeft,
                 child: InkWell(
-                  onTap: () => Navigator.maybePop(context),
+                  onTap: _saving ? null : () => Navigator.maybePop(context),
                   child: const Icon(Icons.arrow_back, color: AppColors.textDark, size: 24),
                 ),
               ),
-              Text('Tambahkan Akun Staff',
-                  style: _t(16, FontWeight.w600, AppColors.textDark)),
+              Text('Tambahkan Akun Staff', style: _t(16, FontWeight.w600, AppColors.textDark)),
             ]),
           ),
           Expanded(
@@ -91,7 +106,10 @@ class _TambahStaffPageState extends State<TambahStaffPage> {
                       icon: const Icon(Icons.keyboard_arrow_down, color: AppColors.brown),
                       style: _t(13, FontWeight.w500, AppColors.textDark),
                       dropdownColor: Colors.white,
-                      items: [for (final r in kRoleStaff) DropdownMenuItem(value: r, child: Text(r))],
+                      items: [
+                        for (final r in kStaffRoles)
+                          DropdownMenuItem(value: r.key, child: Text(r.label)),
+                      ],
                       onChanged: (v) => setState(() => _peran = v),
                     ),
                   ),
@@ -138,9 +156,16 @@ class _TambahStaffPageState extends State<TambahStaffPage> {
                     height: 48,
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
-                        color: AppColors.orangeAccent, borderRadius: BorderRadius.circular(8)),
-                    child: Text('Tambahkan Akun',
-                        style: _t(14, FontWeight.w600, Colors.white)),
+                        color: _saving
+                            ? AppColors.orangeAccent.withOpacity(0.6)
+                            : AppColors.orangeAccent,
+                        borderRadius: BorderRadius.circular(8)),
+                    child: _saving
+                        ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white))
+                        : Text('Tambahkan Akun', style: _t(14, FontWeight.w600, Colors.white)),
                   ),
                 ),
               ]),
@@ -152,21 +177,21 @@ class _TambahStaffPageState extends State<TambahStaffPage> {
   }
 
   BoxDecoration get _box => BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: AppColors.brown, width: 1),
-      );
+    color: Colors.white,
+    borderRadius: BorderRadius.circular(8),
+    border: Border.all(color: AppColors.brown, width: 1),
+  );
 
   Widget _label(String t) => Padding(
-        padding: const EdgeInsets.only(bottom: 6),
-        child: Row(children: [
-          Expanded(child: Text(t, style: _t(12, FontWeight.w700, AppColors.textDark))),
-          Text('*Wajib', style: _t(10, FontWeight.w500, AppColors.red)),
-        ]),
-      );
+    padding: const EdgeInsets.only(bottom: 6),
+    child: Row(children: [
+      Expanded(child: Text(t, style: _t(12, FontWeight.w700, AppColors.textDark))),
+      Text('*Wajib', style: _t(10, FontWeight.w500, AppColors.red)),
+    ]),
+  );
 
   Widget _field(TextEditingController c, String hint,
-          {bool obscure = false, TextInputType? type}) =>
+      {bool obscure = false, TextInputType? type}) =>
       Container(
         height: 48,
         padding: const EdgeInsets.symmetric(horizontal: 12),

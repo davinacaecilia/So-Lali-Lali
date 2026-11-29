@@ -25,12 +25,26 @@ class AuthService {
     switch (role) {
       case 'owner':
         return '/owner';
-      case 'kasir':
-        return '/kasir';
+      case 'purchasing':
+        return '/purchasing';
       case 'kitchen':
         return '/kitchen';
+      case 'cashier':
+        return '/kasir';
       default:
-        return '/home';
+        return '/login';
+    }
+  }
+
+  /// Route beranda untuk sesi yang sedang login.
+  /// null = belum login, atau akun tidak valid / nonaktif.
+  Future<String?> currentRoute() async {
+    final u = _auth.currentUser;
+    if (u == null) return null;
+    try {
+      return routeForRole(await _checkRole(u.uid));
+    } catch (_) {
+      return null;
     }
   }
 

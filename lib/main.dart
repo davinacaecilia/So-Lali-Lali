@@ -5,6 +5,7 @@ import 'firebase_options.dart';
 import 'owner/dashboard.dart';
 import 'kitchen/kitchen_screen.dart';
 import 'kasir/kasir_screen.dart';
+import 'purchasing/dashboard.dart';
 import 'owner/partials/colors.dart';
 
 import 'screen/splash.dart';
@@ -37,15 +38,22 @@ class MyApp extends StatelessWidget {
         scaffoldBackgroundColor: AppColors.background,
         useMaterial3: true,
       ),
-      home: const DashboardOwnerPage(),
-      // initialRoute: '/',
-      // routes: {
-      //   '/': (context) => const SplashScreen(),
-      //   '/login': (context) => const LoginScreen(),
-      //   '/daftar': (context) => const RegisterScreen(),
-      //   '/lupa-password': (context) => const ForgotPasswordScreen(),
-      //   '/verifikasi-akun': (context) => const VerifyEmailScreen(),
-      // },
+      // home: const DashboardOwnerPage(),
+      initialRoute: '/',
+      routes: {
+        '/': (context) => const SplashScreen(),
+        '/login': (context) => const LoginScreen(),
+        '/daftar': (context) => const RegisterScreen(),
+        '/lupa-password': (context) => const ForgotPasswordScreen(),
+        '/verifikasi-akun': (context) => const VerifyEmailScreen(),
+
+        // beranda per peran
+        '/owner': (context) => const DashboardOwnerPage(),
+        '/purchasing': (context) => const DashboardPurchasing(),
+        '/kitchen': (context) => const KitchenScreen(),
+        '/kasir': (context) => const KasirScreen(),
+        '/home': (context) => const HomeFrontendScreen(),
+      },
     );
   }
 }
