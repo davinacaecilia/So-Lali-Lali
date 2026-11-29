@@ -1,0 +1,320 @@
+import 'package:flutter/material.dart';
+
+import '../partials/bottom_nav.dart';
+import '../partials/colors.dart';
+import '../partials/header.dart';
+import 'tambah_staff.dart';
+
+// ============================ MODEL (DUMMY) ============================
+const kRoleStaff = ['Purchasing', 'Kitchen Staff', 'Staff Kasir'];
+
+class Staff {
+  final String nama, email, peran;
+  final DateTime dibuat;
+  bool aktif;
+  Staff(this.nama, this.email, this.peran, this.dibuat, {this.aktif = true});
+}
+
+const _bulan = [
+  'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli',
+  'Agustus', 'September', 'Oktober', 'November', 'Desember'
+];
+String _tgl(DateTime d) => '${d.day} ${_bulan[d.month - 1]} ${d.year}';
+
+TextStyle _t(double s, FontWeight w, Color c, {double? h}) =>
+    TextStyle(fontFamily: kFont, fontSize: s, fontWeight: w, color: c, height: h);
+
+// ============================ PAGE ============================
+class DaftarStaffPage extends StatefulWidget {
+  const DaftarStaffPage({super.key});
+
+  @override
+  State<DaftarStaffPage> createState() => _DaftarStaffPageState();
+}
+
+class _DaftarStaffPageState extends State<DaftarStaffPage> {
+  final List<Staff> _staff = [
+    Staff('Purchasing 1', 'purchasing@gmail.com', 'Purchasing', DateTime(2025, 11, 27)),
+    Staff('Purchasing 1', 'purchasing@gmail.com', 'Purchasing', DateTime(2025, 11, 27), aktif: false),
+    Staff('Kitchen 1', 'kitchen@gmail.com', 'Kitchen Staff', DateTime(2025, 11, 27)),
+    Staff('Kasir 1', 'kasir@gmail.com', 'Staff Kasir', DateTime(2025, 11, 27)),
+  ];
+  int _role = 0;
+  String _q = '';
+
+  Future<void> _tambah() async {
+    final s = await Navigator.push<Staff>(
+        context, MaterialPageRoute(builder: (_) => const TambahStaffPage()));
+    if (s == null || !mounted) return;
+    setState(() {
+      _staff.insert(0, s);
+      _role = kRoleStaff.indexOf(s.peran);
+    });
+    ScaffoldMessenger.of(context)
+        .showSnackBar(const SnackBar(content: Text('Akun staff berhasil ditambahkan')));
+  }
+
+  Future<bool> _konfirmasi(Staff s) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (_) => _StatusDialog(nama: s.nama, aktifkan: !s.aktif),
+    );
+    if (ok == true) {
+      // TODO FE: kirim perubahan status ke API
+      setState(() => s.aktif = !s.aktif);
+    }
+    return false; // item tidak dihapus dari list, hanya status berubah
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final list = _staff
+        .where((s) =>
+            s.peran == kRoleStaff[_role] &&
+            s.nama.toLowerCase().contains(_q.toLowerCase()))
+        .toList();
+
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      body: Column(
+        children: [
+          const DashboardHeader(),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(25, 18, 25, 10),
+            child: Container(
+              height: 44,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              decoration: BoxDecoration(
+                color: AppColors.fieldBg,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: AppColors.cardBorder),
+              ),
+              child: Row(children: [
+                const Icon(Icons.search, size: 20, color: AppColors.brown),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: TextField(
+                    onChanged: (v) => setState(() => _q = v),
+                    style: _t(14, FontWeight.w400, AppColors.textDark),
+                    decoration: InputDecoration(
+                      isDense: true,
+                      border: InputBorder.none,
+                      hintText: 'Cari staff',
+                      hintStyle: _t(14, FontWeight.w400, AppColors.mutedIcon),
+                    ),
+                  ),
+                ),
+              ]),
+            ),
+          ),
+          SizedBox(
+            height: 36,
+            child: ListView.separated(
+              padding: const EdgeInsets.symmetric(horizontal: 25),
+              scrollDirection: Axis.horizontal,
+              itemCount: kRoleStaff.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 8),
+              itemBuilder: (_, i) => GestureDetector(
+                onTap: () => setState(() => _role = i),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 18),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: i == _role ? AppColors.barDark : AppColors.filterRowBg,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(kRoleStaff[i],
+                      style: _t(13, FontWeight.w600,
+                          i == _role ? Colors.white : AppColors.sectionTitle)),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Expanded(
+            child: list.isEmpty
+                ? Center(
+                    child: Text('Staff tidak ditemukan',
+                        style: _t(14, FontWeight.w400, AppColors.mutedText)))
+                : ListView.builder(
+                    padding: const EdgeInsets.only(bottom: 90),
+                    itemCount: list.length,
+                    itemBuilder: (_, i) => _StaffTile(
+                        staff: list[i], onSwipe: () => _konfirmasi(list[i])),
+                  ),
+          ),
+        ],
+      ),
+      floatingActionButton: SizedBox(
+        width: 54,
+        height: 54,
+        child: FloatingActionButton(
+          onPressed: _tambah,
+          backgroundColor: AppColors.orangeAccent,
+          elevation: 3,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          child: const Icon(Icons.add, color: Colors.white, size: 26),
+        ),
+      ),
+      bottomNavigationBar: const OwnerBottomNav(currentIndex: 3),
+    );
+  }
+}
+
+// ============================ ITEM ============================
+class _StaffTile extends StatelessWidget {
+  final Staff staff;
+  final Future<bool> Function() onSwipe;
+  const _StaffTile({required this.staff, required this.onSwipe});
+
+  @override
+  Widget build(BuildContext context) {
+    final aktif = staff.aktif;
+    return Dismissible(
+      key: ObjectKey(staff),
+      direction: DismissDirection.endToStart,
+      dismissThresholds: const {DismissDirection.endToStart: 0.25},
+      confirmDismiss: (_) => onSwipe(),
+      background: const SizedBox.shrink(),
+      secondaryBackground: Container(
+        color: aktif ? const Color(0xFFD32F2F) : const Color(0xFFD8EFD6),
+        alignment: Alignment.centerRight,
+        padding: const EdgeInsets.only(right: 18),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Icon(aktif ? Icons.block : Icons.power_settings_new,
+              size: 26, color: aktif ? Colors.white : AppColors.green),
+          const SizedBox(height: 2),
+          Text(aktif ? 'Nonaktif' : 'Aktifkan',
+              style: _t(12, FontWeight.w600, aktif ? Colors.white : AppColors.green)),
+        ]),
+      ),
+      child: Container(
+        color: AppColors.background,
+        padding: const EdgeInsets.fromLTRB(25, 0, 25, 0),
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          decoration: const BoxDecoration(
+              border: Border(bottom: BorderSide(color: AppColors.navDivider))),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Container(
+              width: 48,
+              height: 48,
+              decoration: BoxDecoration(
+                  color: AppColors.iconBox, borderRadius: BorderRadius.circular(6)),
+              child: const Icon(Icons.person, color: AppColors.brownDark, size: 26),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(staff.nama, style: _t(14, FontWeight.w600, AppColors.textDark)),
+                Text(staff.email, style: _t(11, FontWeight.w400, AppColors.neutralText)),
+                const SizedBox(height: 2),
+                Text('Dibuat pada ${_tgl(staff.dibuat)}',
+                    style: _t(11, FontWeight.w500, AppColors.accent)),
+              ]),
+            ),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+              decoration: BoxDecoration(
+                color: aktif ? AppColors.safeTagBg : AppColors.exhaustedStatusBg,
+                borderRadius: BorderRadius.circular(4),
+              ),
+              child: Text(aktif ? 'Aktif' : 'Nonaktif',
+                  style: _t(11, FontWeight.w500, aktif ? AppColors.green : AppColors.red)),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+// ============================ POPUP NONAKTIF / AKTIF ============================
+class _StatusDialog extends StatelessWidget {
+  final String nama;
+  final bool aktifkan;
+  const _StatusDialog({required this.nama, required this.aktifkan});
+
+  @override
+  Widget build(BuildContext context) {
+    final Color main = aktifkan ? const Color(0xFF2E7D32) : const Color(0xFFD32F2F);
+    final Color soft = aktifkan ? const Color(0xFFD8EFD6) : const Color(0xFFFFDDDD);
+    final base = _t(11, FontWeight.w400, AppColors.brownDark, h: 1.4);
+    return Dialog(
+      backgroundColor: Colors.white,
+      surfaceTintColor: Colors.transparent,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 36),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 20, 20, 20),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Container(
+            width: 56,
+            height: 56,
+            decoration: BoxDecoration(color: soft, borderRadius: BorderRadius.circular(8)),
+            child: Icon(Icons.do_not_disturb_alt_outlined, color: main, size: 28),
+          ),
+          const SizedBox(height: 14),
+          Text.rich(
+            TextSpan(
+              style: _t(16, FontWeight.w700, AppColors.textDark, h: 1.35),
+              children: [
+                TextSpan(text: aktifkan ? 'Aktifkan Akun\n' : 'Nonaktifkan Akun\n'),
+                TextSpan(
+                    text: nama.replaceAll(' ', ''),
+                    style: _t(16, FontWeight.w700, AppColors.orangeAccent, h: 1.35)),
+                const TextSpan(text: '?'),
+              ],
+            ),
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 10),
+          Text.rich(
+            TextSpan(style: base, children: aktifkan
+                ? const [TextSpan(text: 'Anda masih bisa mengubah\npengaturan ini kemudian')]
+                : [
+                    const TextSpan(text: 'Akun yang tidak aktif '),
+                    TextSpan(
+                        text: 'tidak akan bisa masuk',
+                        style: _t(11, FontWeight.w700, AppColors.brownDark, h: 1.4)),
+                    const TextSpan(
+                        text: ' kedalam aplikasi.\n\nAnda masih bisa mengubah\npengaturan ini kemudian.'),
+                  ]),
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 18),
+          Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            _Btn('Batal', null, () => Navigator.pop(context, false)),
+            const SizedBox(width: 10),
+            _Btn(aktifkan ? 'Aktifkan' : 'Nonaktifkan', main, () => Navigator.pop(context, true)),
+          ]),
+        ]),
+      ),
+    );
+  }
+}
+
+class _Btn extends StatelessWidget {
+  final String label;
+  final Color? fill; // null = outlined
+  final VoidCallback onTap;
+  const _Btn(this.label, this.fill, this.onTap);
+
+  @override
+  Widget build(BuildContext context) => InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(6),
+        child: Container(
+          height: 32,
+          padding: const EdgeInsets.symmetric(horizontal: 22),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: fill ?? Colors.white,
+            borderRadius: BorderRadius.circular(6),
+            border: fill == null ? Border.all(color: AppColors.brownDark) : null,
+          ),
+          child: Text(label,
+              style: _t(12, FontWeight.w600, fill == null ? AppColors.brownDark : Colors.white)),
+        ),
+      );
+}

@@ -29,15 +29,15 @@ class MyApp extends StatelessWidget {
         scaffoldBackgroundColor: AppColors.background,
         useMaterial3: true,
       ),
-      // home: const DashboardOwnerPage(),
-      initialRoute: '/',
-      routes: {
-        '/': (context) => const SplashScreen(),
-        '/login': (context) => const LoginScreen(),
-        '/daftar': (context) => const RegisterScreen(),
-        '/lupa-password': (context) => const ForgotPasswordScreen(),
-        '/verifikasi-akun': (context) => const VerifyEmailScreen(),
-      },
+      home: const DashboardOwnerPage(),
+      // initialRoute: '/',
+      // routes: {
+      //   '/': (context) => const SplashScreen(),
+      //   '/login': (context) => const LoginScreen(),
+      //   '/daftar': (context) => const RegisterScreen(),
+      //   '/lupa-password': (context) => const ForgotPasswordScreen(),
+      //   '/verifikasi-akun': (context) => const VerifyEmailScreen(),
+      // },
     );
   }
 }
