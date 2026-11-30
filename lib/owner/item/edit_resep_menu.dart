@@ -1,14 +1,20 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../constants/ingredient_options.dart' show cloudinaryResize;
+import '../../models/ingredient.dart';
+import '../../models/menu_data.dart';
+import '../../services/ingredient_service.dart';
+import '../../services/menu_service.dart';
 import 'daftar_menu.dart';
 import 'popup_pilihbahan.dart';
 
 // =====================================================
 // HALAMAN EDIT RINCIAN RESEP
-// Dibuka dari ikon pensil "Rincian Resep" (InformasiMenuPage)
-// atau tombol "Atur Rincian Resep & Bahan" (EditDetailMenuPage).
-// Saat disimpan, mengembalikan MenuModel baru lewat Navigator.pop.
+// Bahan dipilih dari Firestore; takaran dalam satuan dasar (g / ml / pcs).
+// Menyimpan ke Firestore, lalu mengembalikan MenuModel baru lewat pop.
 // =====================================================
 class EditResepMenuPage extends StatefulWidget {
   final MenuModel menu;
@@ -19,20 +25,20 @@ class EditResepMenuPage extends StatefulWidget {
   State<EditResepMenuPage> createState() => _EditResepMenuPageState();
 }
 
-/// Satu baris bahan di form (menyimpan controller-nya sendiri).
+/// Satu baris bahan di form.
 class _RecipeRowData {
+  final String? ingredientId;
   final TextEditingController name;
   final TextEditingController qty;
   final String unit;
-  final double unitPrice; // Rp per 1 satuan
 
   _RecipeRowData({
+    this.ingredientId,
     required String name,
     required String qty,
     this.unit = 'g',
-    this.unitPrice = 0,
-  }) : name = TextEditingController(text: name),
-       qty = TextEditingController(text: qty);
+  })  : name = TextEditingController(text: name),
+        qty = TextEditingController(text: qty);
 
   double get qtyValue =>
       double.tryParse(qty.text.trim().replaceAll(',', '.')) ?? 0;
@@ -44,7 +50,6 @@ class _RecipeRowData {
 }
 
 class _EditResepMenuPageState extends State<EditResepMenuPage> {
-  // ---------- Warna (disesuaikan dengan desain) ----------
   static const _headerBg = Color(0xFFFBF7EE);
   static const _textDark = Color(0xFF1E1408);
   static const _brown = Color(0xFF8A4B14);
@@ -57,31 +62,38 @@ class _EditResepMenuPageState extends State<EditResepMenuPage> {
   static const _panelBorder = Color(0xFFE6D5BC);
 
   final List<_RecipeRowData> _rows = [];
+  List<Ingredient>? _ingredients;
+  StreamSubscription<List<Ingredient>>? _sub;
+  bool _busy = false;
 
   @override
   void initState() {
     super.initState();
     for (final r in widget.menu.recipe) {
-      _rows.add(
-        _RecipeRowData(
-          name: r.name,
-          qty: _fmtNum(r.qty),
-          unit: r.unit,
-          unitPrice: r.unitPrice,
-        ),
-      );
+      _rows.add(_RecipeRowData(
+        ingredientId: r.ingredientId,
+        name: r.name,
+        qty: _fmtNum(r.qty),
+        unit: r.unit,
+      ));
     }
+    _sub = IngredientService.instance.watchAll().listen(
+          (l) {
+        if (mounted) setState(() => _ingredients = l);
+      },
+      onError: (e) => debugPrint('bahan watchAll error: $e'),
+    );
   }
 
   @override
   void dispose() {
+    _sub?.cancel();
     for (final r in _rows) {
       r.dispose();
     }
     super.dispose();
   }
 
-  // ---------- Helper format ----------
   static String _fmtRupiah(int v) {
     final s = v.toString();
     final buf = StringBuffer();
@@ -97,51 +109,42 @@ class _EditResepMenuPageState extends State<EditResepMenuPage> {
     return s.replaceAll('.', ',');
   }
 
-  // ---------- Perhitungan ----------
-  int get _cost => _rows
-      .fold<double>(0, (sum, r) => sum + r.qtyValue * r.unitPrice)
-      .round();
-
-  double get _foodCost {
-    if (widget.menu.price <= 0) return 0;
-    final pct = _cost / widget.menu.price * 100;
-    return (pct * 10).round() / 10; // 1 angka di belakang koma
-  }
-
-  // ---------- Aksi ----------
-  Future<void> _showPilihBahan() async {
-    final used = _rows.map((r) => r.name.text.trim().toLowerCase()).toSet();
-
-    final picked = await showPilihBahanSheet(
-      context,
-      options: daftarBahanContoh, // TODO: ganti dengan data bahan dari API
-      usedNames: used,
-    );
-
-    if (picked == null) return;
-    setState(() {
-      _rows.add(
-        _RecipeRowData(
-          name: picked.option.name,
-          qty: _fmtNum(picked.qty),
-          unit: picked.option.unit,
-          unitPrice: picked.option.unitPrice,
-        ),
-      );
-    });
-  }
-
-  void _removeRow(int i) {
-    setState(() => _rows.removeAt(i).dispose());
-  }
-
   void _showError(String msg) {
+    if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(msg)));
   }
 
-  void _save() {
+  Future<void> _showPilihBahan() async {
+    final all = _ingredients;
+    if (all == null) return _showError('Memuat daftar bahan, coba lagi sebentar.');
+    if (all.isEmpty) {
+      return _showError('Belum ada bahan. Tambahkan dulu di tab Bahan.');
+    }
+
+    final picked = await showPilihBahanSheet(
+      context,
+      options: all.map(BahanOption.fromIngredient).toList(),
+      usedIds: _rows.map((r) => r.ingredientId).whereType<String>().toSet(),
+      usedNames: _rows.map((r) => r.name.text.trim().toLowerCase()).toSet(),
+    );
+    if (picked == null || !mounted) return;
+
+    setState(() {
+      _rows.add(_RecipeRowData(
+        ingredientId: picked.option.id,
+        name: picked.option.name,
+        qty: _fmtNum(picked.qty),
+        unit: picked.option.unit,
+      ));
+    });
+  }
+
+  void _removeRow(int i) => setState(() => _rows.removeAt(i).dispose());
+
+  Future<void> _save() async {
+    if (_busy) return;
     if (_rows.isEmpty) return _showError('Tambahkan minimal satu bahan');
     for (final r in _rows) {
       if (r.name.text.trim().isEmpty || r.qtyValue <= 0) {
@@ -150,29 +153,48 @@ class _EditResepMenuPageState extends State<EditResepMenuPage> {
     }
 
     final m = widget.menu;
-    // TODO: kirim perubahan resep ke API
-    Navigator.pop(
-      context,
-      MenuModel(
-        id: m.id,
-        name: m.name,
-        category: m.category,
-        price: m.price,
-        foodCost: _foodCost,
-        recipe: _rows
-            .map(
-              (r) => RecipeItem(
-                name: r.name.text.trim(),
-                qty: r.qtyValue,
-                unit: r.unit,
-                unitPrice: r.unitPrice,
-              ),
-            )
+    setState(() => _busy = true);
+    try {
+      await MenuService.instance.saveRecipe(
+        m.docId,
+        _rows
+            .map((r) => RecipeLine(
+          ingredientId: r.ingredientId,
+          name: r.name.text.trim(),
+          qty: r.qtyValue,
+          unit: r.unit,
+        ))
             .toList(),
-        imageAsset: m.imageAsset,
-        icon: m.icon,
-      ),
-    );
+      );
+      if (!mounted) return;
+
+      Navigator.pop(
+        context,
+        MenuModel(
+          docId: m.docId,
+          id: m.id,
+          name: m.name,
+          category: m.category,
+          categoryKey: m.categoryKey,
+          price: m.price,
+          recipe: _rows
+              .map((r) => RecipeItem(
+            ingredientId: r.ingredientId,
+            name: r.name.text.trim(),
+            qty: r.qtyValue,
+            unit: r.unit,
+          ))
+              .toList(),
+          photoUrl: m.photoUrl,
+          imageAsset: m.imageAsset,
+          icon: m.icon,
+        ),
+      );
+    } on ServiceException catch (e) {
+      _showError(e.message);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   // ------------------------------------------------------------
@@ -187,6 +209,7 @@ class _EditResepMenuPageState extends State<EditResepMenuPage> {
           _buildHeader(context),
           Expanded(
             child: SingleChildScrollView(
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               padding: const EdgeInsets.fromLTRB(25, 18, 25, 24),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -211,17 +234,12 @@ class _EditResepMenuPageState extends State<EditResepMenuPage> {
     );
   }
 
-  // ---------- Header ----------
   Widget _buildHeader(BuildContext context) {
     return Container(
       decoration: const BoxDecoration(
         color: _headerBg,
         boxShadow: [
-          BoxShadow(
-            color: Color(0x1A000000),
-            blurRadius: 4,
-            offset: Offset(0, 2),
-          ),
+          BoxShadow(color: Color(0x1A000000), blurRadius: 4, offset: Offset(0, 2)),
         ],
       ),
       child: SafeArea(
@@ -236,23 +254,14 @@ class _EditResepMenuPageState extends State<EditResepMenuPage> {
                 child: Padding(
                   padding: const EdgeInsets.only(left: 14),
                   child: IconButton(
-                    onPressed: () => Navigator.pop(context),
-                    icon: const Icon(
-                      Icons.arrow_back,
-                      size: 22,
-                      color: _textDark,
-                    ),
+                    onPressed: _busy ? null : () => Navigator.pop(context),
+                    icon: const Icon(Icons.arrow_back, size: 22, color: _textDark),
                   ),
                 ),
               ),
-              const Text(
-                'Edit Informasi Menu',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
-                  color: _textDark,
-                ),
-              ),
+              const Text('Edit Informasi Menu',
+                  style: TextStyle(
+                      fontSize: 16, fontWeight: FontWeight.w600, color: _textDark)),
             ],
           ),
         ),
@@ -260,13 +269,24 @@ class _EditResepMenuPageState extends State<EditResepMenuPage> {
     );
   }
 
-  // ---------- Kartu ringkasan menu ----------
   Widget _buildMenuCard() {
     final m = widget.menu;
     final fallback = Container(
       color: _beige,
       child: const Icon(Icons.restaurant_menu, size: 26, color: _brown),
     );
+
+    Widget photo = fallback;
+    if (m.photoUrl != null && m.photoUrl!.isNotEmpty) {
+      photo = Image.network(
+        cloudinaryResize(m.photoUrl!, width: 160, height: 160),
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => fallback,
+      );
+    } else if (m.imageAsset != null) {
+      photo = Image.asset(m.imageAsset!,
+          fit: BoxFit.cover, errorBuilder: (_, __, ___) => fallback);
+    }
 
     return Container(
       padding: const EdgeInsets.all(8),
@@ -279,39 +299,24 @@ class _EditResepMenuPageState extends State<EditResepMenuPage> {
         children: [
           ClipRRect(
             borderRadius: BorderRadius.circular(6),
-            child: SizedBox(
-              width: 64,
-              height: 62,
-              child: m.imageAsset != null
-                  ? Image.asset(
-                      m.imageAsset!,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => fallback,
-                    )
-                  : fallback,
-            ),
+            child: SizedBox(width: 64, height: 62, child: photo),
           ),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  m.name,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                    color: _textDark,
-                    height: 1.2,
-                  ),
-                ),
+                Text(m.name,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        color: _textDark,
+                        height: 1.2)),
                 const SizedBox(height: 2),
-                Text(
-                  m.category,
-                  style: const TextStyle(fontSize: 11, color: _grey),
-                ),
+                Text(m.category,
+                    style: const TextStyle(fontSize: 11, color: _grey)),
               ],
             ),
           ),
@@ -319,59 +324,38 @@ class _EditResepMenuPageState extends State<EditResepMenuPage> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
             decoration: BoxDecoration(
-              color: _priceChip,
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Text(
-              _fmtRupiah(m.price),
-              style: const TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w700,
-                color: _brown,
-              ),
-            ),
+                color: _priceChip, borderRadius: BorderRadius.circular(8)),
+            child: Text(_fmtRupiah(m.price),
+                style: const TextStyle(
+                    fontSize: 15, fontWeight: FontWeight.w700, color: _brown)),
           ),
         ],
       ),
     );
   }
 
-  // ---------- Judul "Rincian Resep" ----------
   Widget _buildRecipeTitle() {
-    return Row(
+    return const Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        const Column(
+        Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              'Rincian Resep',
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-                color: _textDark,
-              ),
-            ),
-            Text(
-              'Takaran untuk satu porsi',
-              style: TextStyle(fontSize: 12.5, color: _label),
-            ),
+            Text('Rincian Resep',
+                style: TextStyle(
+                    fontSize: 13, fontWeight: FontWeight.w700, color: _textDark)),
+            Text('Takaran untuk satu porsi',
+                style: TextStyle(fontSize: 12.5, color: _label)),
           ],
         ),
-        const Text(
-          '*Wajib',
-          style: TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
-            color: _label,
-          ),
-        ),
+        Text('*Wajib',
+            style: TextStyle(
+                fontSize: 12, fontWeight: FontWeight.w600, color: _label)),
       ],
     );
   }
 
-  // ---------- Satu baris bahan ----------
   Widget _buildRow(int i) {
     final r = _rows[i];
 
@@ -394,16 +378,9 @@ class _EditResepMenuPageState extends State<EditResepMenuPage> {
                       child: TextField(
                         controller: r.name,
                         readOnly: true, // nama dipilih dari pop up
-                        style: const TextStyle(
-                          fontSize: 15,
-                          color: _textDark,
-                        ),
+                        style: const TextStyle(fontSize: 15, color: _textDark),
                         decoration: const InputDecoration(
                           hintText: 'Nama bahan',
-                          hintStyle: TextStyle(
-                            fontSize: 15,
-                            color: Color(0xFF9A8F80),
-                          ),
                           border: InputBorder.none,
                           contentPadding: EdgeInsets.symmetric(horizontal: 15),
                         ),
@@ -414,9 +391,7 @@ class _EditResepMenuPageState extends State<EditResepMenuPage> {
                       height: double.infinity,
                       decoration: const BoxDecoration(
                         color: _beige,
-                        border: Border(
-                          left: BorderSide(color: _brown, width: 1),
-                        ),
+                        border: Border(left: BorderSide(color: _brown, width: 1)),
                       ),
                       padding: const EdgeInsets.only(left: 15),
                       child: Row(
@@ -426,38 +401,27 @@ class _EditResepMenuPageState extends State<EditResepMenuPage> {
                             child: TextField(
                               controller: r.qty,
                               keyboardType: const TextInputType.numberWithOptions(
-                                decimal: true,
-                              ),
+                                  decimal: true),
                               inputFormatters: [
-                                FilteringTextInputFormatter.allow(
-                                  RegExp(r'[0-9.,]'),
-                                ),
+                                FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
                               ],
                               onChanged: (_) => setState(() {}),
                               style: const TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w700,
-                                color: _brown,
-                              ),
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w700,
+                                  color: _brown),
                               decoration: const InputDecoration(
                                 hintText: '0',
-                                hintStyle: TextStyle(
-                                  fontSize: 15,
-                                  color: Color(0xFFC9B79B),
-                                ),
                                 border: InputBorder.none,
                                 isCollapsed: true,
                               ),
                             ),
                           ),
-                          Text(
-                            r.unit,
-                            style: const TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w700,
-                              color: _brown,
-                            ),
-                          ),
+                          Text(r.unit,
+                              style: const TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w700,
+                                  color: _brown)),
                         ],
                       ),
                     ),
@@ -467,7 +431,6 @@ class _EditResepMenuPageState extends State<EditResepMenuPage> {
             ),
           ),
           const SizedBox(width: 11),
-          // tombol hapus baris
           InkWell(
             onTap: () => _removeRow(i),
             borderRadius: BorderRadius.circular(8),
@@ -487,7 +450,6 @@ class _EditResepMenuPageState extends State<EditResepMenuPage> {
     );
   }
 
-  // ---------- Tambah bahan (membuka pop up Pilih Bahan) ----------
   Widget _buildAddButton() {
     return Material(
       color: _softPeach,
@@ -503,14 +465,9 @@ class _EditResepMenuPageState extends State<EditResepMenuPage> {
             children: [
               Icon(Icons.add_circle_outline, size: 20, color: _textDark),
               SizedBox(width: 8),
-              Text(
-                'Tambah Bahan',
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                  color: _textDark,
-                ),
-              ),
+              Text('Tambah Bahan',
+                  style: TextStyle(
+                      fontSize: 14, fontWeight: FontWeight.w600, color: _textDark)),
             ],
           ),
         ),
@@ -518,7 +475,7 @@ class _EditResepMenuPageState extends State<EditResepMenuPage> {
     );
   }
 
-  // ---------- Panel bawah: ringkasan biaya + tombol simpan ----------
+  // ---------- Panel bawah: jumlah bahan + tombol simpan ----------
   Widget _buildBottomPanel() {
     return Container(
       width: double.infinity,
@@ -538,87 +495,45 @@ class _EditResepMenuPageState extends State<EditResepMenuPage> {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text(
-                      'Rata-Rata Biaya per Porsi',
-                      style: TextStyle(fontSize: 13, color: _label),
-                    ),
-                    Text(
-                      _fmtRupiah(_cost),
-                      style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                        color: _textDark,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 12),
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
-                decoration: BoxDecoration(
-                  color: _softPeach,
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: _brown, width: 1),
-                ),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    const Text(
-                      'Food Cost',
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                        color: _label,
-                      ),
-                    ),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        Text(
-                          '${_fmtNum(_foodCost)}%',
-                          style: const TextStyle(
-                            fontSize: 17,
+                    const Text('Bahan dalam resep',
+                        style: TextStyle(fontSize: 13, color: _label)),
+                    Text('${_rows.length} bahan',
+                        style: const TextStyle(
+                            fontSize: 15,
                             fontWeight: FontWeight.w700,
-                            color: _textDark,
-                            height: 1.2,
-                          ),
-                        ),
-                        Text(
-                          'dari ${_fmtRupiah(widget.menu.price)}',
-                          style: const TextStyle(
-                            fontSize: 11.5,
-                            color: _label,
-                          ),
-                        ),
-                      ],
-                    ),
+                            color: _textDark)),
                   ],
                 ),
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 16),
               SizedBox(
                 width: double.infinity,
                 height: 56,
-                child: ElevatedButton.icon(
-                  onPressed: _save,
+                child: ElevatedButton(
+                  onPressed: _busy ? null : _save,
                   style: ElevatedButton.styleFrom(
                     backgroundColor: _orange,
+                    disabledBackgroundColor: _orange.withOpacity(0.6),
                     foregroundColor: Colors.white,
                     elevation: 0,
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8),
-                    ),
+                        borderRadius: BorderRadius.circular(8)),
                   ),
-                  icon: const Icon(Icons.check_circle_outline, size: 20),
-                  label: const Text(
-                    'Simpan Perubahan',
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
-                    ),
+                  child: _busy
+                      ? const SizedBox(
+                      width: 22,
+                      height: 22,
+                      child: CircularProgressIndicator(
+                          strokeWidth: 2.5, color: Colors.white))
+                      : const Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(Icons.check_circle_outline, size: 20),
+                      SizedBox(width: 8),
+                      Text('Simpan Perubahan',
+                          style: TextStyle(
+                              fontSize: 15, fontWeight: FontWeight.w700)),
+                    ],
                   ),
                 ),
               ),
