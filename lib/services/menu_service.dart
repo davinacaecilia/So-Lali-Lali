@@ -67,6 +67,44 @@ class MenuService {
     }
   }
 
+  Future<void> updateDetail(
+      String docId, {
+        required String name,
+        required String categoryKey,
+        required int price,
+        String? photoUrl,
+        bool removePhoto = false,
+      }) async {
+    if (docId.isEmpty) throw ServiceException('Menu tidak valid.');
+    if (name.trim().isEmpty) throw ServiceException('Nama menu wajib diisi.');
+    if (price <= 0) throw ServiceException('Harga harus lebih dari 0.');
+    try {
+      await _col.doc(docId).update({
+        'name': name.trim(),
+        'categoryKey': categoryKey,
+        'price': price,
+        if (photoUrl != null) 'photoUrl': photoUrl,
+        if (photoUrl == null && removePhoto) 'photoUrl': FieldValue.delete(),
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+    } on FirebaseException catch (e) {
+      throw ServiceException('Gagal menyimpan perubahan: ${e.message ?? e.code}');
+    }
+  }
+
+  /// Simpan seluruh daftar resep (menggantikan resep lama).
+  Future<void> saveRecipe(String docId, List<RecipeLine> recipe) async {
+    if (docId.isEmpty) throw ServiceException('Menu tidak valid.');
+    try {
+      await _col.doc(docId).update({
+        'recipe': recipe.map((r) => r.toMap()).toList(),
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+    } on FirebaseException catch (e) {
+      throw ServiceException('Gagal menyimpan resep: ${e.message ?? e.code}');
+    }
+  }
+
   Future<void> deactivate(String docId) async {
     try {
       await _col.doc(docId).update({

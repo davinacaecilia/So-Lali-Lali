@@ -72,8 +72,8 @@ class _InformasiMenuPageState extends State<InformasiMenuPage> {
         category: menuCategoryByKey(key).label,
         categoryKey: key,
         price: result.price,
-        recipe: menu.recipe,
-        photoUrl: menu.photoUrl,
+        recipe: result.recipe,      // sebelumnya: menu.recipe
+        photoUrl: result.photoUrl,  // sebelumnya: menu.photoUrl
         imageAsset: menu.imageAsset,
         icon: menu.icon,
       );
