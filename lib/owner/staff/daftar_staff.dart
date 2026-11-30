@@ -16,6 +16,11 @@ const _bulan = [
 ];
 String _tgl(DateTime d) => '${d.day} ${_bulan[d.month - 1]} ${d.year}';
 
+OutlineInputBorder _border() => OutlineInputBorder(
+      borderRadius: BorderRadius.circular(12),
+      borderSide: const BorderSide(color: AppColors.fieldBorder),
+    );
+
 TextStyle _t(double s, FontWeight w, Color c, {double? h}) =>
     TextStyle(fontFamily: kFont, fontSize: s, fontWeight: w, color: c, height: h);
 
@@ -109,57 +114,50 @@ class _DaftarStaffPageState extends State<DaftarStaffPage> {
         children: [
           const DashboardHeader(),
           Padding(
-            padding: const EdgeInsets.fromLTRB(25, 18, 25, 10),
-            child: Container(
-              height: 44,
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              decoration: BoxDecoration(
-                color: AppColors.fieldBg,
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: AppColors.cardBorder),
+            padding: const EdgeInsets.fromLTRB(25, 22, 25, 16),
+            child: TextField(
+              onChanged: (v) => setState(() => _q = v),
+              style: _t(14, FontWeight.w400, AppColors.textDark),
+              decoration: InputDecoration(
+                hintText: 'Cari staff',
+                hintStyle: _t(14, FontWeight.w400, AppColors.fieldHint),
+                prefixIcon: const Icon(Icons.search, size: 20, color: AppColors.mutedIcon),
+                filled: true,
+                fillColor: AppColors.fieldBg,
+                contentPadding: EdgeInsets.zero,
+                enabledBorder: _border(),
+                focusedBorder: _border(),
               ),
-              child: Row(children: [
-                const Icon(Icons.search, size: 20, color: AppColors.brown),
-                const SizedBox(width: 8),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 25),
+            child: Row(children: [
+              for (int i = 0; i < kStaffRoles.length; i++) ...[
+                if (i > 0) const SizedBox(width: 8),
                 Expanded(
-                  child: TextField(
-                    onChanged: (v) => setState(() => _q = v),
-                    style: _t(14, FontWeight.w400, AppColors.textDark),
-                    decoration: InputDecoration(
-                      isDense: true,
-                      border: InputBorder.none,
-                      hintText: 'Cari staff',
-                      hintStyle: _t(14, FontWeight.w400, AppColors.mutedIcon),
+                  child: GestureDetector(
+                    onTap: () => setState(() => _role = i),
+                    child: Container(
+                      height: 40,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: i == _role ? AppColors.barDark : AppColors.filterRowBg,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(kStaffRoles[i].label,
+                            style: _t(14, FontWeight.w600,
+                                i == _role ? Colors.white : AppColors.sectionTitle)),
+                      ),
                     ),
                   ),
                 ),
-              ]),
-            ),
+              ],
+            ]),
           ),
-          SizedBox(
-            height: 36,
-            child: ListView.separated(
-              padding: const EdgeInsets.symmetric(horizontal: 25),
-              scrollDirection: Axis.horizontal,
-              itemCount: kStaffRoles.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 8),
-              itemBuilder: (_, i) => GestureDetector(
-                onTap: () => setState(() => _role = i),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 18),
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: i == _role ? AppColors.barDark : AppColors.filterRowBg,
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Text(kStaffRoles[i].label,
-                      style: _t(13, FontWeight.w600,
-                          i == _role ? Colors.white : AppColors.sectionTitle)),
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
           Expanded(child: _buildBody(list)),
         ],
       ),
@@ -190,8 +188,10 @@ class _DaftarStaffPageState extends State<DaftarStaffPage> {
           child: Text(_staff.isEmpty ? 'Belum ada akun staff' : 'Staff tidak ditemukan',
               style: _t(14, FontWeight.w400, AppColors.mutedText)));
     }
-    return ListView.builder(
+    return ListView.separated(
       padding: const EdgeInsets.only(bottom: 90),
+      separatorBuilder: (_, __) =>
+          const Divider(height: 1, thickness: 1, color: AppColors.navDivider),
       itemCount: list.length,
       itemBuilder: (_, i) =>
           _StaffTile(staff: list[i], onSwipe: () => _konfirmasi(list[i])),
@@ -228,40 +228,36 @@ class _StaffTile extends StatelessWidget {
       ),
       child: Container(
         color: AppColors.background,
-        padding: const EdgeInsets.fromLTRB(25, 0, 25, 0),
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 12),
-          decoration: const BoxDecoration(
-              border: Border(bottom: BorderSide(color: AppColors.navDivider))),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Container(
-              width: 48,
-              height: 48,
-              decoration: BoxDecoration(
-                  color: AppColors.iconBox, borderRadius: BorderRadius.circular(6)),
-              child: const Icon(Icons.person, color: AppColors.brownDark, size: 26),
+        padding: const EdgeInsets.fromLTRB(25, 14, 20, 14),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Container(
+            width: 48,
+            height: 48,
+            decoration: BoxDecoration(
+                color: AppColors.iconBox, borderRadius: BorderRadius.circular(14)),
+            child: const Icon(Icons.person, color: AppColors.warningStatusText, size: 26),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(staff.name, style: _t(17, FontWeight.w600, AppColors.textDark)),
+              const SizedBox(height: 2),
+              Text(staff.email, style: _t(13.5, FontWeight.w400, AppColors.neutralText)),
+              const SizedBox(height: 4),
+              Text('Dibuat pada ${_tgl(staff.createdAt)}',
+                  style: _t(12, FontWeight.w500, AppColors.accent)),
+            ]),
+          ),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+            decoration: BoxDecoration(
+              color: aktif ? AppColors.safeTagBg : AppColors.exhaustedStatusBg,
+              borderRadius: BorderRadius.circular(20),
             ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(staff.name, style: _t(14, FontWeight.w600, AppColors.textDark)),
-                Text(staff.email, style: _t(11, FontWeight.w400, AppColors.neutralText)),
-                const SizedBox(height: 2),
-                Text('Dibuat pada ${_tgl(staff.createdAt)}',
-                    style: _t(11, FontWeight.w500, AppColors.accent)),
-              ]),
-            ),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
-              decoration: BoxDecoration(
-                color: aktif ? AppColors.safeTagBg : AppColors.exhaustedStatusBg,
-                borderRadius: BorderRadius.circular(4),
-              ),
-              child: Text(aktif ? 'Aktif' : 'Nonaktif',
-                  style: _t(11, FontWeight.w500, aktif ? AppColors.green : AppColors.red)),
-            ),
-          ]),
-        ),
+            child: Text(aktif ? 'Aktif' : 'Nonaktif',
+                style: _t(11.5, FontWeight.w600, aktif ? AppColors.green : AppColors.red)),
+          ),
+        ]),
       ),
     );
   }

@@ -23,6 +23,8 @@ class _TambahStaffPageState extends State<TambahStaffPage> {
   String? _peran; // kunci peran
   String? _err;
   bool _saving = false;
+  bool _lihatPass = false;
+  bool _lihatKonf = false;
 
   @override
   void dispose() {
@@ -70,70 +72,68 @@ class _TambahStaffPageState extends State<TambahStaffPage> {
       backgroundColor: AppColors.background,
       body: Column(
         children: [
-          Container(
-            width: double.infinity,
-            padding: EdgeInsets.only(
-                top: MediaQuery.of(context).padding.top + 22, bottom: 22, left: 20, right: 20),
-            decoration: const BoxDecoration(
-              color: AppColors.headerBg,
-              boxShadow: [BoxShadow(color: AppColors.overlayShadow, blurRadius: 6, offset: Offset(0, 2))],
-            ),
-            child: Stack(alignment: Alignment.center, children: [
-              Align(
-                alignment: Alignment.centerLeft,
-                child: InkWell(
-                  onTap: _saving ? null : () => Navigator.maybePop(context),
-                  child: const Icon(Icons.arrow_back, color: AppColors.textDark, size: 24),
-                ),
-              ),
-              Text('Tambahkan Akun Staff', style: _t(16, FontWeight.w600, AppColors.textDark)),
-            ]),
-          ),
+          _header(context),
           Expanded(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(25, 20, 25, 16),
+              padding: const EdgeInsets.fromLTRB(25, 22, 25, 12),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 _label('Peran'),
-                Container(
-                  height: 48,
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  decoration: _box,
-                  child: DropdownButtonHideUnderline(
-                    child: DropdownButton<String>(
-                      value: _peran,
-                      isExpanded: true,
-                      hint: Text('Pilih peran staff', style: _t(12, FontWeight.w400, AppColors.mutedIcon)),
-                      icon: const Icon(Icons.keyboard_arrow_down, color: AppColors.brown),
-                      style: _t(13, FontWeight.w500, AppColors.textDark),
-                      dropdownColor: Colors.white,
-                      items: [
-                        for (final r in kStaffRoles)
-                          DropdownMenuItem(value: r.key, child: Text(r.label)),
-                      ],
-                      onChanged: (v) => setState(() => _peran = v),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 18),
+                  child: Container(
+                    height: 52,
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: AppColors.brown, width: 1),
+                    ),
+                    child: DropdownButtonHideUnderline(
+                      child: DropdownButton<String>(
+                        value: _peran,
+                        isExpanded: true,
+                        hint: Text('Pilih peran staff',
+                            style: _t(14.5, FontWeight.w400, AppColors.mutedText)),
+                        icon: const Icon(Icons.keyboard_arrow_down, color: AppColors.brown),
+                        style: _t(14.5, FontWeight.w400, AppColors.textDark),
+                        dropdownColor: Colors.white,
+                        items: [
+                          for (final r in kStaffRoles)
+                            DropdownMenuItem(value: r.key, child: Text(r.label)),
+                        ],
+                        onChanged: (v) => setState(() => _peran = v),
+                      ),
                     ),
                   ),
                 ),
-                const SizedBox(height: 16),
                 _label('Nama Akun'),
                 _field(_nama, 'Contoh: Staff Purchasing 1'),
-                const SizedBox(height: 16),
                 _label('Email'),
                 _field(_email, '', type: TextInputType.emailAddress),
-                const SizedBox(height: 16),
                 _label('Password'),
-                _field(_pass, '', obscure: true),
-                const SizedBox(height: 16),
+                _field(_pass, '',
+                    obscure: !_lihatPass,
+                    onToggle: () => setState(() => _lihatPass = !_lihatPass)),
                 _label('Konfirmasi Password'),
-                _field(_konf, '', obscure: true),
-                const SizedBox(height: 6),
+                _field(_konf, '',
+                    obscure: !_lihatKonf,
+                    onToggle: () => setState(() => _lihatKonf = !_lihatKonf),
+                    bottom: 6),
                 Text('Ketikkan kembali password untuk konfirmasi',
-                    style: _t(11, FontWeight.w400, AppColors.brown)),
+                    style: _t(12, FontWeight.w400, AppColors.brown)),
                 if (_err != null) ...[
                   const SizedBox(height: 10),
                   Text(_err!, style: _t(12, FontWeight.w500, AppColors.red)),
                 ],
-                const SizedBox(height: 28),
+              ]),
+            ),
+          ),
+          // ===== Bagian bawah: info + tombol (menempel di bawah) =====
+          SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(25, 8, 25, 18),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
                 Container(
                   width: double.infinity,
                   padding: const EdgeInsets.all(14),
@@ -149,23 +149,25 @@ class _TambahStaffPageState extends State<TambahStaffPage> {
                   ]),
                 ),
                 const SizedBox(height: 14),
-                InkWell(
-                  onTap: _submit,
-                  borderRadius: BorderRadius.circular(8),
-                  child: Container(
-                    height: 48,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                        color: _saving
-                            ? AppColors.orangeAccent.withOpacity(0.6)
-                            : AppColors.orangeAccent,
-                        borderRadius: BorderRadius.circular(8)),
+                SizedBox(
+                  width: double.infinity,
+                  height: 56,
+                  child: ElevatedButton(
+                    onPressed: _saving ? null : _submit,
+                    style: ElevatedButton.styleFrom(
+                      elevation: 0,
+                      backgroundColor: AppColors.orangeAccent,
+                      disabledBackgroundColor: AppColors.orangeAccent.withOpacity(0.6),
+                      foregroundColor: AppColors.white,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    ),
                     child: _saving
                         ? const SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white))
-                        : Text('Tambahkan Akun', style: _t(14, FontWeight.w600, Colors.white)),
+                            width: 22,
+                            height: 22,
+                            child: CircularProgressIndicator(
+                                strokeWidth: 2.5, color: Colors.white))
+                        : Text('Tambahkan Akun', style: _t(16, FontWeight.w700, Colors.white)),
                   ),
                 ),
               ]),
@@ -176,35 +178,77 @@ class _TambahStaffPageState extends State<TambahStaffPage> {
     );
   }
 
-  BoxDecoration get _box => BoxDecoration(
-    color: Colors.white,
-    borderRadius: BorderRadius.circular(8),
-    border: Border.all(color: AppColors.brown, width: 1),
-  );
+  // ===== Header (sama dengan halaman owner lain) =====
+  Widget _header(BuildContext context) => Container(
+        decoration: const BoxDecoration(
+          color: AppColors.headerBg,
+          boxShadow: [
+            BoxShadow(color: AppColors.overlayShadow, blurRadius: 6, offset: Offset(0, 2)),
+          ],
+        ),
+        padding: EdgeInsets.only(
+            top: MediaQuery.of(context).padding.top + 14, bottom: 14, left: 20, right: 20),
+        child: Row(children: [
+          GestureDetector(
+            onTap: _saving ? null : () => Navigator.maybePop(context),
+            behavior: HitTestBehavior.opaque,
+            child: const Icon(Icons.arrow_back, size: 24, color: AppColors.textDark),
+          ),
+          Expanded(
+            child: Text('Tambahkan Akun Staff',
+                textAlign: TextAlign.center,
+                style: _t(17, FontWeight.w700, AppColors.textDark)),
+          ),
+          const SizedBox(width: 24),
+        ]),
+      );
 
-  Widget _label(String t) => Padding(
-    padding: const EdgeInsets.only(bottom: 6),
-    child: Row(children: [
-      Expanded(child: Text(t, style: _t(12, FontWeight.w700, AppColors.textDark))),
-      Text('*Wajib', style: _t(10, FontWeight.w500, AppColors.red)),
-    ]),
-  );
+  // ===== Komponen =====
+  Widget _label(String text) => Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+          Text(text, style: _t(14, FontWeight.w700, AppColors.textDark)),
+          Text('*Wajib', style: _t(12, FontWeight.w600, AppColors.red)),
+        ]),
+      );
+
+  OutlineInputBorder _border({double width = 1}) => OutlineInputBorder(
+        borderRadius: BorderRadius.circular(10),
+        borderSide: BorderSide(color: AppColors.brown, width: width),
+      );
 
   Widget _field(TextEditingController c, String hint,
-      {bool obscure = false, TextInputType? type}) =>
-      Container(
-        height: 48,
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        decoration: _box,
+          {bool obscure = false,
+          TextInputType? type,
+          VoidCallback? onToggle,
+          double bottom = 18}) =>
+      Padding(
+        padding: EdgeInsets.only(bottom: bottom),
         child: TextField(
           controller: c,
           obscureText: obscure,
           keyboardType: type,
-          style: _t(13, FontWeight.w500, AppColors.textDark),
+          style: _t(14.5, FontWeight.w400, AppColors.textDark),
           decoration: InputDecoration(
-            border: InputBorder.none,
             hintText: hint,
-            hintStyle: _t(12, FontWeight.w400, AppColors.mutedIcon),
+            hintStyle: _t(14.5, FontWeight.w400, AppColors.mutedText),
+            filled: true,
+            fillColor: Colors.white,
+            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 17),
+            enabledBorder: _border(),
+            focusedBorder: _border(width: 1.6),
+            suffixIcon: onToggle == null
+                ? null
+                : IconButton(
+                    onPressed: onToggle,
+                    icon: Icon(
+                      obscure
+                          ? Icons.visibility_off_outlined
+                          : Icons.visibility_outlined,
+                      size: 22,
+                      color: AppColors.brown,
+                    ),
+                  ),
           ),
         ),
       );
