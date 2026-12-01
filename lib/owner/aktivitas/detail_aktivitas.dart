@@ -1,0 +1,414 @@
+import 'package:flutter/material.dart';
+
+import '../partials/colors.dart';
+import 'aktivitas_common.dart';
+import 'detail_terima_waste.dart';
+
+// ============================ KOMPONEN BERSAMA ============================
+class _Head extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final Widget badge;
+  const _Head(this.icon, this.title, this.badge);
+
+  @override
+  Widget build(BuildContext context) => Row(children: [
+        Container(
+          width: 40,
+          height: 40,
+          decoration: BoxDecoration(color: AppColors.iconBox, borderRadius: BorderRadius.circular(10)),
+          child: Icon(icon, color: AppColors.warningStatusText, size: 22),
+        ),
+        const SizedBox(width: 10),
+        Expanded(child: Text(title, style: ak(20, FontWeight.w700, AppColors.brownDark))),
+        badge,
+      ]);
+}
+
+class _Strip extends StatelessWidget {
+  final String text;
+  const _Strip(this.text);
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: double.infinity,
+        margin: const EdgeInsets.only(top: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(color: AppColors.selectedBg, borderRadius: BorderRadius.circular(6)),
+        child: Text(text, style: ak(12, FontWeight.w500, AppColors.warmSubtitle)),
+      );
+}
+
+class _Reason extends StatelessWidget {
+  final String text;
+  const _Reason(this.text);
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: double.infinity,
+        margin: const EdgeInsets.only(top: 12),
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(color: AppColors.exhaustedStatusBg, borderRadius: BorderRadius.circular(8)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            const Icon(Icons.error, size: 18, color: AppColors.red),
+            const SizedBox(width: 6),
+            Text('Alasan Penolakan', style: ak(13.5, FontWeight.w700, AppColors.red)),
+          ]),
+          const SizedBox(height: 8),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(6)),
+            child: Text(text, style: ak(12.5, FontWeight.w400, AppColors.textDark)),
+          ),
+        ]),
+      );
+}
+
+Widget _box(String t, {bool bold = false}) => Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      decoration: BoxDecoration(color: AppColors.lockedFieldBg, borderRadius: BorderRadius.circular(6)),
+      child: Text(t, style: ak(12.5, bold ? FontWeight.w700 : FontWeight.w500, AppColors.brownDark)),
+    );
+
+Widget _scaffold(String title, Widget body, {List<Widget> bottom = const []}) => Scaffold(
+      backgroundColor: AppColors.background,
+      body: Column(children: [
+        AkTopBar(title),
+        Expanded(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(25, 20, 25, 16),
+            child: body,
+          ),
+        ),
+        if (bottom.isNotEmpty) AkBottom(bottom),
+      ]),
+    );
+
+// ============================ DETAIL PURCHASE ORDER ============================
+class DetailPoPage extends StatelessWidget {
+  final AkStatus status;
+  const DetailPoPage({super.key, required this.status});
+
+  @override
+  Widget build(BuildContext context) {
+    final s = status;
+    return _scaffold(
+      'Detail Purchase Order',
+      Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        _Head(Icons.paid_outlined, 'PO-0016',
+            AkBadge(s, label: s == AkStatus.selesai ? 'Diterima' : null)),
+        const SizedBox(height: 12),
+        const AkKV('Tanggal & Waktu', '29 Nov 2026, 19:41'),
+        const AkKV('Diajukan Oleh', 'Purchasing 1'),
+        if (s == AkStatus.selesai) const _Strip('PO diterima tanggal 29 Nov 2026, 19:42'),
+        if (s == AkStatus.ditolak) const _Reason('Masih Banyak Stok.'),
+        if (s == AkStatus.menunggu)
+          const Padding(
+              padding: EdgeInsets.only(top: 12),
+              child: AkInfo('Permintaan Purchase Order sedang direview oleh Owner')),
+        if (s == AkStatus.diproses)
+          const Padding(
+              padding: EdgeInsets.only(top: 12),
+              child: AkInfo('Permintaan Purchase Order sudah dikonfirmasi oleh Owner dan dalam proses pengiriman')),
+        const SizedBox(height: 14),
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: akCard(),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('PT Abdi Jaya', style: ak(15, FontWeight.w700, AppColors.warmSubtitle)),
+            const SizedBox(height: 10),
+            for (int i = 0; i < 2; i++) ...[
+              Text('Biji Kopi Arabika', style: ak(12.5, FontWeight.w600, AppColors.warmLabel)),
+              const SizedBox(height: 6),
+              Row(children: [
+                _box('2kg'),
+                Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    child: Text('x', style: ak(12.5, FontWeight.w500, AppColors.neutralText))),
+                _box('Rp 120.000'),
+                const Spacer(),
+                Text('Rp 240.000', style: ak(14, FontWeight.w700, AppColors.textDark)),
+              ]),
+              const SizedBox(height: 12),
+            ],
+            const Divider(height: 1, color: AppColors.navDivider),
+            const SizedBox(height: 10),
+            Row(children: [
+              Expanded(child: Text('Total PO', style: ak(13, FontWeight.w500, AppColors.neutralText))),
+              Text('Rp 240.000', style: ak(15, FontWeight.w700, AppColors.textDark)),
+            ]),
+          ]),
+        ),
+      ]),
+      bottom: [
+        if (s == AkStatus.selesai)
+          AkButton('Lihat Detail Terima', () => Navigator.push(context,
+              MaterialPageRoute(builder: (_) => const DetailTerimaOwnerPage(sebagian: false)))),
+        if (s == AkStatus.menunggu) ...[
+          AkButton('Setujui Purchase Order', () async {
+            final ok = await akSetuju(context,
+                prefix: 'Setujui ', highlight: 'PO-0016', done: 'PO berhasil disetujui');
+            if (ok && context.mounted) Navigator.pop(context);
+          }),
+          AkButton('Tolak Purchase Order', () async {
+            final ok = await akTolak(context,
+                prefix: 'Tolak ',
+                highlight: 'PO-0016',
+                sub: 'PO yang sudah ditolak tidak dapat diubah kembali',
+                done: 'PO berhasil ditolak');
+            if (ok && context.mounted) Navigator.pop(context);
+          }, danger: true),
+        ],
+      ],
+    );
+  }
+}
+
+// ============================ DETAIL REQUEST RESTOCK ============================
+class DetailRequestPage extends StatelessWidget {
+  final AkStatus status;
+  const DetailRequestPage({super.key, required this.status});
+
+  @override
+  Widget build(BuildContext context) {
+    final s = status;
+    return _scaffold(
+      'Detail Request',
+      Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        _Head(Icons.assignment_outlined, 'RR-241129-002', AkBadge(s)),
+        const SizedBox(height: 12),
+        const AkKV('Tanggal & Waktu', '29 Nov 2026, 19:41'),
+        const AkKV('Diajukan Oleh', 'Kitchen Staff 1'),
+        if (s == AkStatus.selesai) const _Strip('PO selesai tanggal 29 Nov 2026, 19:42'),
+        if (s == AkStatus.ditolak) const _Reason('Masih Banyak Stok'),
+        const SizedBox(height: 18),
+        akTitle('Daftar Produk'),
+        const SizedBox(height: 12),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+          decoration: BoxDecoration(color: AppColors.filterRowBg, borderRadius: BorderRadius.circular(6)),
+          child: Row(children: [
+            Expanded(child: Text('Dibutuhkan Sebelum', style: ak(12.5, FontWeight.w500, AppColors.warmLabel))),
+            Text('27 November 2026', style: ak(12.5, FontWeight.w700, AppColors.textDark)),
+          ]),
+        ),
+        const SizedBox(height: 12),
+        for (int i = 0; i < 3; i++)
+          Container(
+            margin: const EdgeInsets.only(bottom: 10),
+            height: 48,
+            decoration: BoxDecoration(
+              color: AppColors.fieldBg,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: AppColors.brown),
+            ),
+            child: Row(children: [
+              Expanded(
+                  child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      child: Text('Biji Kopi Arabika', style: ak(14, FontWeight.w400, AppColors.textDark)))),
+              Container(
+                width: 70,
+                alignment: Alignment.center,
+                decoration: const BoxDecoration(
+                  color: AppColors.lockedFieldBg,
+                  border: Border(left: BorderSide(color: AppColors.brown)),
+                  borderRadius: BorderRadius.horizontal(right: Radius.circular(7)),
+                ),
+                child: Text('18 g', style: ak(14, FontWeight.w600, AppColors.textDark)),
+              ),
+            ]),
+          ),
+      ]),
+      bottom: [
+        if (s == AkStatus.selesai || s == AkStatus.diproses)
+          AkButton('Lihat Detail Purchase Order', () => Navigator.push(context,
+              MaterialPageRoute(builder: (_) => DetailPoPage(status: s)))),
+        if (s == AkStatus.menunggu) ...[
+          AkButton('Setujui Request Restock', () async {
+            final ok = await akSetuju(context,
+                prefix: 'Setujui ', highlight: 'RR-241129-002', done: 'Request berhasil disetujui');
+            if (ok && context.mounted) Navigator.pop(context);
+          }),
+          AkButton('Tolak Request Restock', () async {
+            final ok = await akTolak(context,
+                prefix: 'Tolak ',
+                highlight: 'RR-241129-002',
+                sub: 'Request yang sudah ditolak tidak dapat diubah kembali',
+                done: 'Request berhasil ditolak');
+            if (ok && context.mounted) Navigator.pop(context);
+          }, danger: true),
+        ],
+      ],
+    );
+  }
+}
+
+// ============================ DETAIL HASIL OPNAME ============================
+class DetailOpnamePage extends StatefulWidget {
+  final bool menunggu;
+  const DetailOpnamePage({super.key, this.menunggu = true});
+
+  @override
+  State<DetailOpnamePage> createState() => _DetailOpnamePageState();
+}
+
+class _DetailOpnamePageState extends State<DetailOpnamePage> {
+  bool _kurang = false;
+
+  Widget _stat(String l, String v, Color bg, Color fg) => Expanded(
+        child: Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(8)),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(l, style: ak(13, FontWeight.w600, fg)),
+            Text(v, style: ak(28, FontWeight.w700, fg)),
+          ]),
+        ),
+      );
+
+  Widget _seg(String t, bool on, VoidCallback f) => Expanded(
+        child: GestureDetector(
+          onTap: f,
+          child: Container(
+            height: 36,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+                color: on ? AppColors.barDark : Colors.transparent, borderRadius: BorderRadius.circular(6)),
+            child: Text(t, style: ak(13.5, FontWeight.w600, on ? Colors.white : AppColors.barDark)),
+          ),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    const nama = 'Opname Mingguan (16 Nov - 22 Nov)';
+    final plus = !_kurang;
+    return _scaffold(
+      'Detail Hasil Opname',
+      Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Container(
+          padding: const EdgeInsets.all(12),
+          decoration: akCard(color: AppColors.cardBg),
+          child: Row(children: [
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(color: AppColors.iconBox, borderRadius: BorderRadius.circular(10)),
+              child: const Icon(Icons.assignment_outlined, color: AppColors.warningStatusText),
+            ),
+            const SizedBox(width: 10),
+            Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Opname Mingguan', style: ak(15, FontWeight.w700, AppColors.textDark)),
+              Text('16 Nov - 22 Nov', style: ak(12, FontWeight.w400, AppColors.neutralText)),
+              Text('40/40 Bahan', style: ak(12, FontWeight.w600, AppColors.accent)),
+            ]),
+          ]),
+        ),
+        const SizedBox(height: 14),
+        Row(children: [
+          _stat('Sesuai', '80', AppColors.safeTagBg, AppColors.green),
+          const SizedBox(width: 12),
+          _stat('Selisih', '80', AppColors.exhaustedStatusBg, AppColors.red),
+        ]),
+        const SizedBox(height: 20),
+        Text('Detail Selisih', style: ak(16, FontWeight.w700, AppColors.sectionText)),
+        const SizedBox(height: 10),
+        Container(
+          padding: const EdgeInsets.all(3),
+          decoration: BoxDecoration(color: AppColors.infoBg, borderRadius: BorderRadius.circular(8)),
+          child: Row(children: [
+            _seg('Kurang', _kurang, () => setState(() => _kurang = true)),
+            _seg('Berlebih', !_kurang, () => setState(() => _kurang = false)),
+          ]),
+        ),
+        const SizedBox(height: 6),
+        for (int i = 0; i < 4; i++)
+          Container(
+            padding: const EdgeInsets.symmetric(vertical: 11),
+            decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.navDivider))),
+            child: Row(children: [
+              Expanded(child: Text('Susu UHT Full Cream', style: ak(13.5, FontWeight.w500, AppColors.textDark))),
+              Text(plus ? '+2L' : '-2L',
+                  style: ak(13.5, FontWeight.w700, plus ? AppColors.green : AppColors.red)),
+            ]),
+          ),
+      ]),
+      bottom: widget.menunggu
+          ? [
+              AkButton('Setujui Hasil Opname', () async {
+                final ok = await akSetuju(context,
+                    prefix: 'Setujui Hasil ', highlight: nama, done: 'Hasil opname disetujui');
+                if (ok && context.mounted) Navigator.pop(context);
+              }),
+              AkButton('Tolak Hasil Opname', () async {
+                final ok = await akTolak(context,
+                    prefix: 'Tolak Hasil ',
+                    highlight: nama,
+                    sub: 'Hasil yang sudah ditolak akan kembali ke default awal (reset)',
+                    done: 'Hasil opname ditolak');
+                if (ok && context.mounted) Navigator.pop(context);
+              }, danger: true),
+            ]
+          : const [],
+    );
+  }
+}
+
+// ============================ DETAIL TRANSAKSI ============================
+class DetailTransaksiPage extends StatelessWidget {
+  final AkStatus status;
+  const DetailTransaksiPage({super.key, required this.status});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      body: Column(children: [
+        const AkTopBar('Detail Transaksi'),
+        Expanded(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(25, 20, 25, 16),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              _Head(Icons.assignment_outlined, 'TRX-241129-002', AkBadge(status)),
+              const SizedBox(height: 12),
+              const AkKV('Tanggal & Waktu', '29 Nov 2026, 19:41'),
+              const AkKV('Kasir', 'Kasir 1'),
+              const AkKV('Metode Pembayaran', 'Cash'),
+              const SizedBox(height: 20),
+              akTitle('Detail Pesanan'),
+              for (int i = 0; i < 4; i++)
+                Container(
+                  padding: const EdgeInsets.symmetric(vertical: 11),
+                  decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.navDivider))),
+                  child: Row(children: [
+                    Expanded(child: Text('Kopi Latte', style: ak(13.5, FontWeight.w600, AppColors.warmLabel))),
+                    Text('2 x Rp25.000', style: ak(12.5, FontWeight.w400, AppColors.neutralText)),
+                    SizedBox(
+                      width: 92,
+                      child: Text('Rp 20.000',
+                          textAlign: TextAlign.right, style: ak(13.5, FontWeight.w700, AppColors.textDark)),
+                    ),
+                  ]),
+                ),
+            ]),
+          ),
+        ),
+        Container(
+          width: double.infinity,
+          decoration: const BoxDecoration(
+            color: AppColors.selectedBg,
+            border: Border(top: BorderSide(color: AppColors.orangeAccent, width: 2)),
+          ),
+          padding: EdgeInsets.fromLTRB(25, 22, 25, MediaQuery.of(context).padding.bottom + 22),
+          child: Row(children: [
+            Expanded(child: Text('Total (10 Item)', style: ak(17, FontWeight.w700, AppColors.warmSubtitle))),
+            Text('Rp 100.000', style: ak(27, FontWeight.w800, AppColors.sectionTitle)),
+          ]),
+        ),
+      ]),
+    );
+  }
+}
