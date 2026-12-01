@@ -3,6 +3,7 @@ import '../item/item_page.dart';
 import '../supplier/daftar_supplier.dart'; 
 import '../dashboard.dart';
 import '../staff/daftar_staff.dart';
+import '../aktivitas/aktivitas_page.dart';
 import 'colors.dart';
 
 class _NavData {
@@ -24,7 +25,7 @@ class OwnerBottomNav extends StatelessWidget {
   });
 
   /// Pindah halaman sesuai tab. Urutan: 0 Beranda, 1 Item, 2 Supplier,
-  /// 3 Staff, 4 Riwayat.
+  /// 3 Staff, 4 Aktivitas.
   void _navigate(BuildContext context, int index) {
     if (index == currentIndex) return;
 
@@ -42,7 +43,9 @@ class OwnerBottomNav extends StatelessWidget {
       case 3:
         page = const DaftarStaffPage();
         break;
-      // TODO: case 4 Riwayat
+      case 4:
+        page = const AktivitasPage();
+        break;
       default:
         return;
     }
@@ -63,7 +66,7 @@ class OwnerBottomNav extends StatelessWidget {
     _NavData(Icons.grid_view_rounded, 'Item'),
     _NavData(Icons.local_shipping_outlined, 'Supplier'),
     _NavData(Icons.people_alt_outlined, 'Staff'),
-    _NavData(Icons.history_rounded, 'Riwayat'),
+    _NavData(Icons.history_rounded, 'Aktivitas'),
   ];
 
   @override

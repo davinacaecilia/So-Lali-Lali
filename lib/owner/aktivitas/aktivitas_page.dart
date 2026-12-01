@@ -1,0 +1,599 @@
+import 'package:flutter/material.dart';
+
+import '../partials/bottom_nav.dart';
+import '../partials/colors.dart';
+import '../partials/header.dart';
+import 'aktivitas_common.dart';
+import 'detail_aktivitas.dart';
+import 'detail_terima_waste.dart';
+import 'riwayat_persetujuan.dart';
+
+const _types = ['Purchase Order', 'Request Restock', 'Stock Opname', 'Transaksi', 'Terima', 'Waste'];
+
+// ============================ DATA (DUMMY) ============================
+List<AkItem> _data(int t) {
+  switch (t) {
+    case 0:
+      return const [
+        AkItem('PO-0016', 'PT Abdi Jaya', '1 item · Rp 90.000', AkStatus.diproses),
+        AkItem('PO-0016', 'PT Abdi Jaya', '1 item · Rp 90.000', AkStatus.ditolak),
+      ];
+    case 1:
+      return const [
+        AkItem('RR-241129-002', '1 item', '29 Nov 2026, 19:41', AkStatus.selesai,
+            note: 'PO diterima pada 31 Nov 2026, 24:00'),
+        AkItem('RR-241129-002', '1 item', '29 Nov 2026, 19:41', AkStatus.ditolak),
+      ];
+    case 2:
+      return const [
+        AkItem('Opname Mingguan', '16 Nov - 22 Nov', '40/40 Bahan', AkStatus.selesai,
+            note: 'Dicatat Oleh: Staff Purchasing'),
+      ];
+    case 3:
+      return const [
+        AkItem('TRX-241129-002', '29 Nov 2026, 19:41', '', AkStatus.selesai, r1: 'Rp 90.000', r2: '10 Item'),
+        AkItem('TRX-241129-002', '29 Nov 2026, 19:41', '', AkStatus.dibatalkan, r1: 'Rp 90.000', r2: '10 Item'),
+        AkItem('TRX-241129-002', '29 Nov 2026, 19:41', '', AkStatus.diproses, r1: 'Rp 90.000', r2: '10 Item'),
+      ];
+    case 4:
+      return const [
+        AkItem('PO-0016', 'PT Abdi Jaya', '1 item · Rp 90.000', AkStatus.selesai, r1: 'Diterima', r2: '14 November 2026'),
+        AkItem('PO-0016', 'PT Abdi Jaya', '1 item · Rp 90.000', AkStatus.sebagian,
+            r1: '1 dari 2 item', r2: 'sudah diterima lengkap'),
+      ];
+    default:
+      return const [
+        AkItem('Tepung Terigu', '29 Nov 2026, 19:41', '', AkStatus.tumpah, r2: '16 kg'),
+        AkItem('Tepung Terigu', '29 Nov 2026, 19:41', '', AkStatus.rusak, r2: '16 kg'),
+        AkItem('Tepung Terigu', '29 Nov 2026, 19:41', '', AkStatus.expired, r2: '16 kg'),
+      ];
+  }
+}
+
+// ============================ PAGE ============================
+class AktivitasPage extends StatefulWidget {
+  const AktivitasPage({super.key});
+
+  @override
+  State<AktivitasPage> createState() => _AktivitasPageState();
+}
+
+class _AktivitasPageState extends State<AktivitasPage> {
+  int _t = 0;
+  int _terimaChip = 0; // 0 Semua, 1 Diterima Sebagian, 2 Selesai
+  Set<String> _filter = {};
+
+  bool get _hasPending => _t <= 2;
+
+  Future<void> _openFilter() async {
+    final r = await showFilterAktivitas(context, type: _t, selected: _filter);
+    if (r != null) setState(() => _filter = r);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    var list = _data(_t);
+    if (_filter.isNotEmpty) list = list.where((e) => _filter.contains(akLabel(e.status))).toList();
+    if (_t == 4 && _terimaChip > 0) {
+      list = list.where((e) => e.status == (_terimaChip == 1 ? AkStatus.sebagian : AkStatus.selesai)).toList();
+    }
+
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      body: Column(children: [
+        const DashboardHeader(),
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(25, 22, 25, 24),
+            children: [
+              Text('Aktivitas', style: ak(20, FontWeight.w700, AppColors.sectionTitle)),
+              const SizedBox(height: 12),
+              Row(children: [
+                Expanded(
+                  child: _Drop(
+                    value: _types[_t],
+                    items: _types,
+                    onChanged: (v) => setState(() {
+                      _t = _types.indexOf(v);
+                      _filter = {};
+                      _terimaChip = 0;
+                    }),
+                  ),
+                ),
+                if (_t != 2 && _t != 4) ...[
+                  const SizedBox(width: 10),
+                  InkWell(
+                    onTap: _openFilter,
+                    borderRadius: BorderRadius.circular(12),
+                    child: Container(
+                      width: 52,
+                      height: 52,
+                      decoration: BoxDecoration(
+                        color: AppColors.fieldBg,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: AppColors.fieldBorder),
+                      ),
+                      child: Icon(Icons.tune_rounded,
+                          color: _filter.isEmpty ? AppColors.brown : AppColors.orangeAccent),
+                    ),
+                  ),
+                ],
+              ]),
+              if (_t == 2) ...[
+                const SizedBox(height: 10),
+                Row(children: const [
+                  Expanded(child: _Drop(value: '2026', items: ['2026', '2025'])),
+                  SizedBox(width: 10),
+                  Expanded(child: _Drop(value: 'November', items: ['November', 'Oktober', 'September'])),
+                ]),
+              ],
+              if (_t == 4) ...[
+                const SizedBox(height: 12),
+                Row(children: [
+                  for (int i = 0; i < 3; i++) ...[
+                    if (i > 0) const SizedBox(width: 8),
+                    Expanded(
+                      child: GestureDetector(
+                        onTap: () => setState(() => _terimaChip = i),
+                        child: Container(
+                          height: 40,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: i == _terimaChip ? AppColors.barDark : AppColors.filterRowBg,
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(['Semua', 'Diterima Sebagian', 'Selesai'][i],
+                                style: ak(14, FontWeight.w600,
+                                    i == _terimaChip ? Colors.white : AppColors.sectionTitle)),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ]),
+              ],
+              const SizedBox(height: 16),
+              if (_hasPending) _Pending(type: _t),
+              Text('Hari Ini', style: ak(17, FontWeight.w700, AppColors.textDark)),
+              const SizedBox(height: 10),
+              if (list.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 30),
+                  child: Center(child: Text('Belum ada aktivitas', style: ak(14, FontWeight.w400, AppColors.mutedText))),
+                ),
+              for (final it in list) ...[
+                _Card(type: _t, item: it),
+                const SizedBox(height: 10),
+              ],
+            ],
+          ),
+        ),
+      ]),
+      bottomNavigationBar: const OwnerBottomNav(currentIndex: 4),
+    );
+  }
+}
+
+// ============================ KOMPONEN ============================
+class _Drop extends StatelessWidget {
+  final String value;
+  final List<String> items;
+  final ValueChanged<String>? onChanged;
+  const _Drop({required this.value, required this.items, this.onChanged});
+
+  @override
+  Widget build(BuildContext context) => Container(
+        height: 52,
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        decoration: BoxDecoration(
+          color: AppColors.fieldBg,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: AppColors.fieldBorder),
+        ),
+        child: DropdownButtonHideUnderline(
+          child: DropdownButton<String>(
+            value: value,
+            isExpanded: true,
+            icon: const Icon(Icons.keyboard_arrow_down, color: AppColors.brown),
+            style: ak(14.5, FontWeight.w500, AppColors.textDark),
+            dropdownColor: Colors.white,
+            items: [for (final i in items) DropdownMenuItem(value: i, child: Text(i))],
+            onChanged: (v) => onChanged?.call(v ?? value),
+          ),
+        ),
+      );
+}
+
+void _bukaDetail(BuildContext c, int t, AkItem it) {
+  final Widget p;
+  switch (t) {
+    case 0:
+      p = DetailPoPage(status: it.status);
+      break;
+    case 1:
+      p = DetailRequestPage(status: it.status);
+      break;
+    case 2:
+      p = DetailOpnamePage(menunggu: it.status == AkStatus.menunggu);
+      break;
+    case 3:
+      p = DetailTransaksiPage(status: it.status);
+      break;
+    case 4:
+      p = DetailTerimaOwnerPage(sebagian: it.status == AkStatus.sebagian);
+      break;
+    default:
+      p = InformasiWastePage(status: it.status);
+  }
+  Navigator.push(c, MaterialPageRoute(builder: (_) => p));
+}
+
+class _Pending extends StatelessWidget {
+  final int type;
+  const _Pending({required this.type});
+
+  @override
+  Widget build(BuildContext context) {
+    final list = akPending(type).take(3).toList();
+    return Container(
+      margin: const EdgeInsets.only(bottom: 18),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(color: AppColors.selectedBg, borderRadius: BorderRadius.circular(12)),
+      child: Column(children: [
+        Row(children: [
+          Expanded(child: Text('Menunggu Persetujuan', style: ak(14.5, FontWeight.w700, AppColors.deepBrown))),
+          InkWell(
+            onTap: () => Navigator.push(
+                context, MaterialPageRoute(builder: (_) => RiwayatPersetujuanPage(type: type))),
+            borderRadius: BorderRadius.circular(6),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              decoration: BoxDecoration(color: AppColors.accent, borderRadius: BorderRadius.circular(6)),
+              child: Text('Lihat semua (5) >', style: ak(11.5, FontWeight.w700, AppColors.deepBrown)),
+            ),
+          ),
+        ]),
+        const SizedBox(height: 10),
+        for (final it in list) ...[
+          InkWell(
+            onTap: () => _bukaDetail(context, type, it),
+            borderRadius: BorderRadius.circular(10),
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(10)),
+              child: AkApproveRow(type: type, item: it),
+            ),
+          ),
+          const SizedBox(height: 8),
+        ],
+      ]),
+    );
+  }
+}
+
+class _Card extends StatelessWidget {
+  final int type;
+  final AkItem item;
+  const _Card({required this.type, required this.item});
+
+  @override
+  Widget build(BuildContext context) {
+    final waste = type == 5;
+    return InkWell(
+      onTap: () => _bukaDetail(context, type, item),
+      borderRadius: BorderRadius.circular(10),
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: akCard(),
+        child: Column(children: [
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            if (waste) ...[
+              Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(color: AppColors.iconBox, borderRadius: BorderRadius.circular(10)),
+                child: const Icon(Icons.inventory_2_outlined, color: AppColors.warningStatusText),
+              ),
+              const SizedBox(width: 12),
+            ],
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(item.code,
+                    style: ak(waste ? 15 : 16, FontWeight.w700, waste ? AppColors.textDark : AppColors.warmSubtitle)),
+                if (item.l1.isNotEmpty)
+                  Text(item.l1, style: ak(13.5, FontWeight.w600, AppColors.textDark)),
+                if (item.l2.isNotEmpty)
+                  Text(item.l2, style: ak(12, FontWeight.w400, AppColors.neutralText)),
+              ]),
+            ),
+            Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              AkBadge(item.status),
+              if (item.r1 != null) ...[
+                const SizedBox(height: 6),
+                Text(item.r1!,
+                    style: ak(type == 3 ? 14.5 : 11, type == 3 ? FontWeight.w700 : FontWeight.w400,
+                        type == 3 ? AppColors.accent : AppColors.neutralText)),
+              ],
+              if (item.r2 != null)
+                Text(item.r2!,
+                    style: ak(waste ? 14.5 : 11, waste ? FontWeight.w700 : FontWeight.w400,
+                        waste ? AppColors.accent : AppColors.neutralText)),
+            ]),
+          ]),
+          if (item.note != null) ...[
+            const SizedBox(height: 8),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(color: AppColors.selectedBg, borderRadius: BorderRadius.circular(6)),
+              child: Text(item.note!, style: ak(11.5, FontWeight.w500, AppColors.warmSubtitle)),
+            ),
+          ],
+        ]),
+      ),
+    );
+  }
+}
+
+// ============================ BARIS DENGAN TOMBOL SETUJU / TOLAK ============================
+class AkApproveRow extends StatelessWidget {
+  final int type;
+  final AkItem item;
+  final VoidCallback? onDone;
+  const AkApproveRow({super.key, required this.type, required this.item, this.onDone});
+
+  String get _hi => type == 2 ? '${item.code} (${item.l1.replaceAll(' - ', ' - ')})' : item.code;
+  String get _pre => type == 2 ? 'Setujui Hasil ' : 'Setujui ';
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(children: [
+      Expanded(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(item.code, style: ak(15, FontWeight.w700, AppColors.warmSubtitle)),
+          Text(item.l1, style: ak(13.5, FontWeight.w600, AppColors.textDark)),
+          Text(item.l2, style: ak(12, FontWeight.w400, AppColors.neutralText)),
+        ]),
+      ),
+      _Circle(Icons.check, AppColors.green, () async {
+        final ok = await akSetuju(context, prefix: _pre, highlight: _hi, done: 'Berhasil disetujui');
+        if (ok) onDone?.call();
+      }),
+      const SizedBox(width: 8),
+      _Circle(Icons.close, AppColors.red, () async {
+        final ok = await akTolak(context,
+            prefix: type == 2 ? 'Tolak Hasil ' : 'Tolak ',
+            highlight: _hi,
+            sub: type == 2
+                ? 'Hasil yang sudah ditolak akan kembali ke default awal (reset)'
+                : 'Yang sudah ditolak tidak dapat diubah kembali',
+            done: 'Berhasil ditolak');
+        if (ok) onDone?.call();
+      }),
+    ]);
+  }
+}
+
+class _Circle extends StatelessWidget {
+  final IconData icon;
+  final Color color;
+  final VoidCallback onTap;
+  const _Circle(this.icon, this.color, this.onTap);
+
+  @override
+  Widget build(BuildContext context) => InkWell(
+        onTap: onTap,
+        customBorder: const CircleBorder(),
+        child: Container(
+          width: 38,
+          height: 38,
+          decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: color)),
+          child: Icon(icon, size: 20, color: color),
+        ),
+      );
+}
+
+// ============================ SHEET FILTER AKTIVITAS ============================
+Future<Set<String>?> showFilterAktivitas(BuildContext context,
+    {required int type, required Set<String> selected}) {
+  return showModalBottomSheet<Set<String>>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: Colors.white,
+    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+    builder: (_) => _FilterSheet(type: type, selected: selected),
+  );
+}
+
+class _FilterSheet extends StatefulWidget {
+  final int type;
+  final Set<String> selected;
+  const _FilterSheet({required this.type, required this.selected});
+
+  @override
+  State<_FilterSheet> createState() => _FilterSheetState();
+}
+
+class _FilterSheetState extends State<_FilterSheet> {
+  late final Set<String> _sel = {...widget.selected};
+  DateTimeRange? _range;
+  int _cat = 0;
+
+  bool get _waste => widget.type == 5;
+  List<String> get _opts => _waste
+      ? ['Rusak', 'Tumpah', 'Expired']
+      : (widget.type == 3 ? ['Selesai', 'Diproses', 'Dibatalkan'] : ['Selesai', 'Diproses', 'Ditolak']);
+
+  Future<void> _pickRange() async {
+    final r = await showDateRangePicker(
+      context: context,
+      firstDate: DateTime(2024),
+      lastDate: DateTime.now().add(const Duration(days: 365)),
+      initialDateRange: _range,
+      builder: (c, child) => Theme(
+        data: Theme.of(c).copyWith(
+          colorScheme: const ColorScheme.light(
+            primary: Color(0xFFE59E2C),
+            onPrimary: Colors.white,
+            secondary: Color(0xFFF3D58D),
+            onSecondary: AppColors.brownDark,
+            surface: Colors.white,
+            onSurface: AppColors.brownDark,
+          ),
+          datePickerTheme: const DatePickerThemeData(rangeSelectionBackgroundColor: Color(0xFFF3D58D)),
+        ),
+        child: child!,
+      ),
+    );
+    if (r != null) setState(() => _range = r);
+  }
+
+  String _d(DateTime d) => '${d.day}/${d.month}/${d.year}';
+
+  @override
+  Widget build(BuildContext context) {
+    const cats = ['Semua Kategori', 'Bahan Kering', 'Minuman & Biji Kopi', 'Susu & Olahan', 'Protein & Daging', 'Bumbu & Rempah'];
+    return Padding(
+      padding: EdgeInsets.fromLTRB(25, 10, 25, MediaQuery.of(context).padding.bottom + 20),
+      child: SingleChildScrollView(
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Center(
+            child: Container(
+              width: 44, height: 4,
+              decoration: BoxDecoration(color: AppColors.sheetHandle, borderRadius: BorderRadius.circular(2)),
+            ),
+          ),
+          const SizedBox(height: 16),
+          Row(children: [
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(_waste ? 'Filter Waste' : 'Filter Aktivitas', style: ak(20, FontWeight.w700, AppColors.textDark)),
+                Text(_waste ? 'Pilih kategori bahan dan jenis waste' : 'Pilih kategori untuk menyaring aktivitas',
+                    style: ak(12.5, FontWeight.w400, AppColors.neutralText)),
+              ]),
+            ),
+            InkWell(
+              onTap: () => Navigator.pop(context),
+              borderRadius: BorderRadius.circular(12),
+              child: Container(
+                width: 44, height: 44,
+                decoration: BoxDecoration(color: AppColors.buttonBg, borderRadius: BorderRadius.circular(12)),
+                child: const Icon(Icons.close_rounded, color: AppColors.brown),
+              ),
+            ),
+          ]),
+          if (_waste) ...[
+            const SizedBox(height: 14),
+            for (int i = 0; i < cats.length; i++)
+              InkWell(
+                onTap: () => setState(() => _cat = i),
+                child: Container(
+                  margin: const EdgeInsets.only(bottom: 6),
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                  decoration: BoxDecoration(
+                    color: i == _cat ? AppColors.selectedBg : AppColors.sheetBg,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Row(children: [
+                    Icon(i == _cat ? Icons.radio_button_checked : Icons.radio_button_unchecked,
+                        size: 20, color: i == _cat ? AppColors.orangeAccent : AppColors.sheetRadioOff),
+                    const SizedBox(width: 10),
+                    Text(cats[i], style: ak(14, FontWeight.w500, AppColors.textDark)),
+                  ]),
+                ),
+              ),
+          ],
+          const SizedBox(height: 14),
+          Text('Waktu', style: ak(14, FontWeight.w700, AppColors.sectionTitle)),
+          const SizedBox(height: 8),
+          InkWell(
+            onTap: _pickRange,
+            borderRadius: BorderRadius.circular(10),
+            child: Container(
+              height: 52,
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: AppColors.brown),
+              ),
+              child: Row(children: [
+                Container(
+                  width: 20, height: 20,
+                  decoration: BoxDecoration(
+                      border: Border.all(color: AppColors.brownDark, width: 1.8),
+                      borderRadius: BorderRadius.circular(4)),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(_range == null ? 'Pilih Tanggal' : '${_d(_range!.start)} - ${_d(_range!.end)}',
+                      style: ak(14, FontWeight.w400, AppColors.brownDark)),
+                ),
+                const Icon(Icons.keyboard_arrow_down_rounded, color: AppColors.sectionTitle),
+              ]),
+            ),
+          ),
+          const SizedBox(height: 16),
+          Text(_waste ? 'Keterangan Waste' : 'Status', style: ak(14, FontWeight.w700, AppColors.sectionTitle)),
+          const SizedBox(height: 8),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            for (final o in _opts)
+              GestureDetector(
+                onTap: () => setState(() => _sel.contains(o) ? _sel.remove(o) : _sel.add(o)),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: _sel.contains(o) ? AppColors.orangeAccent : AppColors.filterRowBg,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(o,
+                      style: ak(12.5, FontWeight.w600, _sel.contains(o) ? Colors.white : AppColors.sectionTitle)),
+                ),
+              ),
+          ]),
+          const SizedBox(height: 22),
+          Row(children: [
+            Expanded(
+              child: SizedBox(
+                height: 52,
+                child: ElevatedButton.icon(
+                  onPressed: () => setState(() {
+                    _sel.clear();
+                    _range = null;
+                    _cat = 0;
+                  }),
+                  icon: const Icon(Icons.refresh, size: 18, color: AppColors.brownDark),
+                  label: Text('Reset', style: ak(15, FontWeight.w700, AppColors.brownDark)),
+                  style: ElevatedButton.styleFrom(
+                    elevation: 0,
+                    backgroundColor: AppColors.buttonBg,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              flex: 2,
+              child: SizedBox(
+                height: 52,
+                child: ElevatedButton.icon(
+                  // TODO FE: terapkan juga filter tanggal & kategori
+                  onPressed: () => Navigator.pop(context, _sel),
+                  icon: const Icon(Icons.check, size: 18, color: Colors.white),
+                  label: Text('Terapkan Filter', style: ak(15, FontWeight.w700, Colors.white)),
+                  style: ElevatedButton.styleFrom(
+                    elevation: 2,
+                    backgroundColor: AppColors.orangeAccent,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                  ),
+                ),
+              ),
+            ),
+          ]),
+        ]),
+      ),
+    );
+  }
+}

@@ -1,0 +1,356 @@
+import 'package:flutter/material.dart';
+
+import '../partials/colors.dart';
+
+TextStyle ak(double s, FontWeight w, Color c, {double? h}) =>
+    TextStyle(fontFamily: kFont, fontSize: s * 1.1, fontWeight: w, color: c, height: h);
+
+// ============================ STATUS & MODEL (DUMMY) ============================
+enum AkStatus { selesai, diproses, menunggu, ditolak, dibatalkan, sebagian, tumpah, rusak, expired }
+
+const _label = {
+  AkStatus.selesai: 'Selesai',
+  AkStatus.diproses: 'Diproses',
+  AkStatus.menunggu: 'Menunggu',
+  AkStatus.ditolak: 'Ditolak',
+  AkStatus.dibatalkan: 'Dibatalkan',
+  AkStatus.sebagian: 'Diterima Sebagian',
+  AkStatus.tumpah: 'Tumpah',
+  AkStatus.rusak: 'Rusak',
+  AkStatus.expired: 'Expired',
+};
+
+String akLabel(AkStatus s) => _label[s]!;
+
+(Color, Color) _tone(AkStatus s) {
+  switch (s) {
+    case AkStatus.selesai:
+      return (AppColors.safeTagBg, AppColors.green);
+    case AkStatus.diproses:
+    case AkStatus.sebagian:
+    case AkStatus.rusak:
+      return (AppColors.infoBg, AppColors.sectionText);
+    case AkStatus.menunggu:
+    case AkStatus.tumpah:
+      return (AppColors.warningStatusBg, AppColors.warningStatusText);
+    default:
+      return (AppColors.exhaustedStatusBg, AppColors.red);
+  }
+}
+
+class AkItem {
+  final String code, l1, l2;
+  final AkStatus status;
+  final String? note, r1, r2;
+  const AkItem(this.code, this.l1, this.l2, this.status, {this.note, this.r1, this.r2});
+}
+
+const _po = ['PO-0016', 'PT Abdi Jaya', '1 item · Rp 90.000'];
+const _rr = ['RR-241129-002', '1 item', '29 Nov 2026, 19:41'];
+const _op = ['Opname Mingguan', '16 Nov - 22 Nov', '40/40 Bahan'];
+
+/// Daftar menunggu persetujuan. type: 0 PO, 1 Request Restock, 2 Opname.
+List<AkItem> akPending(int type) {
+  final d = [_po, _rr, _op][type];
+  return List.generate(5, (_) => AkItem(d[0], d[1], d[2], AkStatus.menunggu));
+}
+
+// ============================ WIDGET UMUM ============================
+class AkTopBar extends StatelessWidget {
+  final String title;
+  const AkTopBar(this.title, {super.key});
+
+  @override
+  Widget build(BuildContext context) => Container(
+        decoration: const BoxDecoration(
+          color: AppColors.headerBg,
+          boxShadow: [BoxShadow(color: AppColors.overlayShadow, blurRadius: 6, offset: Offset(0, 2))],
+        ),
+        padding: EdgeInsets.only(
+            top: MediaQuery.of(context).padding.top + 14, bottom: 14, left: 20, right: 20),
+        child: Row(children: [
+          GestureDetector(
+            onTap: () => Navigator.maybePop(context),
+            behavior: HitTestBehavior.opaque,
+            child: const Icon(Icons.arrow_back, size: 24, color: AppColors.textDark),
+          ),
+          Expanded(
+              child: Text(title,
+                  textAlign: TextAlign.center, style: ak(17, FontWeight.w700, AppColors.textDark))),
+          const SizedBox(width: 24),
+        ]),
+      );
+}
+
+class AkBadge extends StatelessWidget {
+  final AkStatus status;
+  final String? label;
+  const AkBadge(this.status, {super.key, this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    final t = _tone(status);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+      decoration: BoxDecoration(color: t.$1, borderRadius: BorderRadius.circular(20)),
+      child: Text(label ?? akLabel(status), style: ak(11.5, FontWeight.w600, t.$2)),
+    );
+  }
+}
+
+class AkButton extends StatelessWidget {
+  final String label;
+  final VoidCallback onTap;
+  final bool danger; // outlined merah
+  const AkButton(this.label, this.onTap, {super.key, this.danger = false});
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        width: double.infinity,
+        height: 56,
+        child: ElevatedButton(
+          onPressed: onTap,
+          style: ElevatedButton.styleFrom(
+            elevation: 0,
+            backgroundColor: danger ? Colors.white : AppColors.orangeAccent,
+            foregroundColor: danger ? AppColors.red : Colors.white,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(8),
+              side: danger ? const BorderSide(color: AppColors.red) : BorderSide.none,
+            ),
+          ),
+          child: Text(label, style: ak(16, FontWeight.w700, danger ? AppColors.red : Colors.white)),
+        ),
+      );
+}
+
+/// Area tombol di bagian bawah halaman.
+class AkBottom extends StatelessWidget {
+  final List<Widget> children;
+  const AkBottom(this.children, {super.key});
+
+  @override
+  Widget build(BuildContext context) => SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(25, 8, 25, 18),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            for (int i = 0; i < children.length; i++) ...[
+              if (i > 0) const SizedBox(height: 10),
+              children[i],
+            ],
+          ]),
+        ),
+      );
+}
+
+class AkInfo extends StatelessWidget {
+  final String text;
+  final bool error;
+  const AkInfo(this.text, {super.key, this.error = false});
+
+  @override
+  Widget build(BuildContext context) {
+    final c = error ? AppColors.red : AppColors.warmSubtitle;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+          color: error ? AppColors.exhaustedStatusBg : AppColors.selectedBg,
+          borderRadius: BorderRadius.circular(8)),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Icon(error ? Icons.error : Icons.info_outline, size: 18, color: c),
+        const SizedBox(width: 8),
+        Expanded(child: Text(text, style: ak(12.5, FontWeight.w400, c, h: 1.4))),
+      ]),
+    );
+  }
+}
+
+class AkKV extends StatelessWidget {
+  final String k, v;
+  const AkKV(this.k, this.v, {super.key});
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 2),
+        child: Row(children: [
+          Expanded(child: Text(k, style: ak(12.5, FontWeight.w600, AppColors.warmLabel))),
+          Text(v, style: ak(12.5, FontWeight.w500, AppColors.neutralText)),
+        ]),
+      );
+}
+
+Widget akTitle(String t) => Container(
+      width: double.infinity,
+      padding: const EdgeInsets.only(bottom: 8),
+      decoration: const BoxDecoration(
+          border: Border(bottom: BorderSide(color: AppColors.navDivider))),
+      child: Text(t, style: ak(16, FontWeight.w700, AppColors.sectionText)),
+    );
+
+BoxDecoration akCard({Color color = Colors.white}) => BoxDecoration(
+      color: color,
+      borderRadius: BorderRadius.circular(10),
+      border: Border.all(color: AppColors.cardBorder),
+    );
+
+// ============================ DIALOG SETUJU / TOLAK ============================
+Future<String?> _dialog(BuildContext c,
+        {required bool tolak, required String prefix, required String highlight, required String sub}) =>
+    showDialog<String>(
+      context: c,
+      builder: (_) => _AkDialog(tolak: tolak, prefix: prefix, highlight: highlight, sub: sub),
+    );
+
+/// Dialog "Setujui ...?". Mengembalikan true kalau owner menyetujui.
+Future<bool> akSetuju(BuildContext c,
+    {required String prefix, required String highlight, required String done}) async {
+  final r = await _dialog(c,
+      tolak: false, prefix: prefix, highlight: highlight, sub: 'Tindakan ini tidak dapat diulang kembali');
+  if (r == null) return false;
+  // TODO FE: kirim persetujuan ke API
+  if (c.mounted) ScaffoldMessenger.of(c).showSnackBar(SnackBar(content: Text(done)));
+  return true;
+}
+
+/// Dialog "Tolak ...?" dengan alasan wajib. Mengembalikan true kalau ditolak.
+Future<bool> akTolak(BuildContext c,
+    {required String prefix, required String highlight, required String sub, required String done}) async {
+  final r = await _dialog(c, tolak: true, prefix: prefix, highlight: highlight, sub: sub);
+  if (r == null) return false;
+  // TODO FE: kirim penolakan + alasan (r) ke API
+  if (c.mounted) ScaffoldMessenger.of(c).showSnackBar(SnackBar(content: Text(done)));
+  return true;
+}
+
+class _AkDialog extends StatefulWidget {
+  final bool tolak;
+  final String prefix, highlight, sub;
+  const _AkDialog(
+      {required this.tolak, required this.prefix, required this.highlight, required this.sub});
+
+  @override
+  State<_AkDialog> createState() => _AkDialogState();
+}
+
+class _AkDialogState extends State<_AkDialog> {
+  final _c = TextEditingController();
+  bool _err = false;
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = widget.tolak;
+    return Dialog(
+      backgroundColor: Colors.white,
+      surfaceTintColor: Colors.transparent,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 36),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Container(
+            width: 56,
+            height: 56,
+            decoration: BoxDecoration(
+                color: t ? AppColors.deleteIconBg : AppColors.iconBox,
+                borderRadius: BorderRadius.circular(10)),
+            child: Icon(t ? Icons.close : Icons.help_outline_rounded,
+                size: 28, color: t ? AppColors.red : AppColors.orangeAccent),
+          ),
+          const SizedBox(height: 14),
+          Text.rich(
+            TextSpan(style: ak(17, FontWeight.w700, AppColors.textDark, h: 1.35), children: [
+              TextSpan(text: widget.prefix),
+              TextSpan(
+                  text: widget.highlight,
+                  style: ak(17, FontWeight.w700, AppColors.orangeAccent, h: 1.35)),
+              const TextSpan(text: '?'),
+            ]),
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 8),
+          Text(widget.sub,
+              textAlign: TextAlign.center,
+              style: ak(12.5, FontWeight.w400, AppColors.neutralText, h: 1.4)),
+          if (t) ...[
+            const SizedBox(height: 14),
+            Row(children: [
+              Expanded(child: Text('Alasan', style: ak(14, FontWeight.w700, AppColors.textDark))),
+              Text('*Wajib', style: ak(12, FontWeight.w600, AppColors.red)),
+            ]),
+            const SizedBox(height: 6),
+            TextField(
+              controller: _c,
+              maxLines: 3,
+              onChanged: (_) => setState(() => _err = false),
+              style: ak(14, FontWeight.w400, AppColors.textDark),
+              decoration: InputDecoration(
+                hintText: 'Berikan alasan penolakan',
+                hintStyle: ak(13.5, FontWeight.w400, AppColors.mutedText),
+                contentPadding: const EdgeInsets.all(12),
+                enabledBorder: _b(AppColors.brown),
+                focusedBorder: _b(AppColors.brown, 1.6),
+              ),
+            ),
+            if (_err)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text('Alasan wajib diisi', style: ak(12, FontWeight.w500, AppColors.red))),
+              ),
+          ],
+          const SizedBox(height: 18),
+          Row(children: [
+            Expanded(
+                child: _Btn(t ? 'Kembali' : 'Batal', null, () => Navigator.pop(context))),
+            const SizedBox(width: 10),
+            Expanded(
+              child: _Btn(t ? 'Tolak' : 'Setuju', t ? AppColors.red : AppColors.orangeAccent, () {
+                if (t && _c.text.trim().isEmpty) {
+                  setState(() => _err = true);
+                  return;
+                }
+                Navigator.pop(context, _c.text.trim());
+              }),
+            ),
+          ]),
+        ]),
+      ),
+    );
+  }
+
+  OutlineInputBorder _b(Color c, [double w = 1]) => OutlineInputBorder(
+      borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: c, width: w));
+}
+
+class _Btn extends StatelessWidget {
+  final String label;
+  final Color? fill;
+  final VoidCallback onTap;
+  const _Btn(this.label, this.fill, this.onTap);
+
+  @override
+  Widget build(BuildContext context) => InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(8),
+        child: Container(
+          height: 44,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: fill ?? Colors.white,
+            borderRadius: BorderRadius.circular(8),
+            border: fill == null ? Border.all(color: AppColors.brownDark) : null,
+          ),
+          child: Text(label,
+              style: ak(14.5, FontWeight.w700, fill == null ? AppColors.brownDark : Colors.white)),
+        ),
+      );
+}
