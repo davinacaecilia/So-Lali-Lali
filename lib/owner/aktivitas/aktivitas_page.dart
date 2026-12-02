@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../partials/bottom_nav.dart';
 import '../partials/colors.dart';
 import '../partials/header.dart';
+import '../../kitchen/kitchen_model.dart' show KitchenStore, RestockRequest, RestockStatus;
 import 'aktivitas_common.dart';
 import 'detail_aktivitas.dart';
 import 'detail_terima_waste.dart';
@@ -71,8 +72,17 @@ class _AktivitasPageState extends State<AktivitasPage> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    var list = _data(_t);
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: KitchenStore.instance,
+    builder: (context, _) => _body(context),
+  );
+
+  Widget _body(BuildContext context) {
+    final semua = KitchenStore.instance.requests;
+    // Request yang perlu persetujuan owner (paling atas), sisanya jadi riwayat.
+    final pendingReq = semua.where((r) => r.status == RestockStatus.menunggu).toList();
+    final riwayatReq = semua.where((r) => r.status != RestockStatus.menunggu).toList();
+    var list = _t == 1 ? riwayatReq.map(akDariRequest).toList() : _data(_t);
     if (_filter.isNotEmpty) list = list.where((e) => _filter.contains(akLabel(e.status))).toList();
     if (_t == 4 && _terimaChip > 0) {
       list = list.where((e) => e.status == (_terimaChip == 1 ? AkStatus.sebagian : AkStatus.selesai)).toList();
@@ -155,7 +165,8 @@ class _AktivitasPageState extends State<AktivitasPage> {
                 ]),
               ],
               const SizedBox(height: 16),
-              if (_hasPending) _Pending(type: _t),
+              if (_hasPending && !(_t == 1 && pendingReq.isEmpty))
+                _Pending(type: _t, reqs: _t == 1 ? pendingReq : null),
               Text('Hari Ini', style: ak(17, FontWeight.w700, AppColors.textDark)),
               const SizedBox(height: 10),
               if (list.isEmpty)
@@ -185,25 +196,25 @@ class _Drop extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        height: 52,
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        decoration: BoxDecoration(
-          color: AppColors.fieldBg,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: AppColors.fieldBorder),
-        ),
-        child: DropdownButtonHideUnderline(
-          child: DropdownButton<String>(
-            value: value,
-            isExpanded: true,
-            icon: const Icon(Icons.keyboard_arrow_down, color: AppColors.brown),
-            style: ak(14.5, FontWeight.w500, AppColors.textDark),
-            dropdownColor: Colors.white,
-            items: [for (final i in items) DropdownMenuItem(value: i, child: Text(i))],
-            onChanged: (v) => onChanged?.call(v ?? value),
-          ),
-        ),
-      );
+    height: 52,
+    padding: const EdgeInsets.symmetric(horizontal: 16),
+    decoration: BoxDecoration(
+      color: AppColors.fieldBg,
+      borderRadius: BorderRadius.circular(12),
+      border: Border.all(color: AppColors.fieldBorder),
+    ),
+    child: DropdownButtonHideUnderline(
+      child: DropdownButton<String>(
+        value: value,
+        isExpanded: true,
+        icon: const Icon(Icons.keyboard_arrow_down, color: AppColors.brown),
+        style: ak(14.5, FontWeight.w500, AppColors.textDark),
+        dropdownColor: Colors.white,
+        items: [for (final i in items) DropdownMenuItem(value: i, child: Text(i))],
+        onChanged: (v) => onChanged?.call(v ?? value),
+      ),
+    ),
+  );
 }
 
 void _bukaDetail(BuildContext c, int t, AkItem it) {
@@ -213,7 +224,7 @@ void _bukaDetail(BuildContext c, int t, AkItem it) {
       p = DetailPoPage(status: it.status);
       break;
     case 1:
-      p = DetailRequestPage(status: it.status);
+      p = DetailRequestPage(status: it.status, request: it.ref as RestockRequest?);
       break;
     case 2:
       p = DetailOpnamePage(menunggu: it.status == AkStatus.menunggu);
@@ -232,11 +243,15 @@ void _bukaDetail(BuildContext c, int t, AkItem it) {
 
 class _Pending extends StatelessWidget {
   final int type;
-  const _Pending({required this.type});
+  final List<RestockRequest>? reqs; // diisi untuk tab Request Restock
+  const _Pending({required this.type, this.reqs});
 
   @override
   Widget build(BuildContext context) {
-    final list = akPending(type).take(3).toList();
+    final real = reqs;
+    final list = real != null
+        ? real.take(3).map(akDariRequest).toList()
+        : akPending(type).take(3).toList();
     return Container(
       margin: const EdgeInsets.only(bottom: 18),
       padding: const EdgeInsets.all(12),
@@ -244,26 +259,36 @@ class _Pending extends StatelessWidget {
       child: Column(children: [
         Row(children: [
           Expanded(child: Text('Menunggu Persetujuan', style: ak(14.5, FontWeight.w700, AppColors.deepBrown))),
-          InkWell(
-            onTap: () => Navigator.push(
-                context, MaterialPageRoute(builder: (_) => RiwayatPersetujuanPage(type: type))),
-            borderRadius: BorderRadius.circular(6),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-              decoration: BoxDecoration(color: AppColors.accent, borderRadius: BorderRadius.circular(6)),
-              child: Text('Lihat semua (5) >', style: ak(11.5, FontWeight.w700, AppColors.deepBrown)),
+          if (real == null || real.length > 3)
+            InkWell(
+              onTap: () => Navigator.push(
+                  context, MaterialPageRoute(builder: (_) => RiwayatPersetujuanPage(type: type))),
+              borderRadius: BorderRadius.circular(6),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                decoration: BoxDecoration(color: AppColors.accent, borderRadius: BorderRadius.circular(6)),
+                child: Text('Lihat semua (${real?.length ?? 5}) >', style: ak(11.5, FontWeight.w700, AppColors.deepBrown)),
+              ),
             ),
-          ),
         ]),
         const SizedBox(height: 10),
-        for (final it in list) ...[
+        for (var i = 0; i < list.length; i++) ...[
           InkWell(
-            onTap: () => _bukaDetail(context, type, it),
+            onTap: () => _bukaDetail(context, type, list[i]),
             borderRadius: BorderRadius.circular(10),
             child: Container(
               padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
               decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(10)),
-              child: AkApproveRow(type: type, item: it),
+              child: AkApproveRow(
+                type: type,
+                item: list[i],
+                onSetuju: real == null
+                    ? null
+                    : () async => KitchenStore.instance.setujuiRequest(real[i]),
+                onTolak: real == null
+                    ? null
+                    : (alasan) async => KitchenStore.instance.tolakRequest(real[i], alasan),
+              ),
             ),
           ),
           const SizedBox(height: 8),
@@ -342,7 +367,10 @@ class AkApproveRow extends StatelessWidget {
   final int type;
   final AkItem item;
   final VoidCallback? onDone;
-  const AkApproveRow({super.key, required this.type, required this.item, this.onDone});
+  final Future<void> Function()? onSetuju;
+  final Future<void> Function(String alasan)? onTolak;
+  const AkApproveRow(
+      {super.key, required this.type, required this.item, this.onDone, this.onSetuju, this.onTolak});
 
   String get _hi => type == 2 ? '${item.code} (${item.l1.replaceAll(' - ', ' - ')})' : item.code;
   String get _pre => type == 2 ? 'Setujui Hasil ' : 'Setujui ';
@@ -358,7 +386,8 @@ class AkApproveRow extends StatelessWidget {
         ]),
       ),
       _Circle(Icons.check, AppColors.green, () async {
-        final ok = await akSetuju(context, prefix: _pre, highlight: _hi, done: 'Berhasil disetujui');
+        final ok = await akSetuju(context,
+            prefix: _pre, highlight: _hi, done: 'Berhasil disetujui', kirim: onSetuju);
         if (ok) onDone?.call();
       }),
       const SizedBox(width: 8),
@@ -369,7 +398,8 @@ class AkApproveRow extends StatelessWidget {
             sub: type == 2
                 ? 'Hasil yang sudah ditolak akan kembali ke default awal (reset)'
                 : 'Yang sudah ditolak tidak dapat diubah kembali',
-            done: 'Berhasil ditolak');
+            done: 'Berhasil ditolak',
+            kirim: onTolak);
         if (ok) onDone?.call();
       }),
     ]);
@@ -384,15 +414,15 @@ class _Circle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => InkWell(
-        onTap: onTap,
-        customBorder: const CircleBorder(),
-        child: Container(
-          width: 38,
-          height: 38,
-          decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: color)),
-          child: Icon(icon, size: 20, color: color),
-        ),
-      );
+    onTap: onTap,
+    customBorder: const CircleBorder(),
+    child: Container(
+      width: 38,
+      height: 38,
+      decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: color)),
+      child: Icon(icon, size: 20, color: color),
+    ),
+  );
 }
 
 // ============================ SHEET FILTER AKTIVITAS ============================

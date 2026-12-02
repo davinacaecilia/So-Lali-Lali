@@ -11,7 +11,12 @@ class DetailRequestPage extends StatelessWidget {
   const DetailRequestPage({super.key, required this.request});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: KitchenStore.instance,
+    builder: (context, _) => _body(context),
+  );
+
+  Widget _body(BuildContext context) {
     final r = request;
     return Scaffold(
       backgroundColor: Colors.white,
@@ -120,15 +125,15 @@ class DetailRequestPage extends StatelessWidget {
   }
 
   Widget _infoRow(String label, String value) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 2),
-        child: Row(
-          children: [
-            Text(label, style: ks(11, w: FontWeight.w700, c: KColors.rust)),
-            const Spacer(),
-            Text(value, style: ks(11, c: KColors.inkSoft)),
-          ],
-        ),
-      );
+    padding: const EdgeInsets.symmetric(vertical: 2),
+    child: Row(
+      children: [
+        Text(label, style: ks(11, w: FontWeight.w700, c: KColors.rust)),
+        const Spacer(),
+        Text(value, style: ks(11, c: KColors.inkSoft)),
+      ],
+    ),
+  );
 }
 
 // ---------------------------------------------------------------------------

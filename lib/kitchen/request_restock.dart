@@ -54,8 +54,23 @@ class _RequestRestockPageState extends State<RequestRestockPage> {
     if (item != null) setState(() => _items.add(item));
   }
 
-  void _ajukan() {
-    final req = KitchenStore.instance.addRequest(_items, _tanggal!);
+  bool _mengirim = false;
+
+  Future<void> _ajukan() async {
+    if (_mengirim) return;
+    setState(() => _mengirim = true);
+    final RestockRequest req;
+    try {
+      req = await KitchenStore.instance.addRequest(_items, _tanggal!);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _mengirim = false);
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text('Gagal mengajukan request: $e')));
+      return;
+    }
+    if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
@@ -169,7 +184,7 @@ class _RequestRestockPageState extends State<RequestRestockPage> {
                 padding: const EdgeInsets.only(bottom: 16),
                 child: KButton(
                   label: 'Ajukan Request',
-                  onPressed: _siap ? _ajukan : null,
+                  onPressed: (_siap && !_mengirim) ? _ajukan : null,
                 ),
               ),
             ),

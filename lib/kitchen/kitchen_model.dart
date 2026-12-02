@@ -1,3 +1,8 @@
+import 'dart:async';
+
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 
 // ---------------------------------------------------------------------------
@@ -61,21 +66,21 @@ enum StokStatus { aman, menipis, habis }
 
 extension StokStatusX on StokStatus {
   String get label => switch (this) {
-        StokStatus.aman => 'Aman',
-        StokStatus.menipis => 'Menipis',
-        StokStatus.habis => 'Habis',
-      };
+    StokStatus.aman => 'Aman',
+    StokStatus.menipis => 'Menipis',
+    StokStatus.habis => 'Habis',
+  };
 }
 
 enum RestockStatus { menunggu, diproses, selesai, ditolak }
 
 extension RestockStatusX on RestockStatus {
   String get label => switch (this) {
-        RestockStatus.menunggu => 'Menunggu',
-        RestockStatus.diproses => 'Diproses',
-        RestockStatus.selesai => 'Selesai',
-        RestockStatus.ditolak => 'Ditolak',
-      };
+    RestockStatus.menunggu => 'Menunggu',
+    RestockStatus.diproses => 'Diproses',
+    RestockStatus.selesai => 'Selesai',
+    RestockStatus.ditolak => 'Ditolak',
+  };
 }
 
 class Batch {
@@ -170,13 +175,13 @@ class RestockRequest {
   final String kode;
   final DateTime waktu;
   final String diajukanOleh;
-  final RestockStatus status;
+  RestockStatus status;
   final List<RestockItem> items;
   final DateTime dibutuhkanSebelum;
-  final DateTime? tglVerifikasi;
-  final DateTime? tglPurchasing;
-  final DateTime? poDibuat;
-  final String? alasanTolak;
+  DateTime? tglVerifikasi;
+  DateTime? tglPurchasing;
+  DateTime? poDibuat;
+  String? alasanTolak;
 
   RestockRequest({
     required this.kode,
@@ -262,57 +267,57 @@ DateTime _hariIni(int tambahHari) {
 }
 
 List<BahanStok> _seedBahan() => [
-      BahanStok(
-        id: 'BHN-001', nama: 'Tepung Terigu Protein Tinggi', kategori: 'Bahan Kering',
-        satuan: 'kg', ikon: Icons.bakery_dining_outlined, minimum: 10, batasKadaluwarsaHari: 180,
-        batches: [Batch('Batch 02', 4, _hariIni(1)), Batch('Batch 03', 12, _hariIni(50))],
-      ),
-      BahanStok(
-        id: 'BHN-002', nama: 'Gula Pasir', kategori: 'Bahan Kering',
-        satuan: 'kg', ikon: Icons.grain, minimum: 5, batasKadaluwarsaHari: 365,
-        batches: [Batch('Batch 01', 12.5, _hariIni(120))],
-      ),
-      BahanStok(
-        id: 'BHN-003', nama: 'Susu UHT Full Cream', kategori: 'Susu & Olahan',
-        satuan: 'liter', ikon: Icons.local_drink_outlined, minimum: 10, batasKadaluwarsaHari: 90,
-        batches: [Batch('Batch 01', 6, _hariIni(20))],
-      ),
-      BahanStok(
-        id: 'BHN-004', nama: 'Biji Kopi Arabika', kategori: 'Minuman & Biji Kopi',
-        satuan: 'kg', ikon: Icons.coffee_outlined, minimum: 3, batasKadaluwarsaHari: 180,
-        batches: [Batch('Batch 01', 8, _hariIni(90))],
-      ),
-      BahanStok(
-        id: 'BHN-005', nama: 'Mentega', kategori: 'Susu & Olahan',
-        satuan: 'kg', ikon: Icons.layers_outlined, minimum: 3, batasKadaluwarsaHari: 120,
-        batches: [Batch('Batch 01', 2, _hariIni(14))],
-      ),
-      BahanStok(
-        id: 'BHN-006', nama: 'Fillet Ayam', kategori: 'Protein & Daging',
-        satuan: 'kg', ikon: Icons.kebab_dining_outlined, minimum: 5, batasKadaluwarsaHari: 7,
-        batches: [],
-      ),
-      BahanStok(
-        id: 'BHN-007', nama: 'Telur Ayam', kategori: 'Protein & Daging',
-        satuan: 'kg', ikon: Icons.egg_outlined, minimum: 5, batasKadaluwarsaHari: 21,
-        batches: [Batch('Batch 01', 9, _hariIni(5))],
-      ),
-      BahanStok(
-        id: 'BHN-008', nama: 'Bawang Putih', kategori: 'Bumbu & Rempah',
-        satuan: 'kg', ikon: Icons.eco_outlined, minimum: 2, batasKadaluwarsaHari: 60,
-        batches: [Batch('Batch 01', 4, _hariIni(30))],
-      ),
-      BahanStok(
-        id: 'BHN-009', nama: 'Kecap Manis', kategori: 'Bumbu & Rempah',
-        satuan: 'liter', ikon: Icons.water_drop_outlined, minimum: 2, batasKadaluwarsaHari: 365,
-        batches: [Batch('Batch 01', 5, _hariIni(200))],
-      ),
-      BahanStok(
-        id: 'BHN-010', nama: 'Matcha Bubuk', kategori: 'Minuman & Biji Kopi',
-        satuan: 'kg', ikon: Icons.emoji_food_beverage_outlined, minimum: 1, batasKadaluwarsaHari: 240,
-        batches: [Batch('Batch 01', 3, _hariIni(150))],
-      ),
-    ];
+  BahanStok(
+    id: 'BHN-001', nama: 'Tepung Terigu Protein Tinggi', kategori: 'Bahan Kering',
+    satuan: 'kg', ikon: Icons.bakery_dining_outlined, minimum: 10, batasKadaluwarsaHari: 180,
+    batches: [Batch('Batch 02', 4, _hariIni(1)), Batch('Batch 03', 12, _hariIni(50))],
+  ),
+  BahanStok(
+    id: 'BHN-002', nama: 'Gula Pasir', kategori: 'Bahan Kering',
+    satuan: 'kg', ikon: Icons.grain, minimum: 5, batasKadaluwarsaHari: 365,
+    batches: [Batch('Batch 01', 12.5, _hariIni(120))],
+  ),
+  BahanStok(
+    id: 'BHN-003', nama: 'Susu UHT Full Cream', kategori: 'Susu & Olahan',
+    satuan: 'liter', ikon: Icons.local_drink_outlined, minimum: 10, batasKadaluwarsaHari: 90,
+    batches: [Batch('Batch 01', 6, _hariIni(20))],
+  ),
+  BahanStok(
+    id: 'BHN-004', nama: 'Biji Kopi Arabika', kategori: 'Minuman & Biji Kopi',
+    satuan: 'kg', ikon: Icons.coffee_outlined, minimum: 3, batasKadaluwarsaHari: 180,
+    batches: [Batch('Batch 01', 8, _hariIni(90))],
+  ),
+  BahanStok(
+    id: 'BHN-005', nama: 'Mentega', kategori: 'Susu & Olahan',
+    satuan: 'kg', ikon: Icons.layers_outlined, minimum: 3, batasKadaluwarsaHari: 120,
+    batches: [Batch('Batch 01', 2, _hariIni(14))],
+  ),
+  BahanStok(
+    id: 'BHN-006', nama: 'Fillet Ayam', kategori: 'Protein & Daging',
+    satuan: 'kg', ikon: Icons.kebab_dining_outlined, minimum: 5, batasKadaluwarsaHari: 7,
+    batches: [],
+  ),
+  BahanStok(
+    id: 'BHN-007', nama: 'Telur Ayam', kategori: 'Protein & Daging',
+    satuan: 'kg', ikon: Icons.egg_outlined, minimum: 5, batasKadaluwarsaHari: 21,
+    batches: [Batch('Batch 01', 9, _hariIni(5))],
+  ),
+  BahanStok(
+    id: 'BHN-008', nama: 'Bawang Putih', kategori: 'Bumbu & Rempah',
+    satuan: 'kg', ikon: Icons.eco_outlined, minimum: 2, batasKadaluwarsaHari: 60,
+    batches: [Batch('Batch 01', 4, _hariIni(30))],
+  ),
+  BahanStok(
+    id: 'BHN-009', nama: 'Kecap Manis', kategori: 'Bumbu & Rempah',
+    satuan: 'liter', ikon: Icons.water_drop_outlined, minimum: 2, batasKadaluwarsaHari: 365,
+    batches: [Batch('Batch 01', 5, _hariIni(200))],
+  ),
+  BahanStok(
+    id: 'BHN-010', nama: 'Matcha Bubuk', kategori: 'Minuman & Biji Kopi',
+    satuan: 'kg', ikon: Icons.emoji_food_beverage_outlined, minimum: 1, batasKadaluwarsaHari: 240,
+    batches: [Batch('Batch 01', 3, _hariIni(150))],
+  ),
+];
 
 List<WasteRecord> _seedWaste(List<BahanStok> b) {
   DateTime at(int daysAgo, int h, int m) {
@@ -405,7 +410,92 @@ class KitchenStore extends ChangeNotifier {
 
   late final List<BahanStok> bahan = _seedBahan();
   late final List<WasteRecord> waste = _seedWaste(bahan);
-  late final List<RestockRequest> requests = _seedRequests(bahan);
+  /// Diisi dari Firestore (koleksi `restock_requests`, doc id = kode request).
+  final List<RestockRequest> _requests = [];
+  List<RestockRequest> get requests {
+    _mulaiSinkronRequest(); // dipanggil lazy, jadi aman soal urutan init Firebase
+    return _requests;
+  }
+  Object? errorRequest; // error terakhir dari Firestore (untuk debug)
+
+  StreamSubscription? _subRequest;
+  CollectionReference<Map<String, dynamic>> get _colRequest =>
+      FirebaseFirestore.instance.collection('restock_requests');
+
+  void _mulaiSinkronRequest() {
+    if (_subRequest != null || Firebase.apps.isEmpty) return;
+    _subRequest = _colRequest.snapshots().listen((s) {
+      errorRequest = null;
+      _requests
+        ..clear()
+        ..addAll(s.docs.map(_requestDariDoc))
+        ..sort((a, b) => b.waktu.compareTo(a.waktu));
+      notifyListeners();
+    }, onError: (Object e) {
+      errorRequest = e;
+      debugPrint('Gagal baca restock_requests: $e');
+      notifyListeners();
+    });
+  }
+
+  // Status Firestore: diajukan -> disetujui/ditolak (owner) -> diproses
+  // (purchasing) -> selesai. Di UI: diajukan=menunggu, disetujui/diproses=diproses.
+  static RestockStatus _statusDariFirebase(Object? v) => switch (v) {
+    'disetujui' || 'diproses' => RestockStatus.diproses,
+    'selesai' => RestockStatus.selesai,
+    'ditolak' => RestockStatus.ditolak,
+    _ => RestockStatus.menunggu, // 'diajukan'
+  };
+
+  RestockRequest _requestDariDoc(QueryDocumentSnapshot<Map<String, dynamic>> doc) {
+    final d = doc.data();
+    // Toleran terhadap beberapa kemungkinan nama field.
+    Object? pilih(List<String> keys) {
+      for (final k in keys) {
+        if (d[k] != null) return d[k];
+      }
+      return null;
+    }
+
+    DateTime? t(List<String> keys) => (pilih(keys) as Timestamp?)?.toDate();
+    double angka(Object? v) => (v as num? ?? 0).toDouble();
+
+    return RestockRequest(
+      kode: (pilih(['code', 'kode']) as String?) ?? doc.id,
+      waktu: t(['createdAt', 'requestedAt', 'waktu']) ?? DateTime.now(),
+      diajukanOleh:
+      (pilih(['requestedByName', 'diajukanOleh']) as String?) ?? 'Kitchen Staff',
+      status: _statusDariFirebase(d['status']),
+      dibutuhkanSebelum:
+      t(['neededBy', 'neededDate', 'dibutuhkanSebelum']) ?? DateTime.now(),
+      tglVerifikasi: t(['decidedAt']),
+      tglPurchasing: t(['processedAt', 'purchasingAt']),
+      poDibuat: t(['poCreatedAt', 'poAt']),
+      alasanTolak: d['rejectReason'] as String?,
+      items: [
+        for (final e in (d['items'] as List? ?? const []))
+          if (e is Map)
+            RestockItem(
+              BahanStok(
+                id: (e['ingredientId'] ?? '') as String,
+                nama: (e['ingredientName'] ?? e['name'] ?? e['nama'] ?? '') as String,
+                kategori: '',
+                satuan: (e['unit'] ?? e['unitKey'] ?? e['satuan'] ?? '') as String,
+                ikon: Icons.inventory_2_outlined,
+                minimum: 0,
+                batasKadaluwarsaHari: 0,
+                batches: [],
+              ),
+              angka(e['quantity'] ?? e['qty'] ?? e['jumlah']),
+            ),
+      ],
+    );
+  }
+
+  Future<void> _ubahRequest(RestockRequest r, Map<String, dynamic> data) async {
+    if (Firebase.apps.isEmpty) throw 'Firebase belum diinisialisasi';
+    await _colRequest.doc(r.kode).update(data);
+  }
   late final List<OpnameSesi> opname = _seedOpname(bahan);
 
   int countKategori(String? k) =>
@@ -443,12 +533,19 @@ class KitchenStore extends ChangeNotifier {
     return list;
   }
 
-  RestockRequest addRequest(List<RestockItem> items, DateTime dibutuhkanSebelum) {
+  /// Simpan request ke Firestore. Melempar error kalau gagal (mis. izin ditolak).
+  /// Daftar `requests` terisi otomatis oleh listener Firestore.
+  Future<RestockRequest> addRequest(
+      List<RestockItem> items, DateTime dibutuhkanSebelum) async {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (Firebase.apps.isEmpty) throw 'Firebase belum diinisialisasi';
+    if (uid == null) throw 'Belum login';
+
     final now = DateTime.now();
     final seq = requests
-            .where((r) =>
-                r.waktu.year == now.year && r.waktu.month == now.month && r.waktu.day == now.day)
-            .length +
+        .where((r) =>
+    r.waktu.year == now.year && r.waktu.month == now.month && r.waktu.day == now.day)
+        .length +
         1;
     final req = RestockRequest(
       kode: _kodeRR(now, seq),
@@ -456,10 +553,54 @@ class KitchenStore extends ChangeNotifier {
       items: List.of(items),
       dibutuhkanSebelum: dibutuhkanSebelum,
     );
-    requests.insert(0, req);
-    notifyListeners();
+    await _colRequest.doc(req.kode).set({
+      'code': req.kode,
+      'status': 'diajukan', // wajib sesuai rules
+      'requestedBy': uid, // wajib sesuai rules
+      'createdAt': Timestamp.fromDate(req.waktu),
+      'neededBy': Timestamp.fromDate(dibutuhkanSebelum),
+      'items': [
+        for (final it in items)
+          {
+            'ingredientId': it.bahan.id,
+            'ingredientName': it.bahan.nama,
+            'unit': it.bahan.satuan,
+            'quantity': it.jumlah,
+          },
+      ],
+    });
     return req;
   }
+
+  /// Owner: setujui request -> otomatis masuk daftar PO.
+  /// Hanya menulis ke Firestore; tampilan berubah lewat listener. Melempar error kalau gagal.
+  Future<void> setujuiRequest(RestockRequest r) async {
+    if (r.status != RestockStatus.menunggu) return;
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) throw 'Belum login';
+    await _ubahRequest(r, {
+      'status': 'disetujui',
+      'decidedBy': uid,
+      'decidedAt': FieldValue.serverTimestamp(),
+    });
+  }
+
+  /// Owner: tolak request beserta alasannya.
+  Future<void> tolakRequest(RestockRequest r, String alasan) async {
+    if (r.status != RestockStatus.menunggu) return;
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) throw 'Belum login';
+    await _ubahRequest(r, {
+      'status': 'ditolak',
+      'decidedBy': uid,
+      'decidedAt': FieldValue.serverTimestamp(),
+      'rejectReason': alasan,
+    });
+  }
+
+  /// Request yang sudah di-ACC owner, jadi bahan halaman PO.
+  List<RestockRequest> get requestUntukPO =>
+      requests.where((r) => r.status == RestockStatus.diproses).toList();
 
   /// Catat waste dan kurangi stok batch yang dipilih.
   void addWaste({
