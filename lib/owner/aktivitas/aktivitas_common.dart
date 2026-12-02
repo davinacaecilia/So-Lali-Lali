@@ -244,7 +244,14 @@ Future<bool> akSetuju(BuildContext c,
   final r = await _dialog(c,
       tolak: false, prefix: prefix, highlight: highlight, sub: 'Tindakan ini tidak dapat diulang kembali');
   if (r == null) return false;
-  await kirim?.call();
+  try {
+    await kirim?.call();
+  } catch (e) {
+    if (c.mounted) {
+      ScaffoldMessenger.of(c).showSnackBar(SnackBar(content: Text('Gagal menyetujui: $e')));
+    }
+    return false;
+  }
   if (c.mounted) ScaffoldMessenger.of(c).showSnackBar(SnackBar(content: Text(done)));
   return true;
 }
@@ -258,7 +265,14 @@ Future<bool> akTolak(BuildContext c,
       Future<void> Function(String alasan)? kirim}) async {
   final r = await _dialog(c, tolak: true, prefix: prefix, highlight: highlight, sub: sub);
   if (r == null) return false;
-  await kirim?.call(r);
+  try {
+    await kirim?.call(r);
+  } catch (e) {
+    if (c.mounted) {
+      ScaffoldMessenger.of(c).showSnackBar(SnackBar(content: Text('Gagal menolak: $e')));
+    }
+    return false;
+  }
   if (c.mounted) ScaffoldMessenger.of(c).showSnackBar(SnackBar(content: Text(done)));
   return true;
 }

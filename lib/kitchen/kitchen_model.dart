@@ -493,7 +493,7 @@ class KitchenStore extends ChangeNotifier {
   }
 
   Future<void> _ubahRequest(RestockRequest r, Map<String, dynamic> data) async {
-    if (Firebase.apps.isEmpty) return;
+    if (Firebase.apps.isEmpty) throw 'Firebase belum diinisialisasi';
     await _colRequest.doc(r.kode).update(data);
   }
   late final List<OpnameSesi> opname = _seedOpname(bahan);
@@ -573,29 +573,27 @@ class KitchenStore extends ChangeNotifier {
   }
 
   /// Owner: setujui request -> otomatis masuk daftar PO.
-  void setujuiRequest(RestockRequest r) {
+  /// Hanya menulis ke Firestore; tampilan berubah lewat listener. Melempar error kalau gagal.
+  Future<void> setujuiRequest(RestockRequest r) async {
     if (r.status != RestockStatus.menunggu) return;
-    r.status = RestockStatus.diproses;
-    r.tglVerifikasi = DateTime.now();
-    notifyListeners();
-    _ubahRequest(r, {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) throw 'Belum login';
+    await _ubahRequest(r, {
       'status': 'disetujui',
-      'decidedBy': FirebaseAuth.instance.currentUser?.uid,
-      'decidedAt': Timestamp.fromDate(r.tglVerifikasi!),
+      'decidedBy': uid,
+      'decidedAt': FieldValue.serverTimestamp(),
     });
   }
 
   /// Owner: tolak request beserta alasannya.
-  void tolakRequest(RestockRequest r, String alasan) {
+  Future<void> tolakRequest(RestockRequest r, String alasan) async {
     if (r.status != RestockStatus.menunggu) return;
-    r.status = RestockStatus.ditolak;
-    r.tglVerifikasi = DateTime.now();
-    r.alasanTolak = alasan;
-    notifyListeners();
-    _ubahRequest(r, {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) throw 'Belum login';
+    await _ubahRequest(r, {
       'status': 'ditolak',
-      'decidedBy': FirebaseAuth.instance.currentUser?.uid,
-      'decidedAt': Timestamp.fromDate(r.tglVerifikasi!),
+      'decidedBy': uid,
+      'decidedAt': FieldValue.serverTimestamp(),
       'rejectReason': alasan,
     });
   }
