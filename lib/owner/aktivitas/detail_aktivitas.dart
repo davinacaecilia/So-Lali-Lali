@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../kitchen/kitchen_model.dart' show KitchenStore, RestockRequest, fmtQty;
 import '../partials/colors.dart';
 import 'aktivitas_common.dart';
 import 'detail_terima_waste.dart';
@@ -13,16 +14,16 @@ class _Head extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Row(children: [
-        Container(
-          width: 40,
-          height: 40,
-          decoration: BoxDecoration(color: AppColors.iconBox, borderRadius: BorderRadius.circular(10)),
-          child: Icon(icon, color: AppColors.warningStatusText, size: 22),
-        ),
-        const SizedBox(width: 10),
-        Expanded(child: Text(title, style: ak(20, FontWeight.w700, AppColors.brownDark))),
-        badge,
-      ]);
+    Container(
+      width: 40,
+      height: 40,
+      decoration: BoxDecoration(color: AppColors.iconBox, borderRadius: BorderRadius.circular(10)),
+      child: Icon(icon, color: AppColors.warningStatusText, size: 22),
+    ),
+    const SizedBox(width: 10),
+    Expanded(child: Text(title, style: ak(20, FontWeight.w700, AppColors.brownDark))),
+    badge,
+  ]);
 }
 
 class _Strip extends StatelessWidget {
@@ -31,12 +32,12 @@ class _Strip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        width: double.infinity,
-        margin: const EdgeInsets.only(top: 10),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        decoration: BoxDecoration(color: AppColors.selectedBg, borderRadius: BorderRadius.circular(6)),
-        child: Text(text, style: ak(12, FontWeight.w500, AppColors.warmSubtitle)),
-      );
+    width: double.infinity,
+    margin: const EdgeInsets.only(top: 10),
+    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+    decoration: BoxDecoration(color: AppColors.selectedBg, borderRadius: BorderRadius.circular(6)),
+    child: Text(text, style: ak(12, FontWeight.w500, AppColors.warmSubtitle)),
+  );
 }
 
 class _Reason extends StatelessWidget {
@@ -45,46 +46,46 @@ class _Reason extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
+    width: double.infinity,
+    margin: const EdgeInsets.only(top: 12),
+    padding: const EdgeInsets.all(12),
+    decoration: BoxDecoration(color: AppColors.exhaustedStatusBg, borderRadius: BorderRadius.circular(8)),
+    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [
+        const Icon(Icons.error, size: 18, color: AppColors.red),
+        const SizedBox(width: 6),
+        Text('Alasan Penolakan', style: ak(13.5, FontWeight.w700, AppColors.red)),
+      ]),
+      const SizedBox(height: 8),
+      Container(
         width: double.infinity,
-        margin: const EdgeInsets.only(top: 12),
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(color: AppColors.exhaustedStatusBg, borderRadius: BorderRadius.circular(8)),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            const Icon(Icons.error, size: 18, color: AppColors.red),
-            const SizedBox(width: 6),
-            Text('Alasan Penolakan', style: ak(13.5, FontWeight.w700, AppColors.red)),
-          ]),
-          const SizedBox(height: 8),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(6)),
-            child: Text(text, style: ak(12.5, FontWeight.w400, AppColors.textDark)),
-          ),
-        ]),
-      );
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(6)),
+        child: Text(text, style: ak(12.5, FontWeight.w400, AppColors.textDark)),
+      ),
+    ]),
+  );
 }
 
 Widget _box(String t, {bool bold = false}) => Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-      decoration: BoxDecoration(color: AppColors.lockedFieldBg, borderRadius: BorderRadius.circular(6)),
-      child: Text(t, style: ak(12.5, bold ? FontWeight.w700 : FontWeight.w500, AppColors.brownDark)),
-    );
+  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+  decoration: BoxDecoration(color: AppColors.lockedFieldBg, borderRadius: BorderRadius.circular(6)),
+  child: Text(t, style: ak(12.5, bold ? FontWeight.w700 : FontWeight.w500, AppColors.brownDark)),
+);
 
 Widget _scaffold(String title, Widget body, {List<Widget> bottom = const []}) => Scaffold(
-      backgroundColor: AppColors.background,
-      body: Column(children: [
-        AkTopBar(title),
-        Expanded(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(25, 20, 25, 16),
-            child: body,
-          ),
-        ),
-        if (bottom.isNotEmpty) AkBottom(bottom),
-      ]),
-    );
+  backgroundColor: AppColors.background,
+  body: Column(children: [
+    AkTopBar(title),
+    Expanded(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(25, 20, 25, 16),
+        child: body,
+      ),
+    ),
+    if (bottom.isNotEmpty) AkBottom(bottom),
+  ]),
+);
 
 // ============================ DETAIL PURCHASE ORDER ============================
 class DetailPoPage extends StatelessWidget {
@@ -168,21 +169,42 @@ class DetailPoPage extends StatelessWidget {
 
 // ============================ DETAIL REQUEST RESTOCK ============================
 class DetailRequestPage extends StatelessWidget {
-  final AkStatus status;
-  const DetailRequestPage({super.key, required this.status});
+  final AkStatus status; // dipakai kalau request == null (data contoh)
+  final RestockRequest? request;
+  const DetailRequestPage({super.key, this.status = AkStatus.menunggu, this.request});
 
   @override
-  Widget build(BuildContext context) {
-    final s = status;
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: KitchenStore.instance,
+    builder: (context, _) => _body(context),
+  );
+
+  Widget _body(BuildContext context) {
+    // Ambil versi terbaru (daftar request diganti tiap snapshot Firestore).
+    final r = request == null
+        ? null
+        : KitchenStore.instance.requests.firstWhere((x) => x.kode == request!.kode,
+        orElse: () => request!);
+    final s = r != null ? akDariRestock(r.status) : status;
+    final kode = r?.kode ?? 'RR-241129-002';
+    final store = KitchenStore.instance;
+
+    final items = r != null
+        ? [for (final it in r.items) (it.bahan.nama, '${fmtQty(it.jumlah)} ${it.bahan.satuan}')]
+        : [for (int i = 0; i < 3; i++) ('Biji Kopi Arabika', '18 g')];
+
     return _scaffold(
       'Detail Request',
       Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        _Head(Icons.assignment_outlined, 'RR-241129-002', AkBadge(s)),
+        _Head(Icons.assignment_outlined, kode, AkBadge(s)),
         const SizedBox(height: 12),
-        const AkKV('Tanggal & Waktu', '29 Nov 2026, 19:41'),
-        const AkKV('Diajukan Oleh', 'Kitchen Staff 1'),
-        if (s == AkStatus.selesai) const _Strip('PO selesai tanggal 29 Nov 2026, 19:42'),
-        if (s == AkStatus.ditolak) const _Reason('Masih Banyak Stok'),
+        AkKV('Tanggal & Waktu', r != null ? akWaktu(r.waktu) : '29 Nov 2026, 19:41'),
+        AkKV('Diajukan Oleh', r?.diajukanOleh ?? 'Kitchen Staff 1'),
+        if (s == AkStatus.selesai)
+          _Strip(r?.poDibuat != null
+              ? 'PO selesai tanggal ${akWaktu(r!.poDibuat!)}'
+              : 'PO selesai tanggal 29 Nov 2026, 19:42'),
+        if (s == AkStatus.ditolak) _Reason(r?.alasanTolak ?? 'Masih Banyak Stok'),
         const SizedBox(height: 18),
         akTitle('Daftar Produk'),
         const SizedBox(height: 12),
@@ -191,11 +213,12 @@ class DetailRequestPage extends StatelessWidget {
           decoration: BoxDecoration(color: AppColors.filterRowBg, borderRadius: BorderRadius.circular(6)),
           child: Row(children: [
             Expanded(child: Text('Dibutuhkan Sebelum', style: ak(12.5, FontWeight.w500, AppColors.warmLabel))),
-            Text('27 November 2026', style: ak(12.5, FontWeight.w700, AppColors.textDark)),
+            Text(r != null ? akTanggal(r.dibutuhkanSebelum) : '27 November 2026',
+                style: ak(12.5, FontWeight.w700, AppColors.textDark)),
           ]),
         ),
         const SizedBox(height: 12),
-        for (int i = 0; i < 3; i++)
+        for (final it in items)
           Container(
             margin: const EdgeInsets.only(bottom: 10),
             height: 48,
@@ -208,16 +231,17 @@ class DetailRequestPage extends StatelessWidget {
               Expanded(
                   child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 12),
-                      child: Text('Biji Kopi Arabika', style: ak(14, FontWeight.w400, AppColors.textDark)))),
+                      child: Text(it.$1, style: ak(14, FontWeight.w400, AppColors.textDark)))),
               Container(
-                width: 70,
+                constraints: const BoxConstraints(minWidth: 70),
+                padding: const EdgeInsets.symmetric(horizontal: 8),
                 alignment: Alignment.center,
                 decoration: const BoxDecoration(
                   color: AppColors.lockedFieldBg,
                   border: Border(left: BorderSide(color: AppColors.brown)),
                   borderRadius: BorderRadius.horizontal(right: Radius.circular(7)),
                 ),
-                child: Text('18 g', style: ak(14, FontWeight.w600, AppColors.textDark)),
+                child: Text(it.$2, style: ak(14, FontWeight.w600, AppColors.textDark)),
               ),
             ]),
           ),
@@ -229,15 +253,19 @@ class DetailRequestPage extends StatelessWidget {
         if (s == AkStatus.menunggu) ...[
           AkButton('Setujui Request Restock', () async {
             final ok = await akSetuju(context,
-                prefix: 'Setujui ', highlight: 'RR-241129-002', done: 'Request berhasil disetujui');
+                prefix: 'Setujui ',
+                highlight: kode,
+                done: 'Request berhasil disetujui',
+                kirim: r == null ? null : () async => store.setujuiRequest(r));
             if (ok && context.mounted) Navigator.pop(context);
           }),
           AkButton('Tolak Request Restock', () async {
             final ok = await akTolak(context,
                 prefix: 'Tolak ',
-                highlight: 'RR-241129-002',
+                highlight: kode,
                 sub: 'Request yang sudah ditolak tidak dapat diubah kembali',
-                done: 'Request berhasil ditolak');
+                done: 'Request berhasil ditolak',
+                kirim: r == null ? null : (alasan) async => store.tolakRequest(r, alasan));
             if (ok && context.mounted) Navigator.pop(context);
           }, danger: true),
         ],
@@ -259,28 +287,28 @@ class _DetailOpnamePageState extends State<DetailOpnamePage> {
   bool _kurang = false;
 
   Widget _stat(String l, String v, Color bg, Color fg) => Expanded(
-        child: Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(8)),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(l, style: ak(13, FontWeight.w600, fg)),
-            Text(v, style: ak(28, FontWeight.w700, fg)),
-          ]),
-        ),
-      );
+    child: Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(8)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(l, style: ak(13, FontWeight.w600, fg)),
+        Text(v, style: ak(28, FontWeight.w700, fg)),
+      ]),
+    ),
+  );
 
   Widget _seg(String t, bool on, VoidCallback f) => Expanded(
-        child: GestureDetector(
-          onTap: f,
-          child: Container(
-            height: 36,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-                color: on ? AppColors.barDark : Colors.transparent, borderRadius: BorderRadius.circular(6)),
-            child: Text(t, style: ak(13.5, FontWeight.w600, on ? Colors.white : AppColors.barDark)),
-          ),
-        ),
-      );
+    child: GestureDetector(
+      onTap: f,
+      child: Container(
+        height: 36,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+            color: on ? AppColors.barDark : Colors.transparent, borderRadius: BorderRadius.circular(6)),
+        child: Text(t, style: ak(13.5, FontWeight.w600, on ? Colors.white : AppColors.barDark)),
+      ),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -338,20 +366,20 @@ class _DetailOpnamePageState extends State<DetailOpnamePage> {
       ]),
       bottom: widget.menunggu
           ? [
-              AkButton('Setujui Hasil Opname', () async {
-                final ok = await akSetuju(context,
-                    prefix: 'Setujui Hasil ', highlight: nama, done: 'Hasil opname disetujui');
-                if (ok && context.mounted) Navigator.pop(context);
-              }),
-              AkButton('Tolak Hasil Opname', () async {
-                final ok = await akTolak(context,
-                    prefix: 'Tolak Hasil ',
-                    highlight: nama,
-                    sub: 'Hasil yang sudah ditolak akan kembali ke default awal (reset)',
-                    done: 'Hasil opname ditolak');
-                if (ok && context.mounted) Navigator.pop(context);
-              }, danger: true),
-            ]
+        AkButton('Setujui Hasil Opname', () async {
+          final ok = await akSetuju(context,
+              prefix: 'Setujui Hasil ', highlight: nama, done: 'Hasil opname disetujui');
+          if (ok && context.mounted) Navigator.pop(context);
+        }),
+        AkButton('Tolak Hasil Opname', () async {
+          final ok = await akTolak(context,
+              prefix: 'Tolak Hasil ',
+              highlight: nama,
+              sub: 'Hasil yang sudah ditolak akan kembali ke default awal (reset)',
+              done: 'Hasil opname ditolak');
+          if (ok && context.mounted) Navigator.pop(context);
+        }, danger: true),
+      ]
           : const [],
     );
   }
