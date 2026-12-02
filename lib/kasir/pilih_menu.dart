@@ -40,7 +40,12 @@ class _PilihMenuPageState extends State<PilihMenuPage> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: _store,
+        builder: (context, _) => _body(context),
+      );
+
+  Widget _body(BuildContext context) {
     final menus = _store.menus
         .where((m) => _kategori == null || m.kategori == _kategori)
         .where((m) => m.nama.toLowerCase().contains(_query.toLowerCase()))
@@ -92,7 +97,7 @@ class _PilihMenuPageState extends State<PilihMenuPage> {
               padding: const EdgeInsets.symmetric(horizontal: 25),
               children: [
                 _chip('Semua', null),
-                for (final k in kKategori) _chip(k, k),
+                for (final k in _store.kategoriList) _chip(k, k),
               ],
             ),
           ),
