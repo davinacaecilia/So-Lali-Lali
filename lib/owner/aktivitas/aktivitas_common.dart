@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../kitchen/kitchen_model.dart' show RestockRequest, RestockStatus;
 import '../partials/colors.dart';
 
 TextStyle ak(double s, FontWeight w, Color c, {double? h}) =>
@@ -42,8 +43,39 @@ class AkItem {
   final String code, l1, l2;
   final AkStatus status;
   final String? note, r1, r2;
-  const AkItem(this.code, this.l1, this.l2, this.status, {this.note, this.r1, this.r2});
+  final Object? ref; // objek asli (mis. RestockRequest) untuk buka detail
+  const AkItem(this.code, this.l1, this.l2, this.status,
+      {this.note, this.r1, this.r2, this.ref});
 }
+
+// ---- Request Restock (data asli) ----
+const _bln = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+const _blnPanjang = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+
+/// 29 Nov 2026, 19:41
+String akWaktu(DateTime d) =>
+    '${d.day} ${_bln[d.month - 1]} ${d.year}, ${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
+
+/// 27 November 2026
+String akTanggal(DateTime d) => '${d.day} ${_blnPanjang[d.month - 1]} ${d.year}';
+
+AkStatus akDariRestock(RestockStatus s) => switch (s) {
+  RestockStatus.menunggu => AkStatus.menunggu,
+  RestockStatus.diproses => AkStatus.diproses,
+  RestockStatus.selesai => AkStatus.selesai,
+  RestockStatus.ditolak => AkStatus.ditolak,
+};
+
+AkItem akDariRequest(RestockRequest r) => AkItem(
+  r.kode,
+  '${r.items.length} item',
+  akWaktu(r.waktu),
+  akDariRestock(r.status),
+  note: r.status == RestockStatus.selesai && r.poDibuat != null
+      ? 'PO dibuat pada ${akWaktu(r.poDibuat!)}'
+      : null,
+  ref: r,
+);
 
 const _po = ['PO-0016', 'PT Abdi Jaya', '1 item · Rp 90.000'];
 const _rr = ['RR-241129-002', '1 item', '29 Nov 2026, 19:41'];
@@ -62,24 +94,24 @@ class AkTopBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        decoration: const BoxDecoration(
-          color: AppColors.headerBg,
-          boxShadow: [BoxShadow(color: AppColors.overlayShadow, blurRadius: 6, offset: Offset(0, 2))],
-        ),
-        padding: EdgeInsets.only(
-            top: MediaQuery.of(context).padding.top + 14, bottom: 14, left: 20, right: 20),
-        child: Row(children: [
-          GestureDetector(
-            onTap: () => Navigator.maybePop(context),
-            behavior: HitTestBehavior.opaque,
-            child: const Icon(Icons.arrow_back, size: 24, color: AppColors.textDark),
-          ),
-          Expanded(
-              child: Text(title,
-                  textAlign: TextAlign.center, style: ak(17, FontWeight.w700, AppColors.textDark))),
-          const SizedBox(width: 24),
-        ]),
-      );
+    decoration: const BoxDecoration(
+      color: AppColors.headerBg,
+      boxShadow: [BoxShadow(color: AppColors.overlayShadow, blurRadius: 6, offset: Offset(0, 2))],
+    ),
+    padding: EdgeInsets.only(
+        top: MediaQuery.of(context).padding.top + 14, bottom: 14, left: 20, right: 20),
+    child: Row(children: [
+      GestureDetector(
+        onTap: () => Navigator.maybePop(context),
+        behavior: HitTestBehavior.opaque,
+        child: const Icon(Icons.arrow_back, size: 24, color: AppColors.textDark),
+      ),
+      Expanded(
+          child: Text(title,
+              textAlign: TextAlign.center, style: ak(17, FontWeight.w700, AppColors.textDark))),
+      const SizedBox(width: 24),
+    ]),
+  );
 }
 
 class AkBadge extends StatelessWidget {
@@ -106,22 +138,22 @@ class AkButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SizedBox(
-        width: double.infinity,
-        height: 56,
-        child: ElevatedButton(
-          onPressed: onTap,
-          style: ElevatedButton.styleFrom(
-            elevation: 0,
-            backgroundColor: danger ? Colors.white : AppColors.orangeAccent,
-            foregroundColor: danger ? AppColors.red : Colors.white,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(8),
-              side: danger ? const BorderSide(color: AppColors.red) : BorderSide.none,
-            ),
-          ),
-          child: Text(label, style: ak(16, FontWeight.w700, danger ? AppColors.red : Colors.white)),
+    width: double.infinity,
+    height: 56,
+    child: ElevatedButton(
+      onPressed: onTap,
+      style: ElevatedButton.styleFrom(
+        elevation: 0,
+        backgroundColor: danger ? Colors.white : AppColors.orangeAccent,
+        foregroundColor: danger ? AppColors.red : Colors.white,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(8),
+          side: danger ? const BorderSide(color: AppColors.red) : BorderSide.none,
         ),
-      );
+      ),
+      child: Text(label, style: ak(16, FontWeight.w700, danger ? AppColors.red : Colors.white)),
+    ),
+  );
 }
 
 /// Area tombol di bagian bawah halaman.
@@ -131,17 +163,17 @@ class AkBottom extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(25, 8, 25, 18),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            for (int i = 0; i < children.length; i++) ...[
-              if (i > 0) const SizedBox(height: 10),
-              children[i],
-            ],
-          ]),
-        ),
-      );
+    top: false,
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(25, 8, 25, 18),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        for (int i = 0; i < children.length; i++) ...[
+          if (i > 0) const SizedBox(height: 10),
+          children[i],
+        ],
+      ]),
+    ),
+  );
 }
 
 class AkInfo extends StatelessWidget {
@@ -173,31 +205,31 @@ class AkKV extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 2),
-        child: Row(children: [
-          Expanded(child: Text(k, style: ak(12.5, FontWeight.w600, AppColors.warmLabel))),
-          Text(v, style: ak(12.5, FontWeight.w500, AppColors.neutralText)),
-        ]),
-      );
+    padding: const EdgeInsets.symmetric(vertical: 2),
+    child: Row(children: [
+      Expanded(child: Text(k, style: ak(12.5, FontWeight.w600, AppColors.warmLabel))),
+      Text(v, style: ak(12.5, FontWeight.w500, AppColors.neutralText)),
+    ]),
+  );
 }
 
 Widget akTitle(String t) => Container(
-      width: double.infinity,
-      padding: const EdgeInsets.only(bottom: 8),
-      decoration: const BoxDecoration(
-          border: Border(bottom: BorderSide(color: AppColors.navDivider))),
-      child: Text(t, style: ak(16, FontWeight.w700, AppColors.sectionText)),
-    );
+  width: double.infinity,
+  padding: const EdgeInsets.only(bottom: 8),
+  decoration: const BoxDecoration(
+      border: Border(bottom: BorderSide(color: AppColors.navDivider))),
+  child: Text(t, style: ak(16, FontWeight.w700, AppColors.sectionText)),
+);
 
 BoxDecoration akCard({Color color = Colors.white}) => BoxDecoration(
-      color: color,
-      borderRadius: BorderRadius.circular(10),
-      border: Border.all(color: AppColors.cardBorder),
-    );
+  color: color,
+  borderRadius: BorderRadius.circular(10),
+  border: Border.all(color: AppColors.cardBorder),
+);
 
 // ============================ DIALOG SETUJU / TOLAK ============================
 Future<String?> _dialog(BuildContext c,
-        {required bool tolak, required String prefix, required String highlight, required String sub}) =>
+    {required bool tolak, required String prefix, required String highlight, required String sub}) =>
     showDialog<String>(
       context: c,
       builder: (_) => _AkDialog(tolak: tolak, prefix: prefix, highlight: highlight, sub: sub),
@@ -205,21 +237,28 @@ Future<String?> _dialog(BuildContext c,
 
 /// Dialog "Setujui ...?". Mengembalikan true kalau owner menyetujui.
 Future<bool> akSetuju(BuildContext c,
-    {required String prefix, required String highlight, required String done}) async {
+    {required String prefix,
+      required String highlight,
+      required String done,
+      Future<void> Function()? kirim}) async {
   final r = await _dialog(c,
       tolak: false, prefix: prefix, highlight: highlight, sub: 'Tindakan ini tidak dapat diulang kembali');
   if (r == null) return false;
-  // TODO FE: kirim persetujuan ke API
+  await kirim?.call();
   if (c.mounted) ScaffoldMessenger.of(c).showSnackBar(SnackBar(content: Text(done)));
   return true;
 }
 
 /// Dialog "Tolak ...?" dengan alasan wajib. Mengembalikan true kalau ditolak.
 Future<bool> akTolak(BuildContext c,
-    {required String prefix, required String highlight, required String sub, required String done}) async {
+    {required String prefix,
+      required String highlight,
+      required String sub,
+      required String done,
+      Future<void> Function(String alasan)? kirim}) async {
   final r = await _dialog(c, tolak: true, prefix: prefix, highlight: highlight, sub: sub);
   if (r == null) return false;
-  // TODO FE: kirim penolakan + alasan (r) ke API
+  await kirim?.call(r);
   if (c.mounted) ScaffoldMessenger.of(c).showSnackBar(SnackBar(content: Text(done)));
   return true;
 }
@@ -339,18 +378,18 @@ class _Btn extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => InkWell(
-        onTap: onTap,
+    onTap: onTap,
+    borderRadius: BorderRadius.circular(8),
+    child: Container(
+      height: 44,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: fill ?? Colors.white,
         borderRadius: BorderRadius.circular(8),
-        child: Container(
-          height: 44,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: fill ?? Colors.white,
-            borderRadius: BorderRadius.circular(8),
-            border: fill == null ? Border.all(color: AppColors.brownDark) : null,
-          ),
-          child: Text(label,
-              style: ak(14.5, FontWeight.w700, fill == null ? AppColors.brownDark : Colors.white)),
-        ),
-      );
+        border: fill == null ? Border.all(color: AppColors.brownDark) : null,
+      ),
+      child: Text(label,
+          style: ak(14.5, FontWeight.w700, fill == null ? AppColors.brownDark : Colors.white)),
+    ),
+  );
 }
