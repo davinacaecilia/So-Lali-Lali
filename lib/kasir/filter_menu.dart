@@ -89,7 +89,7 @@ class _FilterSheetState extends State<_FilterSheet> {
           const Divider(height: 1, color: Color(0xFFF4EBDB)),
           const SizedBox(height: 10),
           _kategoriTile(store, null, 'Semua Kategori'),
-          for (final k in kKategori) _kategoriTile(store, k, k),
+          for (final k in store.kategoriList) _kategoriTile(store, k, k),
           const SizedBox(height: 18),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 23),

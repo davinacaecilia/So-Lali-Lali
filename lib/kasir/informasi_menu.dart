@@ -29,7 +29,7 @@ class InformasiMenuPage extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(menu.nama, style: ks(24, w: FontWeight.w800)),
-                          Text('ID: ${menu.id}', style: ks(11, c: KColors.inkSoft)),
+                          Text('ID: ${menu.kode}', style: ks(11, c: KColors.inkSoft)),
                         ],
                       ),
                     ),

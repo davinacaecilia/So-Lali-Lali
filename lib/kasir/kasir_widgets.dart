@@ -26,22 +26,32 @@ class KImage extends StatelessWidget {
     this.fit = BoxFit.cover,
   });
 
+  Widget _placeholder() => Container(
+        width: width,
+        height: height,
+        color: KColors.sand,
+        child: const Icon(Icons.image_outlined, color: KColors.muted),
+      );
+
   @override
   Widget build(BuildContext context) {
     return ClipRRect(
       borderRadius: BorderRadius.circular(radius),
-      child: Image.asset(
-        'assets/images/$name',
-        width: width,
-        height: height,
-        fit: fit,
-        errorBuilder: (_, __, ___) => Container(
-          width: width,
-          height: height,
-          color: KColors.sand,
-          child: const Icon(Icons.image_outlined, color: KColors.muted),
-        ),
-      ),
+       child: name.startsWith('http')
+          ? Image.network(
+              name, // URL foto dari Cloudinary
+              width: width,
+              height: height,
+              fit: fit,
+              errorBuilder: (_, __, ___) => _placeholder(),
+            )
+          : Image.asset(
+              'assets/images/$name',
+              width: width,
+              height: height,
+              fit: fit,
+              errorBuilder: (_, __, ___) => _placeholder(),
+            ),
     );
   }
 }

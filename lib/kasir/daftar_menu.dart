@@ -18,7 +18,12 @@ class _DaftarMenuPageState extends State<DaftarMenuPage> {
   MenuFilter _filter = const MenuFilter();
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: KasirStore.instance,
+        builder: (context, _) => _body(context),
+      );
+
+  Widget _body(BuildContext context) {
     final menus = KasirStore.instance.menus
         .where((m) => _filter.cocok(m))
         .where((m) => m.nama.toLowerCase().contains(_query.toLowerCase()))

@@ -14,8 +14,14 @@ class DashboardPage extends StatelessWidget {
     return ListenableBuilder(
       listenable: store,
       builder: (context, _) {
-        final hariIni = store.riwayat.where((t) => isToday(t.waktu)).toList();
+        // Transaksi dibatalkan tidak dihitung.
+        final valid = store.riwayat.where((t) => !t.dibatalkan).toList();
+        final hariIni = valid.where((t) => isToday(t.waktu)).toList();
+        final kemarin = valid.where((t) => isKemarin(t.waktu)).toList();
         final terjual = hariIni.fold<int>(0, (s, t) => s + t.jumlahItem);
+        final terjualKemarin = kemarin.fold<int>(0, (s, t) => s + t.jumlahItem);
+        final dTrx = _delta(hariIni.length, kemarin.length);
+        final dMenu = _delta(terjual, terjualKemarin);
         final terbaru = store.riwayat.take(5).toList();
 
         return ListView(
@@ -29,8 +35,8 @@ class DashboardPage extends StatelessWidget {
                   child: _StatCard(
                     label: 'Transaksi Hari Ini',
                     value: '${hariIni.length}',
-                    delta: '- 3,12% dari kemarin',
-                    naik: false,
+                    delta: dTrx.teks,
+                    naik: dTrx.naik,
                   ),
                 ),
                 const SizedBox(width: 16),
@@ -39,8 +45,8 @@ class DashboardPage extends StatelessWidget {
                     label: 'Menu Terjual',
                     value: '$terjual',
                     unit: 'porsi',
-                    delta: '+ 3,12% dari kemarin',
-                    naik: true,
+                    delta: dMenu.teks,
+                    naik: dMenu.naik,
                   ),
                 ),
               ],
@@ -249,4 +255,20 @@ class _ActivityRow extends StatelessWidget {
       ),
     );
   }
+}
+
+class _Delta {
+  final String teks;
+  final bool naik;
+  const _Delta(this.teks, this.naik);
+}
+
+/// Selisih persen hari ini dibanding kemarin.
+_Delta _delta(int sekarang, int kemarin) {
+  if (kemarin == 0) {
+    return _Delta('Belum ada data kemarin', sekarang > 0);
+  }
+  final pct = (sekarang - kemarin) / kemarin * 100;
+  final angka = pct.abs().toStringAsFixed(2).replaceAll('.', ',');
+  return _Delta('${pct >= 0 ? '+' : '-'} $angka% dari kemarin', pct >= 0);
 }
