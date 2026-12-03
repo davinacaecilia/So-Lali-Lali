@@ -2,16 +2,48 @@ import 'package:flutter/material.dart';
 
 import '../kasir/kasir_theme.dart';
 import '../kasir/kasir_widgets.dart';
-import 'kitchen_model.dart';
+import '../constants/ingredient_options.dart' show formatQty;
+import '../models/ingredient.dart' show Ingredient, Batch;
+import '../services/ingredient_service.dart' show IngredientService;
+import 'kitchen_inventory.dart';
+import 'kitchen_model.dart' show StokStatus, StokStatusX, formatTanggalPanjang;
 import 'request_restock.dart';
 
-class InformasiBahanPage extends StatelessWidget {
-  final BahanStok bahan;
+class InformasiBahanPage extends StatefulWidget {
+  final Ingredient bahan; 
   const InformasiBahanPage({super.key, required this.bahan});
 
   @override
+  State<InformasiBahanPage> createState() => _InformasiBahanPageState();
+}
+
+class _InformasiBahanPageState extends State<InformasiBahanPage> {
+  // Batch urut kedaluwarsa terdekat (FEFO), batch kosong disembunyikan.
+  late final Stream<List<Batch>> _batchStream =
+      IngredientService.instance.watchBatches(widget.bahan.id);
+
+  @override
   Widget build(BuildContext context) {
-    final batches = bahan.batchTerurut;
+    final inv = KitchenInventory.instance;
+    return ListenableBuilder(
+      listenable: inv,
+      builder: (context, _) {
+        final bahan = inv.bahanById(widget.bahan.id) ?? widget.bahan;
+        return StreamBuilder<List<Batch>>(
+          stream: _batchStream,
+          builder: (context, snap) =>
+              _halaman(context, bahan, snap.data ?? const [], snap),
+        );
+      },
+    );
+  }
+
+  Widget _halaman(
+    BuildContext context,
+    Ingredient bahan,
+    List<Batch> batches,
+    AsyncSnapshot<List<Batch>> snap,
+  ) {
     return Scaffold(
       backgroundColor: Colors.white,
       body: Column(
@@ -24,7 +56,7 @@ class InformasiBahanPage extends StatelessWidget {
                 Stack(
                   children: [
                     KImage(
-                      bahan.gambar,
+                      bahan.photoUrl ?? '',
                       height: 168,
                       radius: 8,
                       width: double.infinity,
@@ -32,13 +64,13 @@ class InformasiBahanPage extends StatelessWidget {
                     Positioned(
                       top: 6,
                       right: 6,
-                      child: _StatusLabel(status: bahan.status),
+                      child: _StatusLabel(status: stokStatusOf(bahan)),
                     ),
                   ],
                 ),
                 const SizedBox(height: 14),
-                Text(bahan.nama, style: ks(24, w: FontWeight.w800, h: 1.2)),
-                Text(bahan.kategori, style: ks(11, c: KColors.inkSoft)),
+                Text(bahan.name, style: ks(24, w: FontWeight.w800, h: 1.2)),
+                Text(bahan.category.label, style: ks(11, c: KColors.inkSoft)),
                 const SizedBox(height: 14),
                 Container(
                   padding: const EdgeInsets.symmetric(
@@ -60,12 +92,12 @@ class InformasiBahanPage extends StatelessWidget {
                     children: [
                       _infoRow(
                         'Stok Minimal',
-                        '${fmtQty(bahan.minimum)} ${bahan.satuan}',
+                        formatQty(bahan.minStock, bahan.unit),
                         border: true,
                       ),
                       _infoRow(
                         'Batas Kadaluwarsa',
-                        '${bahan.batasKadaluwarsaHari} hari',
+                        '${bahan.shelfLifeValue} ${bahan.shelfLifeUnit}',
                       ),
                     ],
                   ),
@@ -83,7 +115,7 @@ class InformasiBahanPage extends StatelessWidget {
                       onTap: () => Navigator.push(
                         context,
                         MaterialPageRoute(
-                          builder: (_) => RequestRestockPage(bahanAwal: bahan),
+                          builder: (_) => RequestRestockPage(bahanAwal: toBahanStok(bahan)),
                         ),
                       ),
                       child: Container(
@@ -119,7 +151,7 @@ class InformasiBahanPage extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Total ${fmtQty(bahan.total)} ${bahan.satuan} dalam ${batches.length} batch',
+                        'Total ${formatQty(bahan.totalStock, bahan.unit)} dalam ${batches.length} batch',
                         style: ks(15, w: FontWeight.w600),
                       ),
                       Text(
@@ -130,7 +162,22 @@ class InformasiBahanPage extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 14),
-                if (batches.isEmpty)
+                if (snap.hasError)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 24),
+                    child: Center(
+                      child: Text(
+                        'Gagal memuat persediaan',
+                        style: ks(14, c: KColors.muted),
+                      ),
+                    ),
+                  )
+                else if (!snap.hasData)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 24),
+                    child: Center(child: CircularProgressIndicator()),
+                  )
+                else if (batches.isEmpty)
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 24),
                     child: Center(
@@ -210,17 +257,17 @@ class _StatusLabel extends StatelessWidget {
 }
 
 class _BatchCard extends StatelessWidget {
-  final BahanStok bahan;
+  final Ingredient bahan;
   final Batch batch;
   const _BatchCard({required this.bahan, required this.batch});
 
   @override
   Widget build(BuildContext context) {
-    final menipis = batch.stok <= bahan.minimum;
-    final expired = batch.akanKadaluwarsa;
+    final menipis = batch.quantity <= bahan.minStock;
+    final expired = batch.isExpired || batch.isExpiringSoon;
     final adaPeringatan = menipis || expired;
 
-    final sisa = batch.sisaHari;
+    final sisa = batch.daysLeft;
     final teksKadaluwarsa = sisa < 0
         ? 'Sudah kadaluwarsa'
         : (sisa <= 1
@@ -247,7 +294,7 @@ class _BatchCard extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    Text(batch.nama, style: ks(16, w: FontWeight.w700)),
+                    Text(batch.label, style: ks(16, w: FontWeight.w700)),
                     const SizedBox(width: 10),
                     if (menipis) ...[
                       _warnPill('Stok Menipis'),
@@ -257,9 +304,9 @@ class _BatchCard extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 10),
-                _row('Stok', '${fmtQty(batch.stok)} ${bahan.satuan}'),
+                _row('Stok', formatQty(batch.quantity, bahan.unit)),
                 const SizedBox(height: 6),
-                _row('Baik Sebelum', formatTanggalPanjang(batch.baikSebelum)),
+                _row('Baik Sebelum', formatTanggalPanjang(batch.expiryDate)),
               ],
             ),
           ),

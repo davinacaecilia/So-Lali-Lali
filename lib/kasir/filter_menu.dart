@@ -17,7 +17,12 @@ class MenuFilter {
   }
 }
 
-Future<MenuFilter?> showFilterMenuSheet(BuildContext context, MenuFilter current) {
+Future<MenuFilter?> showFilterMenuSheet(
+  BuildContext context,
+  MenuFilter current, {
+  List<MenuProduk>? menus,
+  bool ketersediaanTunggal = false,
+}) {
   return showModalBottomSheet<MenuFilter>(
     context: context,
     backgroundColor: Colors.white,
@@ -25,13 +30,24 @@ Future<MenuFilter?> showFilterMenuSheet(BuildContext context, MenuFilter current
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(12)),
     ),
-    builder: (_) => _FilterSheet(initial: current),
+    builder: (_) => _FilterSheet(
+      initial: current,
+      menus: menus,
+      ketersediaanTunggal: ketersediaanTunggal,
+    ),
   );
 }
 
 class _FilterSheet extends StatefulWidget {
   final MenuFilter initial;
-  const _FilterSheet({required this.initial});
+  final List<MenuProduk>? menus;
+  final bool ketersediaanTunggal;
+
+  const _FilterSheet({
+    required this.initial,
+    this.menus,
+    this.ketersediaanTunggal = false,
+  });
 
   @override
   State<_FilterSheet> createState() => _FilterSheetState();
@@ -41,9 +57,20 @@ class _FilterSheetState extends State<_FilterSheet> {
   late String? _kategori = widget.initial.kategori;
   late final Set<bool> _ket = {...widget.initial.ketersediaan};
 
+  List<String> get _kategoriList {
+    final m = widget.menus;
+    if (m == null) return KasirStore.instance.kategoriList;
+    return ({for (final x in m) x.kategori}).toList()..sort();
+  }
+
+  int _count(String? k) {
+    final m = widget.menus;
+    if (m == null) return KasirStore.instance.countKategori(k);
+    return k == null ? m.length : m.where((x) => x.kategori == k).length;
+  }
+
   @override
   Widget build(BuildContext context) {
-    final store = KasirStore.instance;
     return SafeArea(
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -88,8 +115,8 @@ class _FilterSheetState extends State<_FilterSheet> {
           ),
           const Divider(height: 1, color: Color(0xFFF4EBDB)),
           const SizedBox(height: 10),
-          _kategoriTile(store, null, 'Semua Kategori'),
-          for (final k in store.kategoriList) _kategoriTile(store, k, k),
+          _kategoriTile(null, 'Semua Kategori'),
+          for (final k in _kategoriList) _kategoriTile(k, k),
           const SizedBox(height: 18),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 23),
@@ -150,7 +177,7 @@ class _FilterSheetState extends State<_FilterSheet> {
     );
   }
 
-  Widget _kategoriTile(KasirStore store, String? value, String label) {
+  Widget _kategoriTile(String? value, String label) {
     final selected = _kategori == value;
     return GestureDetector(
       onTap: () => setState(() => _kategori = value),
@@ -194,7 +221,7 @@ class _FilterSheetState extends State<_FilterSheet> {
                 color: selected ? const Color(0xFFFADEC3) : KColors.peach,
                 borderRadius: BorderRadius.circular(10),
               ),
-              child: Text('${store.countKategori(value)} menu',
+              child: Text('${_count(value)} menu',
                   style: ks(11, w: FontWeight.w600, c: KColors.inkSoft)),
             ),
           ],
@@ -206,7 +233,14 @@ class _FilterSheetState extends State<_FilterSheet> {
   Widget _chip(String label, bool value, Color bg, Color fg) {
     final on = _ket.contains(value);
     return GestureDetector(
-      onTap: () => setState(() => on ? _ket.remove(value) : _ket.add(value)),
+      onTap: () => setState(() {
+        if (on) {
+          _ket.remove(value);
+        } else {
+          if (widget.ketersediaanTunggal) _ket.clear();
+          _ket.add(value);
+        }
+      }),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         decoration: BoxDecoration(

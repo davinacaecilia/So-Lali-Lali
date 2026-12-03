@@ -3,8 +3,10 @@ import 'package:flutter/material.dart';
 import '../kasir/kasir_theme.dart';
 import '../kasir/kasir_widgets.dart';
 import 'filter_bahan.dart';
+import '../constants/ingredient_options.dart' show formatQty, cloudinaryResize;
+import '../models/ingredient.dart' show Ingredient;
 import 'informasi_bahan.dart';
-import 'kitchen_model.dart';
+import 'kitchen_inventory.dart';
 import 'kitchen_widgets.dart';
 import 'request_restock.dart';
 import 'riwayat_restock.dart';
@@ -22,13 +24,13 @@ class _StokPageState extends State<StokPage> {
 
   @override
   Widget build(BuildContext context) {
-    final store = KitchenStore.instance;
+    final inv = KitchenInventory.instance;
     return ListenableBuilder(
-      listenable: store,
+      listenable: inv,
       builder: (context, _) {
         final list = _filter
-            .terapkan(store.bahan)
-            .where((b) => b.nama.toLowerCase().contains(_query.toLowerCase()))
+            .terapkan(inv.bahan)
+            .where((b) => b.name.toLowerCase().contains(_query.toLowerCase()))
             .toList();
 
         return Stack(
@@ -80,17 +82,7 @@ class _StokPageState extends State<StokPage> {
                     ),
                   ),
                 ),
-                Expanded(
-                  child: list.isEmpty
-                      ? Center(
-                          child: Text('Bahan tidak ditemukan',
-                              style: ks(14, c: KColors.muted)))
-                      : ListView.builder(
-                          padding: const EdgeInsets.only(bottom: 96),
-                          itemCount: list.length,
-                          itemBuilder: (context, i) => _BahanRow(bahan: list[i]),
-                        ),
-                ),
+                Expanded(child: _isi(inv, list)),
               ],
             ),
             Positioned(
@@ -108,14 +100,62 @@ class _StokPageState extends State<StokPage> {
       },
     );
   }
+
+Widget _isi(KitchenInventory inv, List<Ingredient> list) {
+    if (inv.error != null && inv.bahan.isEmpty) {
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(inv.error!,
+                textAlign: TextAlign.center,
+                style: ks(14, c: KColors.muted)),
+            TextButton(onPressed: inv.muatUlang, child: const Text('Coba lagi')),
+          ],
+        ),
+      );
+    }
+    if (inv.loading && inv.bahan.isEmpty) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (list.isEmpty) {
+      return Center(
+          child: Text('Bahan tidak ditemukan', style: ks(14, c: KColors.muted)));
+    }
+    return ListView.builder(
+      padding: const EdgeInsets.only(bottom: 96),
+      itemCount: list.length,
+      itemBuilder: (context, i) => _BahanRow(bahan: list[i]),
+    );
+  }
+}
+
+class _BahanFoto extends StatelessWidget {
+  final Ingredient bahan;
+  const _BahanFoto({required this.bahan});
+
+  @override
+  Widget build(BuildContext context) {
+    final url = bahan.photoUrl;
+    if (url == null || url.isEmpty) {
+      return BahanIcon(ikonKategoriBahan(bahan.categoryKey));
+    }
+    return KImage(
+      cloudinaryResize(url, width: 160, height: 160),
+      width: 62,
+      height: 62,
+      radius: 8,
+    );
+  }
 }
 
 class _BahanRow extends StatelessWidget {
-  final BahanStok bahan;
+  final Ingredient bahan;
   const _BahanRow({required this.bahan});
 
   @override
   Widget build(BuildContext context) {
+    final status = stokStatusOf(bahan);
     return InkWell(
       onTap: () => Navigator.push(
         context,
@@ -125,17 +165,17 @@ class _BahanRow extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 33, vertical: 12),
         child: Row(
           children: [
-            BahanIcon(bahan.ikon),
+            _BahanFoto(bahan: bahan),
             const SizedBox(width: 14),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(bahan.nama,
+                  Text(bahan.name,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: ks(16, w: FontWeight.w600, h: 1.25)),
-                  Text(bahan.kategori, style: ks(12, c: KColors.rust)),
+                  Text(bahan.category.label, style: ks(12, c: KColors.rust)),
                 ],
               ),
             ),
@@ -143,10 +183,10 @@ class _BahanRow extends StatelessWidget {
             Column(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                StokBadge(status: bahan.status),
+                StokBadge(status: status),
                 const SizedBox(height: 4),
-                Text('${fmtQty(bahan.total)} ${bahan.satuan}',
-                    style: ks(16, w: FontWeight.w700, c: stokColor(bahan.status))),
+                Text(formatQty(bahan.totalStock, bahan.unit),
+                    style: ks(16, w: FontWeight.w700, c: stokColor(status))),
               ],
             ),
           ],
