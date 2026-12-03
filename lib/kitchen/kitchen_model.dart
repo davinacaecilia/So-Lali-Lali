@@ -6,7 +6,9 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 
 import '../constants/ingredient_options.dart';
+import '../models/restock_data.dart' show RestockLine;
 import '../models/waste_data.dart';
+import '../services/restock_service.dart' show RestockService;
 import '../services/waste_service.dart';
 
 // ---------------------------------------------------------------------------
@@ -182,6 +184,7 @@ class RestockItem {
 }
 
 class RestockRequest {
+  final String id; // id dokumen Firestore (beda dengan kode REQ-001)
   final String kode;
   final DateTime waktu;
   final String diajukanOleh;
@@ -194,6 +197,7 @@ class RestockRequest {
   String? alasanTolak;
 
   RestockRequest({
+    this.id = '',
     required this.kode,
     required this.waktu,
     required this.items,
@@ -492,8 +496,8 @@ class KitchenStore extends ChangeNotifier {
     _ => RestockStatus.menunggu, // 'diajukan'
   };
 
-  RestockRequest _requestDariDoc(QueryDocumentSnapshot<Map<String, dynamic>> doc) {
-    final d = doc.data();
+  RestockRequest _requestDariDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
+    final d = doc.data() ?? {};
     // Toleran terhadap beberapa kemungkinan nama field.
     Object? pilih(List<String> keys) {
       for (final k in keys) {
@@ -506,6 +510,7 @@ class KitchenStore extends ChangeNotifier {
     double angka(Object? v) => (v as num? ?? 0).toDouble();
 
     return RestockRequest(
+      id: doc.id,
       kode: (pilih(['code', 'kode']) as String?) ?? doc.id,
       waktu: t(['createdAt', 'requestedAt', 'waktu']) ?? DateTime.now(),
       diajukanOleh:
@@ -523,7 +528,7 @@ class KitchenStore extends ChangeNotifier {
             RestockItem(
               BahanStok(
                 id: (e['ingredientId'] ?? '') as String,
-                nama: (e['ingredientName'] ?? e['name'] ?? e['nama'] ?? '') as String,
+                nama: (e['name'] ?? e['ingredientName'] ?? e['nama'] ?? '') as String,
                 kategori: '',
                 satuan: (e['unit'] ?? e['unitKey'] ?? e['satuan'] ?? '') as String,
                 ikon: Icons.inventory_2_outlined,
@@ -531,7 +536,7 @@ class KitchenStore extends ChangeNotifier {
                 batasKadaluwarsaHari: 0,
                 batches: [],
               ),
-              angka(e['quantity'] ?? e['qty'] ?? e['jumlah']),
+              angka(e['qty'] ?? e['quantity'] ?? e['jumlah']),
             ),
       ],
     );
@@ -539,7 +544,7 @@ class KitchenStore extends ChangeNotifier {
 
   Future<void> _ubahRequest(RestockRequest r, Map<String, dynamic> data) async {
     if (Firebase.apps.isEmpty) throw 'Firebase belum diinisialisasi';
-    await _colRequest.doc(r.kode).update(data);
+    await _colRequest.doc(r.id.isNotEmpty ? r.id : r.kode).update(data);
   }
   late final List<OpnameSesi> opname = _seedOpname(bahan);
 
@@ -578,43 +583,25 @@ class KitchenStore extends ChangeNotifier {
     return list;
   }
 
-  /// Simpan request ke Firestore. Melempar error kalau gagal (mis. izin ditolak).
-  /// Daftar `requests` terisi otomatis oleh listener Firestore.
+  /// Simpan request lewat RestockService (kode REQ-001 dari counter, requestedByName
+  /// dari users). Melempar error kalau gagal (pesan dari ServiceException).
   Future<RestockRequest> addRequest(
       List<RestockItem> items, DateTime dibutuhkanSebelum) async {
-    final uid = FirebaseAuth.instance.currentUser?.uid;
-    if (Firebase.apps.isEmpty) throw 'Firebase belum diinisialisasi';
-    if (uid == null) throw 'Belum login';
-
-    final now = DateTime.now();
-    final seq = requests
-        .where((r) =>
-    r.waktu.year == now.year && r.waktu.month == now.month && r.waktu.day == now.day)
-        .length +
-        1;
-    final req = RestockRequest(
-      kode: _kodeRR(now, seq),
-      waktu: now,
-      items: List.of(items),
-      dibutuhkanSebelum: dibutuhkanSebelum,
-    );
-    await _colRequest.doc(req.kode).set({
-      'code': req.kode,
-      'status': 'diajukan', // wajib sesuai rules
-      'requestedBy': uid, // wajib sesuai rules
-      'createdAt': Timestamp.fromDate(req.waktu),
-      'neededBy': Timestamp.fromDate(dibutuhkanSebelum),
-      'items': [
+    final id = await RestockService.instance.createRequest(
+      items: [
         for (final it in items)
-          {
-            'ingredientId': it.bahan.id,
-            'ingredientName': it.bahan.nama,
-            'unit': it.bahan.satuan,
-            'quantity': it.jumlah,
-          },
+          RestockLine(
+            ingredientId: it.bahan.id,
+            name: it.bahan.nama,
+            qty: it.jumlah,
+            unit: it.bahan.satuan,
+          ),
       ],
-    });
-    return req;
+      neededBy: dibutuhkanSebelum,
+    );
+    // Ambil dokumen yang baru dibuat (kodenya diisi di dalam transaksi).
+    final snap = await _colRequest.doc(id).get();
+    return _requestDariDoc(snap);
   }
 
   /// Owner: setujui request -> otomatis masuk daftar PO.
@@ -640,6 +627,16 @@ class KitchenStore extends ChangeNotifier {
       'decidedBy': uid,
       'decidedAt': FieldValue.serverTimestamp(),
       'rejectReason': alasan,
+    });
+  }
+
+  /// Purchasing: tandai request sudah dibuatkan PO
+  /// (sebagian item = diproses, semua item = selesai).
+  Future<void> tandaiPoRequest(RestockRequest r, {required bool selesai}) async {
+    await _ubahRequest(r, {
+      'status': selesai ? 'selesai' : 'diproses',
+      if (r.tglPurchasing == null) 'processedAt': FieldValue.serverTimestamp(),
+      if (selesai) 'poCreatedAt': FieldValue.serverTimestamp(),
     });
   }
 
