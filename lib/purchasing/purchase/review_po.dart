@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 
 import '../partials/colors.dart';
 import 'detail_po.dart' show PoBadge, PoStatus;
+import '../../models/purchase_order.dart' show PoDraft, PoLine;
+import '../../services/po_service.dart' show PoService;
 
 /// Halaman Review Purchase Order (langkah 2 setelah Buat PO).
 /// Satu kartu per supplier (= satu PO, status Draft). Qty & harga bisa diedit,
@@ -10,12 +12,14 @@ import 'detail_po.dart' show PoBadge, PoStatus;
 
 // ============================ MODEL ============================
 class PoReviewItem {
+  final String ingredientId;
   final String name;
   final String unit;
   double qty;
   int price; // harga per satuan, rupiah
 
   PoReviewItem({
+    this.ingredientId = '',
     required this.name,
     required this.unit,
     required this.qty,
@@ -26,10 +30,11 @@ class PoReviewItem {
 }
 
 class PoReviewGroup {
+  final String supplierId;
   final String supplier;
   final List<PoReviewItem> items;
 
-  PoReviewGroup({required this.supplier, required this.items});
+  PoReviewGroup({this.supplierId = '', required this.supplier, required this.items});
 
   int get total => items.fold(0, (sum, e) => sum + e.subtotal);
 }
@@ -49,8 +54,9 @@ String formatQty(double q) => q % 1 == 0 ? q.toInt().toString() : q.toString();
 // ============================ PAGE ============================
 class ReviewPoPage extends StatefulWidget {
   final List<PoReviewGroup> groups;
+  final String? requestCode; // diisi kalau PO dibuat dari request restock
 
-  const ReviewPoPage({super.key, required this.groups});
+  const ReviewPoPage({super.key, required this.groups, this.requestCode});
 
   @override
   State<ReviewPoPage> createState() => _ReviewPoPageState();
@@ -62,13 +68,32 @@ class _ReviewPoPageState extends State<ReviewPoPage> {
   /// Tombol Ajukan aktif hanya jika semua qty & harga sudah terisi.
   bool get _valid => widget.groups.every(
         (g) => g.items.every((i) => i.qty > 0 && i.price > 0),
-      );
+  );
 
   void _refresh() => setState(() {});
 
-  void _ajukan() {
-    // TODO FE: kirim semua PO (status Draft -> Menunggu Review Owner) ke API
-    Navigator.popUntil(context, (r) => r.isFirst);
+  bool _kirim = false;
+
+  Future<void> _ajukan() async {
+    if (_kirim) return;
+    setState(() => _kirim = true);
+    final messenger = ScaffoldMessenger.of(context);
+    final nav = Navigator.of(context);
+    try {
+      await PoService.instance.ajukan([
+        for (final g in widget.groups)
+          PoDraft(supplierId: g.supplierId, supplierName: g.supplier, items: [
+            for (final i in g.items) PoLine(i.name, i.unit, i.qty, i.price, ingredientId: i.ingredientId),
+          ]),
+      ], requestCode: widget.requestCode);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _kirim = false);
+      messenger.showSnackBar(SnackBar(content: Text('Gagal mengajukan PO: $e')));
+      return;
+    }
+    messenger.showSnackBar(const SnackBar(content: Text('PO berhasil diajukan ke Owner')));
+    nav.popUntil((r) => r.isFirst);
   }
 
   @override
@@ -85,7 +110,7 @@ class _ReviewPoPageState extends State<ReviewPoPage> {
                 children: [
                   const _WarnBanner(
                     text:
-                        'Pastikan jumlah setiap item sudah sesuai sebelum diajukan kepada Owner.',
+                    'Pastikan jumlah setiap item sudah sesuai sebelum diajukan kepada Owner.',
                   ),
                   const SizedBox(height: 14),
                   for (final g in widget.groups) ...[
@@ -138,7 +163,7 @@ class _ReviewPoPageState extends State<ReviewPoPage> {
                 const SizedBox(height: 12),
                 _PrimaryButton(
                   label: 'Ajukan Purchase Order',
-                  enabled: _valid,
+                  enabled: _valid && !_kirim,
                   onTap: _ajukan,
                 ),
                 if (!_valid) ...[
@@ -482,7 +507,7 @@ class _DashedLine extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: List.generate(
             count,
-            (_) => Container(width: 3, height: 1, color: AppColors.cardBorder),
+                (_) => Container(width: 3, height: 1, color: AppColors.cardBorder),
           ),
         );
       },
