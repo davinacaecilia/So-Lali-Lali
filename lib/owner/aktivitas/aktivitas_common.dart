@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../kitchen/kitchen_model.dart' show RestockRequest, RestockStatus;
+import '../../models/opname_data.dart';
 import '../partials/colors.dart';
 
 TextStyle ak(double s, FontWeight w, Color c, {double? h}) =>
@@ -76,6 +77,30 @@ AkItem akDariRequest(RestockRequest r) => AkItem(
       : null,
   ref: r,
 );
+
+AkStatus akDariOpname(OpnameStatus s) => switch (s) {
+  OpnameStatus.draft => AkStatus.diproses,
+  OpnameStatus.menunggu => AkStatus.menunggu,
+  OpnameStatus.selesai => AkStatus.selesai,
+  OpnameStatus.ditolak => AkStatus.ditolak,
+};
+
+AkItem akDariOpnameSession(OpnameSession s) {
+  final noteBase = 'Dicatat Oleh: ${s.createdByName}';
+  final fullNote = s.status == OpnameStatus.ditolak &&
+          s.note != null &&
+          s.note!.isNotEmpty
+      ? '$noteBase · Alasan: ${s.note}'
+      : noteBase;
+  return AkItem(
+    s.title,
+    s.dateRangeLabel,
+    '${s.countedCount}/${s.totalCount} Bahan',
+    akDariOpname(s.status),
+    note: fullNote,
+    ref: s,
+  );
+}
 
 const _po = ['PO-0016', 'PT Abdi Jaya', '1 item · Rp 90.000'];
 const _rr = ['RR-241129-002', '1 item', '29 Nov 2026, 19:41'];
