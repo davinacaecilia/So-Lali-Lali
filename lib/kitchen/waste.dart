@@ -126,7 +126,19 @@ class _WasteRow extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 12),
         child: Row(
           children: [
-            BahanIcon(waste.bahan.ikon),
+            if (waste.photoUrl != null && waste.photoUrl!.isNotEmpty)
+              ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: Image.network(
+                  waste.photoUrl!,
+                  width: 62,
+                  height: 62,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, __, ___) => BahanIcon(waste.bahan.ikon),
+                ),
+              )
+            else
+              BahanIcon(waste.bahan.ikon),
             const SizedBox(width: 14),
             Expanded(
               child: Column(
