@@ -59,27 +59,30 @@ class _RequestRestockPageState extends State<RequestRestockPage> {
   Future<void> _ajukan() async {
     if (_mengirim) return;
     setState(() => _mengirim = true);
-    final RestockRequest req;
+    final messenger = ScaffoldMessenger.of(context);
     try {
-      req = await KitchenStore.instance.addRequest(_items, _tanggal!);
+      final kode = await KitchenStore.instance.addRequest(_items, _tanggal!);
+      if (!mounted) return;
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(const SnackBar(content: Text('Request restock berhasil diajukan')));
+      // stream Firestore mengisi daftar; ambil request yang baru dibuat
+      final req = KitchenStore.instance.requests.where((r) => r.kode == kode).firstOrNull;
+      if (req != null) {
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(builder: (_) => DetailRequestPage(request: req)),
+        );
+      } else {
+        Navigator.pop(context);
+      }
     } catch (e) {
       if (!mounted) return;
       setState(() => _mengirim = false);
-      ScaffoldMessenger.of(context)
+      messenger
         ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text('Gagal mengajukan request: $e')));
-      return;
+        ..showSnackBar(SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))));
     }
-    if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        const SnackBar(content: Text('Request restock berhasil diajukan')),
-      );
-    Navigator.pushReplacement(
-      context,
-      MaterialPageRoute(builder: (_) => DetailRequestPage(request: req)),
-    );
   }
 
   @override
@@ -184,7 +187,7 @@ class _RequestRestockPageState extends State<RequestRestockPage> {
                 padding: const EdgeInsets.only(bottom: 16),
                 child: KButton(
                   label: 'Ajukan Request',
-                  onPressed: (_siap && !_mengirim) ? _ajukan : null,
+                  onPressed: _siap ? _ajukan : null,
                 ),
               ),
             ),
