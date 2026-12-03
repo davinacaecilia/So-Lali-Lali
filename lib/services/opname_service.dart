@@ -162,6 +162,7 @@ class OpnameService {
           'submittedBy': uid,
           'submittedByName': userName,
           'submittedAt': FieldValue.serverTimestamp(),
+          'note': FieldValue.delete(),
         });
       });
     } on ServiceException {
@@ -367,7 +368,7 @@ class OpnameService {
 
         final trimmed = note?.trim() ?? '';
         tx.update(docRef, {
-          'status': 'ditolak',
+          'status': 'draft',
           'reviewedBy': uid,
           'reviewedByName': userName,
           'reviewedAt': FieldValue.serverTimestamp(),

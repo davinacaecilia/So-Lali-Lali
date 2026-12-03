@@ -164,6 +164,8 @@ class _SesiCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final draft = session.status == model.OpnameStatus.draft;
+    final hasRejectNote =
+        draft && session.note != null && session.note!.isNotEmpty;
     final (bulatBg, bulatFg, bulatIcon) = switch (session.status) {
       model.OpnameStatus.menunggu => (
           statusColors('Rusak').$1,
@@ -261,7 +263,7 @@ class _SesiCard extends StatelessWidget {
                   ],
                 ),
               ),
-              if (!draft)
+              if (!draft || hasRejectNote)
                 Container(
                   width: double.infinity,
                   margin: const EdgeInsets.fromLTRB(14, 0, 14, 14),
@@ -270,7 +272,8 @@ class _SesiCard extends StatelessWidget {
                     vertical: 5,
                   ),
                   decoration: BoxDecoration(
-                    color: session.status == model.OpnameStatus.ditolak
+                    color: (hasRejectNote ||
+                            session.status == model.OpnameStatus.ditolak)
                         ? KColors.redBg
                         : const Color(0xFFFFE6C8),
                     borderRadius: BorderRadius.circular(4),
@@ -279,19 +282,28 @@ class _SesiCard extends StatelessWidget {
                     TextSpan(
                       style: ks(
                         11,
-                        c: session.status == model.OpnameStatus.ditolak
+                        c: (hasRejectNote ||
+                                session.status == model.OpnameStatus.ditolak)
                             ? KColors.red
                             : const Color(0xFF8A5A00),
                       ),
                       children: [
-                        const TextSpan(
-                          text: 'Dicatat Oleh: ',
-                          style: TextStyle(fontWeight: FontWeight.w800),
-                        ),
-                        TextSpan(text: session.createdByName),
-                        if (session.status == model.OpnameStatus.ditolak &&
+                        if (!hasRejectNote) ...[
+                          const TextSpan(
+                            text: 'Dicatat Oleh: ',
+                            style: TextStyle(fontWeight: FontWeight.w800),
+                          ),
+                          TextSpan(text: session.createdByName),
+                        ],
+                        if ((hasRejectNote ||
+                                session.status == model.OpnameStatus.ditolak) &&
                             session.statusNote != null)
-                          TextSpan(text: ' · ${session.statusNote}'),
+                          TextSpan(
+                            text: hasRejectNote
+                                ? session.statusNote!
+                                : ' · ${session.statusNote}',
+                            style: const TextStyle(fontWeight: FontWeight.w600),
+                          ),
                       ],
                     ),
                   ),

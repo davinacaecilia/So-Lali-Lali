@@ -194,7 +194,9 @@ class _HasilOpnameViewState extends State<HasilOpnameView> {
                     ],
                   ),
                 ),
-              if (s.status == OpnameStatus.ditolak)
+              if (s.note != null &&
+                  s.note!.isNotEmpty &&
+                  s.status != OpnameStatus.selesai)
                 Container(
                   margin: const EdgeInsets.only(bottom: 16),
                   padding: const EdgeInsets.all(14),

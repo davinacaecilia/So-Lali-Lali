@@ -109,6 +109,30 @@ class _InputOpnamePageState extends State<InputOpnamePage> {
                           ),
                         ),
                         const SizedBox(height: 12),
+                        if (session.note != null &&
+                            session.note!.isNotEmpty) ...[
+                          Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.all(10),
+                            decoration: BoxDecoration(
+                              color: AppColors.ditolakBg,
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Row(children: [
+                              const Icon(Icons.error_outline,
+                                  color: AppColors.ditolakText, size: 18),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  'Ditolak Owner: ${session.note}',
+                                  style: ts(11, FontWeight.w600,
+                                      AppColors.ditolakText),
+                                ),
+                              ),
+                            ]),
+                          ),
+                          const SizedBox(height: 12),
+                        ],
                         OutlinedButton.icon(
                           onPressed: items.isEmpty
                               ? null

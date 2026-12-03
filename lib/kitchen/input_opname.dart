@@ -124,6 +124,32 @@ class _InputOpnamePageState extends State<InputOpnamePage> {
                             ),
                           ),
                           const SizedBox(height: 14),
+                          if (session.note != null &&
+                              session.note!.isNotEmpty) ...[
+                            Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                color: KColors.redBg,
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Row(
+                                children: [
+                                  const Icon(Icons.error_outline,
+                                      color: KColors.red, size: 20),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Text(
+                                      'Ditolak Owner: ${session.note}',
+                                      style: ks(12,
+                                          w: FontWeight.w600, c: KColors.red),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                          ],
                           SizedBox(
                             width: double.infinity,
                             height: 46,

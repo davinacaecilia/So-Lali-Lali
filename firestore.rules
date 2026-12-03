@@ -628,7 +628,7 @@ service cloud.firestore {
     // - Readable by all active authenticated users.
     // - Created ('draft'), updated (saving items in 'draft'), and submitted
     //   ('draft' -> 'menunggu') by active kitchen, purchasing, or owner.
-    // - Verified ('menunggu' -> 'selesai' | 'ditolak') ONLY by active owner.
+    // - Verified ('menunggu' -> 'selesai' | 'ditolak' | 'draft') ONLY by active owner.
     match /opnames/{sessionId} {
       allow read: if isActiveUser();
 
@@ -656,10 +656,10 @@ service cloud.firestore {
                             'title', 'startDate', 'endDate', 'items',
                             'createdBy', 'createdByName', 'createdAt'
                           ])) ||
-                         // Owner approves or rejects submitted opname
+                         // Owner approves or rejects (resets to draft) submitted opname
                          (isOwnerRole() &&
                           resource.data.status == 'menunggu' &&
-                          request.resource.data.status in ['selesai', 'ditolak'] &&
+                          request.resource.data.status in ['selesai', 'ditolak', 'draft'] &&
                           request.resource.data.reviewedBy == request.auth.uid &&
                           areImmutableFieldsUnchanged([
                             'title', 'startDate', 'endDate', 'items',
