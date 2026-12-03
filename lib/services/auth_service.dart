@@ -178,6 +178,40 @@ class AuthService {
     }
   }
 
+  /// Ubah password akun email+password (wajib verifikasi password lama).
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    final user = _auth.currentUser;
+    final email = user?.email;
+    if (user == null || email == null || email.isEmpty) {
+      throw AuthException('Sesi login berakhir, silakan masuk lagi.');
+    }
+
+    final hasPasswordProvider =
+        user.providerData.any((p) => p.providerId == 'password');
+    if (!hasPasswordProvider) {
+      throw AuthException(
+        'Akun ini masuk menggunakan Google dan tidak memiliki password.',
+      );
+    }
+
+    try {
+      final cred = EmailAuthProvider.credential(
+        email: email,
+        password: currentPassword,
+      );
+      await user.reauthenticateWithCredential(cred);
+      await user.updatePassword(newPassword);
+    } on FirebaseAuthException catch (e) {
+      if (e.code == 'invalid-credential' || e.code == 'wrong-password') {
+        throw AuthException('Password lama salah.');
+      }
+      throw AuthException(_firebaseMessage(e));
+    }
+  }
+
   Future<void> logout() async {
     await _auth.signOut();
     if (_googleReady) await GoogleSignIn.instance.signOut();

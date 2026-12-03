@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../kitchen/kitchen_model.dart' show KitchenStore, RestockRequest, RestockStatus;
+import '../../models/opname_data.dart';
+import '../../services/opname_service.dart';
 import '../partials/colors.dart';
 import 'aktivitas_common.dart';
 import 'aktivitas_page.dart' show AkApproveRow;
@@ -16,32 +18,51 @@ class RiwayatPersetujuanPage extends StatefulWidget {
 }
 
 class _RiwayatPersetujuanPageState extends State<RiwayatPersetujuanPage> {
-  // Data contoh untuk PO & Opname (Request Restock memakai data asli).
-  late final List<AkItem> _dummy = widget.type == 1 ? [] : akPending(widget.type);
+  // Data contoh untuk PO (Request Restock & Opname memakai data asli).
+  late final List<AkItem> _dummy =
+      (widget.type == 1 || widget.type == 2) ? [] : akPending(widget.type);
 
   void _buka(AkItem it) {
     final Widget p = widget.type == 1
         ? DetailRequestPage(request: it.ref as RestockRequest?)
-        : [
-      const DetailPoPage(status: AkStatus.menunggu),
-      const DetailRequestPage(status: AkStatus.menunggu),
-      const DetailOpnamePage(menunggu: true),
-    ][widget.type];
+        : widget.type == 2
+            ? DetailOpnamePage(
+                sessionId: (it.ref as OpnameSession?)?.id,
+                menunggu: true,
+              )
+            : const DetailPoPage(status: AkStatus.menunggu);
     Navigator.push(context, MaterialPageRoute(builder: (_) => p));
   }
 
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: KitchenStore.instance,
-    builder: (context, _) => _body(context),
-  );
+  Widget build(BuildContext context) {
+    if (widget.type == 2) {
+      return StreamBuilder<List<OpnameSession>>(
+        stream: OpnameService.instance.watchAll(),
+        builder: (context, opSnap) {
+          final pendingOp = (opSnap.data ?? const <OpnameSession>[])
+              .where((s) => s.status == OpnameStatus.menunggu)
+              .toList();
+          return _body(context, realOp: pendingOp);
+        },
+      );
+    }
+    return ListenableBuilder(
+      listenable: KitchenStore.instance,
+      builder: (context, _) => _body(context),
+    );
+  }
 
-  Widget _body(BuildContext context) {
+  Widget _body(BuildContext context, {List<OpnameSession>? realOp}) {
     final store = KitchenStore.instance;
-    final real = widget.type == 1
+    final realReq = widget.type == 1
         ? store.requests.where((r) => r.status == RestockStatus.menunggu).toList()
         : null;
-    final list = real != null ? real.map(akDariRequest).toList() : _dummy;
+    final list = realReq != null
+        ? realReq.map(akDariRequest).toList()
+        : realOp != null
+            ? realOp.map(akDariOpnameSession).toList()
+            : _dummy;
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -56,6 +77,7 @@ class _RiwayatPersetujuanPageState extends State<RiwayatPersetujuanPage> {
             separatorBuilder: (_, __) => const Divider(height: 1, color: AppColors.navDivider),
             itemBuilder: (_, i) {
               final it = list[i];
+              final isDummy = realReq == null && realOp == null;
               return InkWell(
                 onTap: () => _buka(it),
                 child: Padding(
@@ -63,9 +85,17 @@ class _RiwayatPersetujuanPageState extends State<RiwayatPersetujuanPage> {
                   child: AkApproveRow(
                     type: widget.type,
                     item: it,
-                    onDone: real == null ? () => setState(() => _dummy.remove(it)) : null,
-                    onSetuju: real == null ? null : () async => store.setujuiRequest(real[i]),
-                    onTolak: real == null ? null : (alasan) async => store.tolakRequest(real[i], alasan),
+                    onDone: isDummy ? () => setState(() => _dummy.remove(it)) : null,
+                    onSetuju: realReq != null
+                        ? () async => store.setujuiRequest(realReq[i])
+                        : realOp != null
+                            ? () async => OpnameService.instance.approveOpname(realOp[i].id)
+                            : null,
+                    onTolak: realReq != null
+                        ? (alasan) async => store.tolakRequest(realReq[i], alasan)
+                        : realOp != null
+                            ? (alasan) async => OpnameService.instance.rejectOpname(realOp[i].id, note: alasan)
+                            : null,
                   ),
                 ),
               );

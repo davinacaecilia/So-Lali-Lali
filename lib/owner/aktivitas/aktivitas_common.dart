@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../kitchen/kitchen_model.dart' show RestockRequest, RestockStatus;
+import '../../models/opname_data.dart';
+import '../../models/waste_data.dart';
 import '../partials/colors.dart';
 
 TextStyle ak(double s, FontWeight w, Color c, {double? h}) =>
@@ -75,6 +77,51 @@ AkItem akDariRequest(RestockRequest r) => AkItem(
       ? 'PO dibuat pada ${akWaktu(r.poDibuat!)}'
       : null,
   ref: r,
+);
+
+AkStatus akDariOpname(OpnameStatus s) => switch (s) {
+  OpnameStatus.draft => AkStatus.diproses,
+  OpnameStatus.menunggu => AkStatus.menunggu,
+  OpnameStatus.selesai => AkStatus.selesai,
+  OpnameStatus.ditolak => AkStatus.ditolak,
+};
+
+AkItem akDariOpnameSession(OpnameSession s) {
+  final isRejectedDraft =
+      s.status == OpnameStatus.draft && s.note != null && s.note!.isNotEmpty;
+  final status = isRejectedDraft ? AkStatus.ditolak : akDariOpname(s.status);
+  final noteBase = 'Dicatat Oleh: ${s.createdByName}';
+  final fullNote = (s.note != null && s.note!.isNotEmpty && s.status != OpnameStatus.selesai)
+      ? '$noteBase · Alasan ditolak: ${s.note}'
+      : noteBase;
+  return AkItem(
+    s.title,
+    s.dateRangeLabel,
+    '${s.countedCount}/${s.totalCount} Bahan',
+    status,
+    note: fullNote,
+    ref: s,
+  );
+}
+
+AkStatus akDariWasteReason(String reason) {
+  switch (reason.toLowerCase()) {
+    case 'tumpah':
+      return AkStatus.tumpah;
+    case 'rusak':
+      return AkStatus.rusak;
+    default:
+      return AkStatus.expired;
+  }
+}
+
+AkItem akDariWaste(WasteItem w) => AkItem(
+  w.ingredientName,
+  akWaktu(w.createdAt),
+  '',
+  akDariWasteReason(w.reason),
+  r2: w.formattedQuantity,
+  ref: w,
 );
 
 const _po = ['PO-0016', 'PT Abdi Jaya', '1 item · Rp 90.000'];

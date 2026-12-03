@@ -173,8 +173,12 @@ class _AktivitasRow extends StatelessWidget {
       Navigator.push(context,
           MaterialPageRoute(builder: (_) => InformasiWastePage(waste: ref)));
     } else if (ref is OpnameSesi) {
-      Navigator.push(context,
-          MaterialPageRoute(builder: (_) => DetailHasilOpnamePage(sesi: ref)));
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => DetailHasilOpnamePage(sessionId: ref.id),
+        ),
+      );
     }
   }
 

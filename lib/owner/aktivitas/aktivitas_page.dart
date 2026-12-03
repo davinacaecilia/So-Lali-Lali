@@ -4,12 +4,30 @@ import '../partials/bottom_nav.dart';
 import '../partials/colors.dart';
 import '../partials/header.dart';
 import '../../kitchen/kitchen_model.dart' show KitchenStore, RestockRequest, RestockStatus;
+import '../../models/opname_data.dart';
+import '../../models/waste_data.dart';
+import '../../services/opname_service.dart';
+import '../../services/waste_service.dart';
 import 'aktivitas_common.dart';
 import 'detail_aktivitas.dart';
 import 'detail_terima_waste.dart';
 import 'riwayat_persetujuan.dart';
 
 const _types = ['Purchase Order', 'Request Restock', 'Stock Opname', 'Transaksi', 'Terima', 'Waste'];
+const _bulanNama = [
+  'Januari',
+  'Februari',
+  'Maret',
+  'April',
+  'Mei',
+  'Juni',
+  'Juli',
+  'Agustus',
+  'September',
+  'Oktober',
+  'November',
+  'Desember',
+];
 
 // ============================ DATA (DUMMY) ============================
 List<AkItem> _data(int t) {
@@ -63,6 +81,8 @@ class _AktivitasPageState extends State<AktivitasPage> {
   int _t = 0;
   int _terimaChip = 0; // 0 Semua, 1 Diterima Sebagian, 2 Selesai
   Set<String> _filter = {};
+  late int _opYear = DateTime.now().year;
+  late int _opMonth = DateTime.now().month;
 
   bool get _hasPending => _t <= 2;
 
@@ -72,21 +92,55 @@ class _AktivitasPageState extends State<AktivitasPage> {
   }
 
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: KitchenStore.instance,
-    builder: (context, _) => _body(context),
+  Widget build(BuildContext context) => StreamBuilder<List<OpnameSession>>(
+    stream: OpnameService.instance.watchAll(),
+    builder: (context, opSnap) => StreamBuilder<List<WasteItem>>(
+      stream: WasteService.instance.watchAll(),
+      builder: (context, wasteSnap) => ListenableBuilder(
+        listenable: KitchenStore.instance,
+        builder: (context, _) => _body(
+          context,
+          opSnap.data ?? const <OpnameSession>[],
+          wasteSnap.data ?? const <WasteItem>[],
+        ),
+      ),
+    ),
   );
 
-  Widget _body(BuildContext context) {
+  Widget _body(
+    BuildContext context,
+    List<OpnameSession> opnames,
+    List<WasteItem> wastes,
+  ) {
     final semua = KitchenStore.instance.requests;
     // Request yang perlu persetujuan owner (paling atas), sisanya jadi riwayat.
     final pendingReq = semua.where((r) => r.status == RestockStatus.menunggu).toList();
     final riwayatReq = semua.where((r) => r.status != RestockStatus.menunggu).toList();
-    var list = _t == 1 ? riwayatReq.map(akDariRequest).toList() : _data(_t);
+
+    final pendingOp = opnames.where((s) => s.status == OpnameStatus.menunggu).toList();
+    final riwayatOp = opnames
+        .where((s) =>
+            s.status != OpnameStatus.menunggu &&
+            !(s.status == OpnameStatus.draft &&
+                (s.note == null || s.note!.isEmpty)) &&
+            s.startDate.year == _opYear &&
+            s.startDate.month == _opMonth)
+        .toList();
+
+    var list = _t == 1
+        ? riwayatReq.map(akDariRequest).toList()
+        : _t == 2
+            ? riwayatOp.map(akDariOpnameSession).toList()
+            : _t == 5
+                ? wastes.map(akDariWaste).toList()
+                : _data(_t);
     if (_filter.isNotEmpty) list = list.where((e) => _filter.contains(akLabel(e.status))).toList();
     if (_t == 4 && _terimaChip > 0) {
       list = list.where((e) => e.status == (_terimaChip == 1 ? AkStatus.sebagian : AkStatus.selesai)).toList();
     }
+
+    final nowYear = DateTime.now().year;
+    final opYears = [for (var y = nowYear; y >= nowYear - 2; y--) '$y'];
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -131,10 +185,22 @@ class _AktivitasPageState extends State<AktivitasPage> {
               ]),
               if (_t == 2) ...[
                 const SizedBox(height: 10),
-                Row(children: const [
-                  Expanded(child: _Drop(value: '2026', items: ['2026', '2025'])),
-                  SizedBox(width: 10),
-                  Expanded(child: _Drop(value: 'November', items: ['November', 'Oktober', 'September'])),
+                Row(children: [
+                  Expanded(
+                    child: _Drop(
+                      value: '$_opYear',
+                      items: opYears,
+                      onChanged: (v) => setState(() => _opYear = int.parse(v)),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: _Drop(
+                      value: _bulanNama[_opMonth - 1],
+                      items: _bulanNama,
+                      onChanged: (v) => setState(() => _opMonth = _bulanNama.indexOf(v) + 1),
+                    ),
+                  ),
                 ]),
               ],
               if (_t == 4) ...[
@@ -165,9 +231,16 @@ class _AktivitasPageState extends State<AktivitasPage> {
                 ]),
               ],
               const SizedBox(height: 16),
-              if (_hasPending && !(_t == 1 && pendingReq.isEmpty))
-                _Pending(type: _t, reqs: _t == 1 ? pendingReq : null),
-              Text('Hari Ini', style: ak(17, FontWeight.w700, AppColors.textDark)),
+              if (_hasPending &&
+                  !(_t == 1 && pendingReq.isEmpty) &&
+                  !(_t == 2 && pendingOp.isEmpty))
+                _Pending(
+                  type: _t,
+                  reqs: _t == 1 ? pendingReq : null,
+                  opnames: _t == 2 ? pendingOp : null,
+                ),
+              Text(_t == 2 ? 'Riwayat Opname' : 'Hari Ini',
+                  style: ak(17, FontWeight.w700, AppColors.textDark)),
               const SizedBox(height: 10),
               if (list.isEmpty)
                 Padding(
@@ -227,7 +300,10 @@ void _bukaDetail(BuildContext c, int t, AkItem it) {
       p = DetailRequestPage(status: it.status, request: it.ref as RestockRequest?);
       break;
     case 2:
-      p = DetailOpnamePage(menunggu: it.status == AkStatus.menunggu);
+      p = DetailOpnamePage(
+        sessionId: (it.ref as OpnameSession?)?.id,
+        menunggu: it.status == AkStatus.menunggu,
+      );
       break;
     case 3:
       p = DetailTransaksiPage(status: it.status);
@@ -236,7 +312,10 @@ void _bukaDetail(BuildContext c, int t, AkItem it) {
       p = DetailTerimaOwnerPage(sebagian: it.status == AkStatus.sebagian);
       break;
     default:
-      p = InformasiWastePage(status: it.status);
+      p = InformasiWastePage(
+        status: it.status,
+        waste: it.ref as WasteItem?,
+      );
   }
   Navigator.push(c, MaterialPageRoute(builder: (_) => p));
 }
@@ -244,14 +323,19 @@ void _bukaDetail(BuildContext c, int t, AkItem it) {
 class _Pending extends StatelessWidget {
   final int type;
   final List<RestockRequest>? reqs; // diisi untuk tab Request Restock
-  const _Pending({required this.type, this.reqs});
+  final List<OpnameSession>? opnames; // diisi untuk tab Stock Opname
+  const _Pending({required this.type, this.reqs, this.opnames});
 
   @override
   Widget build(BuildContext context) {
-    final real = reqs;
-    final list = real != null
-        ? real.take(3).map(akDariRequest).toList()
-        : akPending(type).take(3).toList();
+    final realReq = reqs;
+    final realOp = opnames;
+    final int? realCount = realReq?.length ?? realOp?.length;
+    final list = realReq != null
+        ? realReq.take(3).map(akDariRequest).toList()
+        : realOp != null
+            ? realOp.take(3).map(akDariOpnameSession).toList()
+            : akPending(type).take(3).toList();
     return Container(
       margin: const EdgeInsets.only(bottom: 18),
       padding: const EdgeInsets.all(12),
@@ -259,7 +343,7 @@ class _Pending extends StatelessWidget {
       child: Column(children: [
         Row(children: [
           Expanded(child: Text('Menunggu Persetujuan', style: ak(14.5, FontWeight.w700, AppColors.deepBrown))),
-          if (real == null || real.length > 3)
+          if (realCount == null || realCount > 3)
             InkWell(
               onTap: () => Navigator.push(
                   context, MaterialPageRoute(builder: (_) => RiwayatPersetujuanPage(type: type))),
@@ -267,7 +351,7 @@ class _Pending extends StatelessWidget {
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                 decoration: BoxDecoration(color: AppColors.accent, borderRadius: BorderRadius.circular(6)),
-                child: Text('Lihat semua (${real?.length ?? 5}) >', style: ak(11.5, FontWeight.w700, AppColors.deepBrown)),
+                child: Text('Lihat semua (${realCount ?? 5}) >', style: ak(11.5, FontWeight.w700, AppColors.deepBrown)),
               ),
             ),
         ]),
@@ -282,12 +366,16 @@ class _Pending extends StatelessWidget {
               child: AkApproveRow(
                 type: type,
                 item: list[i],
-                onSetuju: real == null
-                    ? null
-                    : () async => KitchenStore.instance.setujuiRequest(real[i]),
-                onTolak: real == null
-                    ? null
-                    : (alasan) async => KitchenStore.instance.tolakRequest(real[i], alasan),
+                onSetuju: realReq != null
+                    ? () async => KitchenStore.instance.setujuiRequest(realReq[i])
+                    : realOp != null
+                        ? () async => OpnameService.instance.approveOpname(realOp[i].id)
+                        : null,
+                onTolak: realReq != null
+                    ? (alasan) async => KitchenStore.instance.tolakRequest(realReq[i], alasan)
+                    : realOp != null
+                        ? (alasan) async => OpnameService.instance.rejectOpname(realOp[i].id, note: alasan)
+                        : null,
               ),
             ),
           ),
@@ -315,12 +403,37 @@ class _Card extends StatelessWidget {
         child: Column(children: [
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             if (waste) ...[
-              Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(color: AppColors.iconBox, borderRadius: BorderRadius.circular(10)),
-                child: const Icon(Icons.inventory_2_outlined, color: AppColors.warningStatusText),
-              ),
+              if (item.ref is WasteItem &&
+                  (item.ref as WasteItem).photoUrl != null &&
+                  (item.ref as WasteItem).photoUrl!.isNotEmpty)
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(10),
+                  child: Image.network(
+                    (item.ref as WasteItem).photoUrl!,
+                    width: 48,
+                    height: 48,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => Container(
+                      width: 48,
+                      height: 48,
+                      decoration: BoxDecoration(
+                          color: AppColors.iconBox,
+                          borderRadius: BorderRadius.circular(10)),
+                      child: const Icon(Icons.inventory_2_outlined,
+                          color: AppColors.warningStatusText),
+                    ),
+                  ),
+                )
+              else
+                Container(
+                  width: 48,
+                  height: 48,
+                  decoration: BoxDecoration(
+                      color: AppColors.iconBox,
+                      borderRadius: BorderRadius.circular(10)),
+                  child: const Icon(Icons.inventory_2_outlined,
+                      color: AppColors.warningStatusText),
+                ),
               const SizedBox(width: 12),
             ],
             Expanded(
@@ -380,7 +493,15 @@ class AkApproveRow extends StatelessWidget {
     return Row(children: [
       Expanded(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(item.code, style: ak(15, FontWeight.w700, AppColors.warmSubtitle)),
+          Row(children: [
+            Flexible(
+              child: Text(item.code,
+                  overflow: TextOverflow.ellipsis,
+                  style: ak(15, FontWeight.w700, AppColors.warmSubtitle)),
+            ),
+            const SizedBox(width: 6),
+            AkBadge(item.status),
+          ]),
           Text(item.l1, style: ak(13.5, FontWeight.w600, AppColors.textDark)),
           Text(item.l2, style: ak(12, FontWeight.w400, AppColors.neutralText)),
         ]),

@@ -247,7 +247,8 @@ class _Card extends StatelessWidget {
   Widget build(BuildContext context) {
     final draft = session.status == OpnameStatus.draft;
     final done = session.status == OpnameStatus.selesai;
-    final rejected = session.status == OpnameStatus.ditolak;
+    final rejected = session.status == OpnameStatus.ditolak ||
+        (draft && session.note != null && session.note!.isNotEmpty);
     final Color bg = done
         ? AppColors.disetujuiBg
         : (rejected ? AppColors.ditolakBg : AppColors.menungguBg);

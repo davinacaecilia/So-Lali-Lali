@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../auth/auth_widgets.dart';
 import '../kasir/kasir_theme.dart';
 import '../kasir/kasir_widgets.dart';
 import 'kitchen_model.dart';
@@ -77,18 +78,24 @@ class KitchenHeader extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 8),
-              Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(color: Colors.white, width: 2),
-                  boxShadow: const [
-                    BoxShadow(color: Color(0x33000000), blurRadius: 4),
-                  ],
+              GestureDetector(
+                onTap: () => showProfileLogoutSheet(
+                  context,
+                  roleLabel: 'Staff Kitchen',
                 ),
-                child: const ClipOval(
-                  child: KImage(KImage.profil, width: 44, height: 44),
+                child: Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(color: Colors.white, width: 2),
+                    boxShadow: const [
+                      BoxShadow(color: Color(0x33000000), blurRadius: 4),
+                    ],
+                  ),
+                  child: const ClipOval(
+                    child: KImage(KImage.profil, width: 44, height: 44),
+                  ),
                 ),
               ),
             ],

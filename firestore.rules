@@ -1,0 +1,679 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model — So-Lali-Lali
+// ===============================================================
+//
+// Collection: users
+// Document ID: {userId} (Firebase Auth UID)
+// Fields:
+//   - name: string (required, 0..100 chars; immutable on status update)
+//   - email: string (required, 1..150 chars; immutable on status update)
+//   - role: string (required, 'owner' | 'purchasing' | 'kitchen' | 'cashier'; immutable)
+//   - isActive: bool (required)
+//   - businessName: string (optional, 0..100 chars; immutable)
+//   - createdBy: string (optional, 1..128 chars; immutable)
+//   - createdAt: timestamp (required; immutable)
+//
+// Collection: counters
+// Document ID: 'ingredients' | 'menus' | 'suppliers' | 'restock_requests'
+// Fields:
+//   - last: int (required, >= 1, increments by +1 on update)
+//
+// Collection: ingredients
+// Document ID: {ingredientId}
+// Fields:
+//   - code: string (required, 1..30 chars; immutable)
+//   - name: string (required, 1..100 chars)
+//   - categoryKey: string (required, 1..50 chars)
+//   - unitKey: string (required, 1..20 chars; immutable)
+//   - minStock: int (required, >= 0)
+//   - shelfLifeValue: int (required, >= 0)
+//   - shelfLifeUnit: string (required, 'hari' | 'minggu' | 'bulan')
+//   - totalStock: int (required, >= 0)
+//   - batchCounter: int (required, >= 0)
+//   - nearestExpiry: timestamp (optional)
+//   - isActive: bool (required)
+//   - photoUrl: string (optional, 1..500 chars, http/https)
+//   - mainSupplierId: string (optional, 1..128 chars)
+//   - createdBy: string (optional, 1..128 chars; immutable)
+//   - createdAt: timestamp (required; immutable)
+//   - updatedAt: timestamp (required)
+//
+// Subcollection: ingredients/{ingredientId}/batches
+// Document ID: {batchId}
+// Fields:
+//   - batchNumber: int (required, >= 1; immutable)
+//   - quantity: int (required, >= 0)
+//   - initialQuantity: int (required, >= 1; immutable)
+//   - expiryDate: timestamp (required; immutable)
+//   - receivedAt: timestamp (required; immutable)
+//
+// Collection: menus
+// Document ID: {menuId}
+// Fields:
+//   - code: string (required, 1..30 chars; immutable)
+//   - name: string (required, 1..100 chars)
+//   - categoryKey: string (required, 1..50 chars)
+//   - price: int (required, > 0)
+//   - recipe: list (required, <= 100 items)
+//   - photoUrl: string (optional, 1..500 chars, http/https)
+//   - isActive: bool (required)
+//   - createdBy: string (optional, 1..128 chars; immutable)
+//   - createdAt: timestamp (required; immutable)
+//   - updatedAt: timestamp (required)
+//
+// Collection: suppliers
+// Document ID: {supplierId}
+// Fields:
+//   - code: string (required, 1..30 chars; immutable)
+//   - name: string (required, 1..100 chars)
+//   - pic: string (required, 1..100 chars)
+//   - phone: string (required, 0..30 chars)
+//   - email: string (required, 0..150 chars)
+//   - address: string (required, 0..300 chars)
+//   - paymentTerm: string (required, 0..50 chars)
+//   - isActive: bool (required)
+//   - isDeleted: bool (required)
+//   - categoryKeys: list (required, <= 20 strings)
+//   - createdAt: timestamp (required; immutable)
+//   - updatedAt: timestamp (required)
+//
+// Subcollection: suppliers/{supplierId}/items
+// Document ID: {itemId} (matches ingredientId)
+// Fields:
+//   - ingredientId: string (required, == itemId, 1..128 chars)
+//   - price: int (required, > 0)
+//   - createdAt: timestamp (required; immutable)
+//
+// Collection: restock_requests
+// Document ID: {requestId}
+// Fields:
+//   - code: string (required, 1..30 chars; immutable)
+//   - status: string (required, 'diajukan' | 'disetujui' | 'ditolak' | 'diproses' | 'selesai')
+//   - requestedBy: string (required, 1..128 chars; immutable)
+//   - requestedByName: string (required, 0..100 chars; immutable)
+//   - neededBy: timestamp (required; immutable)
+//   - items: list (required, 1..100 items; immutable)
+//   - createdAt: timestamp (required; immutable)
+//   - decidedBy: string (optional, 1..128 chars)
+//   - decidedAt: timestamp (optional)
+//   - rejectReason: string (optional, 0..500 chars)
+//   - processedAt: timestamp (optional)
+//   - poCreatedAt: timestamp (optional)
+//
+// Collection: wastes
+// Document ID: {wasteId}
+// Fields:
+//   - ingredientId: string (required, 1..128 chars)
+//   - ingredientName: string (required, 0..100 chars)
+//   - categoryKey: string (required, 1..50 chars)
+//   - unitKey: string (required, 1..20 chars)
+//   - batchId: string (required, 1..128 chars)
+//   - batchNumber: int (required, >= 0)
+//   - batchLabel: string (required, 1..30 chars)
+//   - quantity: int (required, > 0)
+//   - reason: string (required, 'Rusak' | 'Tumpah' | 'Expired')
+//   - photoUrl: string or null (required key, null or 1..500 chars http/https)
+//   - createdBy: string (required, 1..128 chars)
+//   - createdByName: string (required, 0..100 chars)
+//   - createdAt: timestamp (required)
+//
+// Collection: opnames
+// Document ID: {sessionId}
+// Fields:
+//   - title: string (required, 1..100 chars; immutable)
+//   - startDate: timestamp (required; immutable)
+//   - endDate: timestamp (required; immutable)
+//   - status: string (required, 'draft' | 'menunggu' | 'selesai' | 'ditolak')
+//   - items: list (required, 1..500 items; immutable once submitted)
+//   - createdBy: string (required, 1..128 chars; immutable)
+//   - createdByName: string (required, 0..100 chars; immutable)
+//   - createdAt: timestamp (required; immutable)
+//   - submittedBy: string (optional, 1..128 chars)
+//   - submittedByName: string (optional, 0..100 chars)
+//   - submittedAt: timestamp (optional)
+//   - reviewedBy: string (optional, 1..128 chars)
+//   - reviewedByName: string (optional, 0..100 chars)
+//   - reviewedAt: timestamp (optional)
+//   - note: string (optional, 0..500 chars)
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function userExists() {
+      return exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function getUserData() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function isActiveUser() {
+      return isAuthenticated() && userExists() && getUserData().isActive == true;
+    }
+
+    function hasRole(role) {
+      return isActiveUser() && getUserData().role == role;
+    }
+
+    function hasAnyRole(roles) {
+      return isActiveUser() && getUserData().role in roles;
+    }
+
+    function isOwnerRole() {
+      return hasRole('owner');
+    }
+
+    function isStaffAdmin() {
+      return hasAnyRole(['owner', 'purchasing']);
+    }
+
+    function isOpsStaff() {
+      return hasAnyRole(['owner', 'purchasing', 'kitchen']);
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function validString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidOptionalString(field, minLen, maxLen) {
+      return !(field in request.resource.data) ||
+             validString(request.resource.data[field], minLen, maxLen);
+    }
+
+    function isValidOptionalTimestamp(field) {
+      return !(field in request.resource.data) ||
+             request.resource.data[field] is timestamp;
+    }
+
+    function isValidUrl(url) {
+      return url is string &&
+             url.size() <= 500 &&
+             (url.matches('^https://.*') || url.matches('^http://.*'));
+    }
+
+    function isValidOptionalUrl(field) {
+      return !(field in request.resource.data) ||
+             isValidUrl(request.resource.data[field]);
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function isValidUser(data) {
+      return hasOnlyAllowedFields([
+               'name', 'email', 'role', 'isActive',
+               'businessName', 'createdBy', 'createdAt'
+             ]) &&
+             hasRequiredFields(['name', 'email', 'role', 'isActive', 'createdAt']) &&
+             validString(data.name, 0, 100) &&
+             validString(data.email, 1, 150) &&
+             data.role in ['owner', 'purchasing', 'kitchen', 'cashier'] &&
+             data.isActive is bool &&
+             isValidOptionalString('businessName', 0, 100) &&
+             isValidOptionalString('createdBy', 1, 128) &&
+             data.createdAt is timestamp;
+    }
+
+    function isValidCounter(data) {
+      return hasOnlyAllowedFields(['last']) &&
+             hasRequiredFields(['last']) &&
+             data.last is int &&
+             data.last >= 1;
+    }
+
+    function isValidIngredient(data) {
+      return hasOnlyAllowedFields([
+               'code', 'name', 'categoryKey', 'unitKey', 'minStock',
+               'shelfLifeValue', 'shelfLifeUnit', 'totalStock', 'batchCounter',
+               'nearestExpiry', 'isActive', 'photoUrl', 'mainSupplierId',
+               'createdBy', 'createdAt', 'updatedAt'
+             ]) &&
+             hasRequiredFields([
+               'code', 'name', 'categoryKey', 'unitKey', 'minStock',
+               'shelfLifeValue', 'shelfLifeUnit', 'totalStock', 'batchCounter',
+               'isActive', 'createdAt', 'updatedAt'
+             ]) &&
+             validString(data.code, 1, 30) &&
+             validString(data.name, 1, 100) &&
+             validString(data.categoryKey, 1, 50) &&
+             validString(data.unitKey, 1, 20) &&
+             data.minStock is int && data.minStock >= 0 &&
+             data.shelfLifeValue is int && data.shelfLifeValue >= 0 &&
+             data.shelfLifeUnit in ['hari', 'minggu', 'bulan'] &&
+             data.totalStock is int && data.totalStock >= 0 &&
+             data.batchCounter is int && data.batchCounter >= 0 &&
+             isValidOptionalTimestamp('nearestExpiry') &&
+             data.isActive is bool &&
+             isValidOptionalUrl('photoUrl') &&
+             isValidOptionalString('mainSupplierId', 1, 128) &&
+             isValidOptionalString('createdBy', 1, 128) &&
+             data.createdAt is timestamp &&
+             data.updatedAt is timestamp;
+    }
+
+    function isValidBatch(data) {
+      return hasOnlyAllowedFields([
+               'batchNumber', 'quantity', 'initialQuantity',
+               'expiryDate', 'receivedAt'
+             ]) &&
+             hasRequiredFields([
+               'batchNumber', 'quantity', 'initialQuantity',
+               'expiryDate', 'receivedAt'
+             ]) &&
+             data.batchNumber is int && data.batchNumber >= 1 &&
+             data.quantity is int && data.quantity >= 0 &&
+             data.initialQuantity is int && data.initialQuantity >= 1 &&
+             data.expiryDate is timestamp &&
+             data.receivedAt is timestamp;
+    }
+
+    function isValidMenu(data) {
+      return hasOnlyAllowedFields([
+               'code', 'name', 'categoryKey', 'price', 'recipe',
+               'photoUrl', 'isActive', 'createdBy', 'createdAt', 'updatedAt'
+             ]) &&
+             hasRequiredFields([
+               'code', 'name', 'categoryKey', 'price', 'recipe',
+               'isActive', 'createdAt', 'updatedAt'
+             ]) &&
+             validString(data.code, 1, 30) &&
+             validString(data.name, 1, 100) &&
+             validString(data.categoryKey, 1, 50) &&
+             data.price is int && data.price > 0 &&
+             data.recipe is list && data.recipe.size() <= 100 &&
+             isValidOptionalUrl('photoUrl') &&
+             data.isActive is bool &&
+             isValidOptionalString('createdBy', 1, 128) &&
+             data.createdAt is timestamp &&
+             data.updatedAt is timestamp;
+    }
+
+    function isValidSupplier(data) {
+      return hasOnlyAllowedFields([
+               'code', 'name', 'pic', 'phone', 'email', 'address',
+               'paymentTerm', 'isActive', 'isDeleted', 'categoryKeys',
+               'createdAt', 'updatedAt'
+             ]) &&
+             hasRequiredFields([
+               'code', 'name', 'pic', 'phone', 'email', 'address',
+               'paymentTerm', 'isActive', 'isDeleted', 'categoryKeys',
+               'createdAt', 'updatedAt'
+             ]) &&
+             validString(data.code, 1, 30) &&
+             validString(data.name, 1, 100) &&
+             validString(data.pic, 1, 100) &&
+             validString(data.phone, 0, 30) &&
+             validString(data.email, 0, 150) &&
+             validString(data.address, 0, 300) &&
+             validString(data.paymentTerm, 0, 50) &&
+             data.isActive is bool &&
+             data.isDeleted is bool &&
+             data.categoryKeys is list && data.categoryKeys.size() <= 20 &&
+             data.createdAt is timestamp &&
+             data.updatedAt is timestamp;
+    }
+
+    function isValidSupplierItem(data, itemId) {
+      return hasOnlyAllowedFields(['ingredientId', 'price', 'createdAt']) &&
+             hasRequiredFields(['ingredientId', 'price', 'createdAt']) &&
+             validString(data.ingredientId, 1, 128) &&
+             data.ingredientId == itemId &&
+             data.price is int && data.price > 0 &&
+             data.createdAt is timestamp;
+    }
+
+    function isValidRestockRequest(data) {
+      return hasOnlyAllowedFields([
+               'code', 'status', 'requestedBy', 'requestedByName',
+               'neededBy', 'items', 'createdAt',
+               'decidedBy', 'decidedAt', 'rejectReason',
+               'processedAt', 'poCreatedAt'
+             ]) &&
+             hasRequiredFields([
+               'code', 'status', 'requestedBy', 'requestedByName',
+               'neededBy', 'items', 'createdAt'
+             ]) &&
+             validString(data.code, 1, 30) &&
+             data.status in ['diajukan', 'disetujui', 'ditolak', 'diproses', 'selesai'] &&
+             validString(data.requestedBy, 1, 128) &&
+             validString(data.requestedByName, 0, 100) &&
+             data.neededBy is timestamp &&
+             data.items is list && data.items.size() >= 1 && data.items.size() <= 100 &&
+             data.createdAt is timestamp &&
+             isValidOptionalString('decidedBy', 1, 128) &&
+             isValidOptionalTimestamp('decidedAt') &&
+             isValidOptionalString('rejectReason', 0, 500) &&
+             isValidOptionalTimestamp('processedAt') &&
+             isValidOptionalTimestamp('poCreatedAt');
+    }
+
+    function isValidWaste(data) {
+      return hasOnlyAllowedFields([
+               'ingredientId', 'ingredientName', 'categoryKey', 'unitKey',
+               'batchId', 'batchNumber', 'batchLabel', 'quantity',
+               'reason', 'photoUrl', 'createdBy', 'createdByName', 'createdAt'
+             ]) &&
+             hasRequiredFields([
+               'ingredientId', 'ingredientName', 'categoryKey', 'unitKey',
+               'batchId', 'batchNumber', 'batchLabel', 'quantity',
+               'reason', 'photoUrl', 'createdBy', 'createdByName', 'createdAt'
+             ]) &&
+             validString(data.ingredientId, 1, 128) &&
+             validString(data.ingredientName, 0, 100) &&
+             validString(data.categoryKey, 1, 50) &&
+             validString(data.unitKey, 1, 20) &&
+             validString(data.batchId, 1, 128) &&
+             data.batchNumber is int && data.batchNumber >= 0 &&
+             validString(data.batchLabel, 1, 30) &&
+             data.quantity is int && data.quantity > 0 &&
+             data.reason in ['Rusak', 'Tumpah', 'Expired'] &&
+             (
+               (data.reason == 'Expired' && (data.photoUrl == null || isValidUrl(data.photoUrl))) ||
+               (data.reason in ['Rusak', 'Tumpah'] && isValidUrl(data.photoUrl))
+             ) &&
+             validString(data.createdBy, 1, 128) &&
+             validString(data.createdByName, 0, 100) &&
+             data.createdAt is timestamp;
+    }
+
+    function isValidOpname(data) {
+      return hasOnlyAllowedFields([
+               'title', 'startDate', 'endDate', 'status', 'items',
+               'createdBy', 'createdByName', 'createdAt',
+               'submittedBy', 'submittedByName', 'submittedAt',
+               'reviewedBy', 'reviewedByName', 'reviewedAt', 'note'
+             ]) &&
+             hasRequiredFields([
+               'title', 'startDate', 'endDate', 'status', 'items',
+               'createdBy', 'createdByName', 'createdAt'
+             ]) &&
+             validString(data.title, 1, 100) &&
+             data.startDate is timestamp &&
+             data.endDate is timestamp &&
+             data.status in ['draft', 'menunggu', 'selesai', 'ditolak'] &&
+             data.items is list && data.items.size() >= 1 && data.items.size() <= 500 &&
+             validString(data.createdBy, 1, 128) &&
+             validString(data.createdByName, 0, 100) &&
+             data.createdAt is timestamp &&
+             isValidOptionalString('submittedBy', 1, 128) &&
+             isValidOptionalString('submittedByName', 0, 100) &&
+             isValidOptionalTimestamp('submittedAt') &&
+             isValidOptionalString('reviewedBy', 1, 128) &&
+             isValidOptionalString('reviewedByName', 0, 100) &&
+             isValidOptionalTimestamp('reviewedAt') &&
+             isValidOptionalString('note', 0, 500);
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // Users:
+    // - Own profile readable by the user themselves (for role/active status check).
+    // - Staff profiles readable by active Owner (for StaffService.watchAll).
+    // - Owner self-registration allowed when user doc doesn't exist yet.
+    // - Staff account creation & activation toggle allowed only by active Owner.
+    match /users/{userId} {
+      allow read: if isOwner(userId) ||
+                     (isOwnerRole() && resource.data.role in ['purchasing', 'kitchen', 'cashier']);
+
+      allow create: if isValidUser(request.resource.data) &&
+                       request.resource.data.isActive == true &&
+                       (
+                         (isOwner(userId) &&
+                          !exists(/databases/$(database)/documents/users/$(userId)) &&
+                          request.resource.data.role == 'owner') ||
+                         (isOwnerRole() &&
+                          request.resource.data.role in ['purchasing', 'kitchen', 'cashier'] &&
+                          request.resource.data.createdBy == request.auth.uid)
+                       );
+
+      allow update: if isOwnerRole() &&
+                       resource.data.role in ['purchasing', 'kitchen', 'cashier'] &&
+                       isValidUser(request.resource.data) &&
+                       areImmutableFieldsUnchanged([
+                         'name', 'email', 'role', 'businessName', 'createdBy', 'createdAt'
+                       ]);
+
+      allow delete: if false;
+    }
+
+    // Counters: sequential code generation for ingredients, menus, suppliers, restock_requests
+    match /counters/{counterId} {
+      allow read: if isOpsStaff() &&
+                     counterId in ['ingredients', 'menus', 'suppliers', 'restock_requests'];
+
+      allow create: if isOpsStaff() &&
+                       counterId in ['ingredients', 'menus', 'suppliers', 'restock_requests'] &&
+                       isValidCounter(request.resource.data) &&
+                       request.resource.data.last == 1;
+
+      allow update: if isOpsStaff() &&
+                       counterId in ['ingredients', 'menus', 'suppliers', 'restock_requests'] &&
+                       isValidCounter(request.resource.data) &&
+                       request.resource.data.last == resource.data.last + 1;
+
+      allow delete: if false;
+    }
+
+    // Ingredients & Batches:
+    // - Readable by all active authenticated users (owner, purchasing, kitchen, cashier).
+    // - Ingredients created by owner/purchasing; updated by owner/purchasing (full) or
+    //   kitchen (stock/expiry updates from waste/expired sync).
+    // - Batches created by owner/purchasing; updated by owner/purchasing/kitchen.
+    match /ingredients/{ingredientId} {
+      allow read: if isActiveUser();
+
+      allow create: if isStaffAdmin() &&
+                       isValidIngredient(request.resource.data) &&
+                       (!('createdBy' in request.resource.data) ||
+                        request.resource.data.createdBy == request.auth.uid);
+
+      allow update: if isValidIngredient(request.resource.data) &&
+                       areImmutableFieldsUnchanged(['code', 'unitKey', 'createdBy', 'createdAt']) &&
+                       (
+                         isStaffAdmin() ||
+                         (hasRole('kitchen') &&
+                          request.resource.data.diff(resource.data).affectedKeys()
+                            .hasOnly(['totalStock', 'nearestExpiry', 'updatedAt']))
+                       );
+
+      allow delete: if false;
+
+      match /batches/{batchId} {
+        allow read: if isActiveUser();
+
+        allow create: if isStaffAdmin() &&
+                         isValidBatch(request.resource.data) &&
+                         (exists(/databases/$(database)/documents/ingredients/$(ingredientId)) ||
+                          existsAfter(/databases/$(database)/documents/ingredients/$(ingredientId)));
+
+        allow update: if isOpsStaff() &&
+                         isValidBatch(request.resource.data) &&
+                         areImmutableFieldsUnchanged([
+                           'batchNumber', 'initialQuantity', 'expiryDate', 'receivedAt'
+                         ]);
+
+        allow delete: if false;
+      }
+    }
+
+    // Menus:
+    // - Readable by all active authenticated users.
+    // - Writable by owner and purchasing.
+    match /menus/{menuId} {
+      allow read: if isActiveUser();
+
+      allow create: if isStaffAdmin() &&
+                       isValidMenu(request.resource.data) &&
+                       (!('createdBy' in request.resource.data) ||
+                        request.resource.data.createdBy == request.auth.uid);
+
+      allow update: if isStaffAdmin() &&
+                       isValidMenu(request.resource.data) &&
+                       areImmutableFieldsUnchanged(['code', 'createdBy', 'createdAt']);
+
+      allow delete: if false;
+    }
+
+    // Suppliers & Supplier Items:
+    // - Restricted to owner and purchasing (contains PIC/phone/email/address).
+    match /suppliers/{supplierId} {
+      allow read: if isStaffAdmin();
+
+      allow create: if isStaffAdmin() &&
+                       isValidSupplier(request.resource.data);
+
+      allow update: if isStaffAdmin() &&
+                       isValidSupplier(request.resource.data) &&
+                       areImmutableFieldsUnchanged(['code', 'createdAt']);
+
+      allow delete: if false;
+
+      match /items/{itemId} {
+        allow read: if isStaffAdmin();
+
+        allow create: if isStaffAdmin() &&
+                         isValidSupplierItem(request.resource.data, itemId) &&
+                         (exists(/databases/$(database)/documents/suppliers/$(supplierId)) ||
+                          existsAfter(/databases/$(database)/documents/suppliers/$(supplierId)));
+
+        allow update: if isStaffAdmin() &&
+                         isValidSupplierItem(request.resource.data, itemId) &&
+                         areImmutableFieldsUnchanged(['ingredientId', 'createdAt']);
+
+        allow delete: if isStaffAdmin();
+      }
+    }
+
+    // Restock Requests:
+    // - Readable by owner, purchasing, kitchen.
+    // - Created with status 'diajukan' by kitchen, purchasing, or owner.
+    // - Approved/rejected ('diajukan' -> 'disetujui' | 'ditolak') ONLY by owner.
+    // - Processed/completed ('disetujui' -> 'diproses', 'diproses' -> 'selesai') by owner/purchasing.
+    match /restock_requests/{requestId} {
+      allow read: if isOpsStaff();
+
+      allow create: if isOpsStaff() &&
+                       isValidRestockRequest(request.resource.data) &&
+                       request.resource.data.status == 'diajukan' &&
+                       request.resource.data.requestedBy == request.auth.uid;
+
+      allow update: if isValidRestockRequest(request.resource.data) &&
+                       (
+                         (isOwnerRole() &&
+                          resource.data.status == 'diajukan' &&
+                          request.resource.data.status in ['disetujui', 'ditolak'] &&
+                          request.resource.data.decidedBy == request.auth.uid &&
+                          areImmutableFieldsUnchanged([
+                            'code', 'requestedBy', 'requestedByName', 'neededBy', 'items', 'createdAt'
+                          ])) ||
+                         (isStaffAdmin() &&
+                          ((resource.data.status == 'disetujui' && request.resource.data.status == 'diproses') ||
+                           (resource.data.status == 'diproses' && request.resource.data.status == 'selesai')) &&
+                          areImmutableFieldsUnchanged([
+                            'code', 'requestedBy', 'requestedByName', 'neededBy', 'items',
+                            'createdAt', 'decidedBy', 'decidedAt', 'rejectReason'
+                          ]))
+                       );
+
+      allow delete: if false;
+    }
+
+    // Wastes:
+    // - Immutable audit log of manual waste & expired batch sync.
+    // - Readable and creatable by owner, purchasing, kitchen.
+    match /wastes/{wasteId} {
+      allow read: if isOpsStaff();
+
+      allow create: if isOpsStaff() &&
+                       isValidWaste(request.resource.data) &&
+                       (request.resource.data.createdBy == request.auth.uid ||
+                        (request.resource.data.reason == 'Expired' &&
+                         request.resource.data.createdBy == 'system'));
+
+      allow update, delete: if false;
+    }
+
+    // Opnames:
+    // - Readable by all active authenticated users.
+    // - Created ('draft'), updated (saving items in 'draft'), and submitted
+    //   ('draft' -> 'menunggu') by active kitchen, purchasing, or owner.
+    // - Verified ('menunggu' -> 'selesai' | 'ditolak' | 'draft') ONLY by active owner.
+    match /opnames/{sessionId} {
+      allow read: if isActiveUser();
+
+      allow create: if isOpsStaff() &&
+                       isValidOpname(request.resource.data) &&
+                       request.resource.data.status == 'draft' &&
+                       request.resource.data.createdBy == request.auth.uid;
+
+      allow update: if isValidOpname(request.resource.data) &&
+                       (
+                         // Save physical counts while still draft
+                         (isOpsStaff() &&
+                          resource.data.status == 'draft' &&
+                          request.resource.data.status == 'draft' &&
+                          areImmutableFieldsUnchanged([
+                            'title', 'startDate', 'endDate', 'status',
+                            'createdBy', 'createdByName', 'createdAt'
+                          ])) ||
+                         // Submit draft for owner review
+                         (isOpsStaff() &&
+                          resource.data.status == 'draft' &&
+                          request.resource.data.status == 'menunggu' &&
+                          request.resource.data.submittedBy == request.auth.uid &&
+                          areImmutableFieldsUnchanged([
+                            'title', 'startDate', 'endDate', 'items',
+                            'createdBy', 'createdByName', 'createdAt'
+                          ])) ||
+                         // Owner approves or rejects (resets to draft) submitted opname
+                         (isOwnerRole() &&
+                          resource.data.status == 'menunggu' &&
+                          request.resource.data.status in ['selesai', 'ditolak', 'draft'] &&
+                          request.resource.data.reviewedBy == request.auth.uid &&
+                          areImmutableFieldsUnchanged([
+                            'title', 'startDate', 'endDate', 'items',
+                            'createdBy', 'createdByName', 'createdAt',
+                            'submittedBy', 'submittedByName', 'submittedAt'
+                          ]))
+                       );
+
+      allow delete: if false;
+    }
+
+    // Default deny all other paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

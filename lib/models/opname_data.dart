@@ -167,7 +167,9 @@ class OpnameSession {
   String? get statusNote {
     switch (status) {
       case OpnameStatus.draft:
-        return null;
+        return note != null && note!.isNotEmpty
+            ? 'Ditolak Owner: $note'
+            : null;
       case OpnameStatus.menunggu:
         return 'Menunggu persetujuan Owner';
       case OpnameStatus.selesai:

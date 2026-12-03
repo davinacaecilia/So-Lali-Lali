@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
+import '../constants/ingredient_options.dart';
 import '../models/ingredient.dart';
 import '../models/opname_data.dart';
 import 'ingredient_service.dart' show ServiceException;
@@ -161,6 +162,7 @@ class OpnameService {
           'submittedBy': uid,
           'submittedByName': userName,
           'submittedAt': FieldValue.serverTimestamp(),
+          'note': FieldValue.delete(),
         });
       });
     } on ServiceException {
@@ -168,6 +170,216 @@ class OpnameService {
     } on FirebaseException catch (e) {
       throw ServiceException(
         'Gagal mengirim hasil opname: ${e.message ?? e.code}',
+      );
+    }
+  }
+
+  /// Owner menyetujui hasil opname dan memperbarui stok bahan di Firestore.
+  Future<void> approveOpname(String sessionId) async {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) {
+      throw ServiceException('Sesi login berakhir, silakan masuk lagi.');
+    }
+
+    try {
+      final me = await _db.collection('users').doc(uid).get();
+      final userName = (me.data()?['name'] as String?) ?? 'Owner';
+      final docRef = _col.doc(sessionId);
+
+      // Ambil sesi & batch aktif terlebih dahulu agar seluruh read di transaksi
+      // dapat dijalankan sebelum write.
+      final preSnap = await docRef.get();
+      if (!preSnap.exists) {
+        throw ServiceException('Sesi opname tidak ditemukan.');
+      }
+      final preSession = OpnameSession.fromDoc(preSnap);
+      if (preSession.status != OpnameStatus.menunggu) {
+        throw ServiceException('Sesi opname ini sudah diverifikasi.');
+      }
+
+      final countedItems = preSession.items
+          .where((e) => e.physicalStock != null && e.ingredientId.isNotEmpty)
+          .toList();
+
+      final preBatchRefs = <String, List<DocumentReference<Map<String, dynamic>>>>{};
+      for (final item in countedItems) {
+        final q = await _ingredientsCol
+            .doc(item.ingredientId)
+            .collection('batches')
+            .where('quantity', isGreaterThan: 0)
+            .get();
+        preBatchRefs[item.ingredientId] = q.docs.map((d) => d.reference).toList();
+      }
+
+      await _db.runTransaction((tx) async {
+        // Phase 1: Semua tx.get
+        final snap = await tx.get(docRef);
+        if (!snap.exists) {
+          throw ServiceException('Sesi opname tidak ditemukan.');
+        }
+        final session = OpnameSession.fromDoc(snap);
+        if (session.status != OpnameStatus.menunggu) {
+          throw ServiceException('Sesi opname ini sudah diverifikasi.');
+        }
+
+        final ingSnaps = <String, DocumentSnapshot<Map<String, dynamic>>>{};
+        final batchSnaps = <String, List<DocumentSnapshot<Map<String, dynamic>>>>{};
+
+        for (final item in session.items) {
+          if (item.physicalStock == null || item.ingredientId.isEmpty) continue;
+          final ingRef = _ingredientsCol.doc(item.ingredientId);
+          ingSnaps[item.ingredientId] = await tx.get(ingRef);
+
+          final refs = preBatchRefs[item.ingredientId] ?? const [];
+          final snaps = <DocumentSnapshot<Map<String, dynamic>>>[];
+          for (final r in refs) {
+            snaps.add(await tx.get(r));
+          }
+          batchSnaps[item.ingredientId] = snaps;
+        }
+
+        // Phase 2: Semua tx.update / tx.set
+        final now = DateTime.now();
+        final today = DateTime(now.year, now.month, now.day);
+
+        for (final item in session.items) {
+          if (item.physicalStock == null || item.ingredientId.isEmpty) continue;
+          final ingSnap = ingSnaps[item.ingredientId];
+          if (ingSnap == null || !ingSnap.exists) continue;
+
+          final ingData = ingSnap.data()!;
+          final currentTotal = (ingData['totalStock'] as num? ?? 0).toInt();
+          final target = item.physicalStock!;
+          if (target == currentTotal) continue;
+
+          final ingRef = _ingredientsCol.doc(item.ingredientId);
+          final batches = [...(batchSnaps[item.ingredientId] ?? const <DocumentSnapshot<Map<String, dynamic>>>[])];
+          // Urutkan FEFO (expiryDate paling dekat di awal).
+          batches.sort((a, b) {
+            final ea = (a.data()?['expiryDate'] as Timestamp?)?.toDate();
+            final eb = (b.data()?['expiryDate'] as Timestamp?)?.toDate();
+            if (ea == null && eb == null) return 0;
+            if (ea == null) return 1;
+            if (eb == null) return -1;
+            return ea.compareTo(eb);
+          });
+
+          DateTime? nearestExpiry;
+          int? nextBatchCounter;
+
+          if (target < currentTotal) {
+            var remaining = currentTotal - target;
+            for (final bSnap in batches) {
+              final bQty = (bSnap.data()?['quantity'] as num? ?? 0).toInt();
+              if (bQty <= 0) continue;
+              final deduct = remaining < bQty ? remaining : bQty;
+              final newQty = bQty - deduct;
+              remaining -= deduct;
+              if (deduct > 0) {
+                tx.update(bSnap.reference, {'quantity': newQty});
+              }
+              if (newQty > 0) {
+                final exp = (bSnap.data()?['expiryDate'] as Timestamp?)?.toDate();
+                if (exp != null && (nearestExpiry == null || exp.isBefore(nearestExpiry))) {
+                  nearestExpiry = exp;
+                }
+              }
+            }
+          } else {
+            final toAdd = target - currentTotal;
+            final nonZero = batches.where((b) => (b.data()?['quantity'] as num? ?? 0).toInt() > 0).toList();
+            if (nonZero.isNotEmpty) {
+              final latest = nonZero.last;
+              final latestQty = (latest.data()?['quantity'] as num? ?? 0).toInt();
+              tx.update(latest.reference, {'quantity': latestQty + toAdd});
+              for (final bSnap in nonZero) {
+                final exp = (bSnap.data()?['expiryDate'] as Timestamp?)?.toDate();
+                if (exp != null && (nearestExpiry == null || exp.isBefore(nearestExpiry))) {
+                  nearestExpiry = exp;
+                }
+              }
+            } else {
+              final next = ((ingData['batchCounter'] as num?) ?? 0).toInt() + 1;
+              nextBatchCounter = next;
+              final expiry = addShelfLife(
+                today,
+                ((ingData['shelfLifeValue'] as num?) ?? 0).toInt(),
+                (ingData['shelfLifeUnit'] as String?) ?? 'hari',
+              );
+              nearestExpiry = expiry;
+              tx.set(ingRef.collection('batches').doc(), {
+                'batchNumber': next,
+                'quantity': toAdd,
+                'initialQuantity': toAdd,
+                'expiryDate': Timestamp.fromDate(expiry),
+                'receivedAt': FieldValue.serverTimestamp(),
+              });
+            }
+          }
+
+          tx.update(ingRef, {
+            'totalStock': target,
+            if (nextBatchCounter != null) 'batchCounter': nextBatchCounter,
+            if (nearestExpiry != null)
+              'nearestExpiry': Timestamp.fromDate(nearestExpiry)
+            else
+              'nearestExpiry': FieldValue.delete(),
+            'updatedAt': FieldValue.serverTimestamp(),
+          });
+        }
+
+        tx.update(docRef, {
+          'status': 'selesai',
+          'reviewedBy': uid,
+          'reviewedByName': userName,
+          'reviewedAt': FieldValue.serverTimestamp(),
+        });
+      });
+    } on ServiceException {
+      rethrow;
+    } on FirebaseException catch (e) {
+      throw ServiceException(
+        'Gagal menyetujui opname: ${e.message ?? e.code}',
+      );
+    }
+  }
+
+  /// Owner menolak hasil opname (stok bahan tidak diubah).
+  Future<void> rejectOpname(String sessionId, {String? note}) async {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) {
+      throw ServiceException('Sesi login berakhir, silakan masuk lagi.');
+    }
+
+    try {
+      final me = await _db.collection('users').doc(uid).get();
+      final userName = (me.data()?['name'] as String?) ?? 'Owner';
+      final docRef = _col.doc(sessionId);
+
+      await _db.runTransaction((tx) async {
+        final snap = await tx.get(docRef);
+        if (!snap.exists) {
+          throw ServiceException('Sesi opname tidak ditemukan.');
+        }
+        final session = OpnameSession.fromDoc(snap);
+        if (session.status != OpnameStatus.menunggu) {
+          throw ServiceException('Sesi opname ini sudah diverifikasi.');
+        }
+
+        final trimmed = note?.trim() ?? '';
+        tx.update(docRef, {
+          'status': 'draft',
+          'reviewedBy': uid,
+          'reviewedByName': userName,
+          'reviewedAt': FieldValue.serverTimestamp(),
+          if (trimmed.isNotEmpty) 'note': trimmed,
+        });
+      });
+    } on ServiceException {
+      rethrow;
+    } on FirebaseException catch (e) {
+      throw ServiceException(
+        'Gagal menolak opname: ${e.message ?? e.code}',
       );
     }
   }

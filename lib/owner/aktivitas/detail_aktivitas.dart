@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../kitchen/kitchen_model.dart' show KitchenStore, RestockRequest, fmtQty;
+import '../../models/opname_data.dart';
+import '../../services/opname_service.dart';
 import '../partials/colors.dart';
 import 'aktivitas_common.dart';
 import 'detail_terima_waste.dart';
@@ -276,15 +278,16 @@ class DetailRequestPage extends StatelessWidget {
 
 // ============================ DETAIL HASIL OPNAME ============================
 class DetailOpnamePage extends StatefulWidget {
+  final String? sessionId;
   final bool menunggu;
-  const DetailOpnamePage({super.key, this.menunggu = true});
+  const DetailOpnamePage({super.key, this.sessionId, this.menunggu = true});
 
   @override
   State<DetailOpnamePage> createState() => _DetailOpnamePageState();
 }
 
 class _DetailOpnamePageState extends State<DetailOpnamePage> {
-  bool _kurang = false;
+  bool _kurang = true;
 
   Widget _stat(String l, String v, Color bg, Color fg) => Expanded(
     child: Container(
@@ -312,75 +315,190 @@ class _DetailOpnamePageState extends State<DetailOpnamePage> {
 
   @override
   Widget build(BuildContext context) {
-    const nama = 'Opname Mingguan (16 Nov - 22 Nov)';
-    final plus = !_kurang;
-    return _scaffold(
-      'Detail Hasil Opname',
-      Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Container(
-          padding: const EdgeInsets.all(12),
-          decoration: akCard(color: AppColors.cardBg),
-          child: Row(children: [
-            Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(color: AppColors.iconBox, borderRadius: BorderRadius.circular(10)),
-              child: const Icon(Icons.assignment_outlined, color: AppColors.warningStatusText),
+    final id = widget.sessionId;
+    if (id == null) {
+      return _scaffold(
+        'Detail Hasil Opname',
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 40),
+          child: Center(
+            child: Text(
+              'Sesi opname tidak ditemukan.',
+              style: ak(14, FontWeight.w400, AppColors.mutedText),
             ),
-            const SizedBox(width: 10),
-            Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Opname Mingguan', style: ak(15, FontWeight.w700, AppColors.textDark)),
-              Text('16 Nov - 22 Nov', style: ak(12, FontWeight.w400, AppColors.neutralText)),
-              Text('40/40 Bahan', style: ak(12, FontWeight.w600, AppColors.accent)),
-            ]),
-          ]),
-        ),
-        const SizedBox(height: 14),
-        Row(children: [
-          _stat('Sesuai', '80', AppColors.safeTagBg, AppColors.green),
-          const SizedBox(width: 12),
-          _stat('Selisih', '80', AppColors.exhaustedStatusBg, AppColors.red),
-        ]),
-        const SizedBox(height: 20),
-        Text('Detail Selisih', style: ak(16, FontWeight.w700, AppColors.sectionText)),
-        const SizedBox(height: 10),
-        Container(
-          padding: const EdgeInsets.all(3),
-          decoration: BoxDecoration(color: AppColors.infoBg, borderRadius: BorderRadius.circular(8)),
-          child: Row(children: [
-            _seg('Kurang', _kurang, () => setState(() => _kurang = true)),
-            _seg('Berlebih', !_kurang, () => setState(() => _kurang = false)),
-          ]),
-        ),
-        const SizedBox(height: 6),
-        for (int i = 0; i < 4; i++)
-          Container(
-            padding: const EdgeInsets.symmetric(vertical: 11),
-            decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.navDivider))),
-            child: Row(children: [
-              Expanded(child: Text('Susu UHT Full Cream', style: ak(13.5, FontWeight.w500, AppColors.textDark))),
-              Text(plus ? '+2L' : '-2L',
-                  style: ak(13.5, FontWeight.w700, plus ? AppColors.green : AppColors.red)),
-            ]),
           ),
-      ]),
-      bottom: widget.menunggu
-          ? [
-        AkButton('Setujui Hasil Opname', () async {
-          final ok = await akSetuju(context,
-              prefix: 'Setujui Hasil ', highlight: nama, done: 'Hasil opname disetujui');
-          if (ok && context.mounted) Navigator.pop(context);
-        }),
-        AkButton('Tolak Hasil Opname', () async {
-          final ok = await akTolak(context,
-              prefix: 'Tolak Hasil ',
-              highlight: nama,
-              sub: 'Hasil yang sudah ditolak akan kembali ke default awal (reset)',
-              done: 'Hasil opname ditolak');
-          if (ok && context.mounted) Navigator.pop(context);
-        }, danger: true),
-      ]
-          : const [],
+        ),
+        bottom: const [],
+      );
+    }
+
+    return StreamBuilder<OpnameSession?>(
+      stream: OpnameService.instance.watchOne(id),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting &&
+            !snapshot.hasData) {
+          return Scaffold(
+            backgroundColor: AppColors.background,
+            body: Column(children: const [
+              AkTopBar('Detail Hasil Opname'),
+              Expanded(
+                child: Center(
+                  child: CircularProgressIndicator(color: AppColors.accent),
+                ),
+              ),
+            ]),
+          );
+        }
+
+        final session = snapshot.data;
+        if (session == null) {
+          return _scaffold(
+            'Detail Hasil Opname',
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 40),
+              child: Center(
+                child: Text(
+                  'Sesi opname tidak ditemukan.',
+                  style: ak(14, FontWeight.w400, AppColors.mutedText),
+                ),
+              ),
+            ),
+            bottom: const [],
+          );
+        }
+
+        final nama = '${session.title} (${session.dateRangeLabel})';
+        final kurang =
+            session.items.where((e) => e.isCounted && e.diff < 0).toList();
+        final berlebih =
+            session.items.where((e) => e.isCounted && e.diff > 0).toList();
+        final list = _kurang ? kurang : berlebih;
+        final isMenunggu = session.status == OpnameStatus.menunggu;
+
+        return _scaffold(
+          'Detail Hasil Opname',
+          Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: akCard(color: AppColors.cardBg),
+              child: Row(children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                      color: AppColors.iconBox,
+                      borderRadius: BorderRadius.circular(10)),
+                  child: const Icon(Icons.assignment_outlined,
+                      color: AppColors.warningStatusText),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(session.title,
+                            style: ak(15, FontWeight.w700, AppColors.textDark)),
+                        Text(session.dateRangeLabel,
+                            style:
+                                ak(12, FontWeight.w400, AppColors.neutralText)),
+                        Text(
+                            '${session.countedCount}/${session.totalCount} Bahan · ${session.createdByName}',
+                            style: ak(12, FontWeight.w600, AppColors.accent)),
+                      ]),
+                ),
+              ]),
+            ),
+            if (session.status == OpnameStatus.ditolak &&
+                session.note != null &&
+                session.note!.isNotEmpty)
+              _Reason(session.note!),
+            const SizedBox(height: 14),
+            Row(children: [
+              _stat('Sesuai', '${session.sesuaiCount}', AppColors.safeTagBg,
+                  AppColors.green),
+              const SizedBox(width: 12),
+              _stat('Selisih', '${session.selisihCount}',
+                  AppColors.exhaustedStatusBg, AppColors.red),
+            ]),
+            const SizedBox(height: 20),
+            Text('Detail Selisih',
+                style: ak(16, FontWeight.w700, AppColors.sectionText)),
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.all(3),
+              decoration: BoxDecoration(
+                  color: AppColors.infoBg,
+                  borderRadius: BorderRadius.circular(8)),
+              child: Row(children: [
+                _seg('Kurang (${kurang.length})', _kurang,
+                    () => setState(() => _kurang = true)),
+                _seg('Berlebih (${berlebih.length})', !_kurang,
+                    () => setState(() => _kurang = false)),
+              ]),
+            ),
+            const SizedBox(height: 6),
+            if (list.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 20),
+                child: Center(
+                  child: Text(
+                    _kurang
+                        ? 'Tidak ada bahan yang kurang'
+                        : 'Tidak ada bahan yang berlebih',
+                    style: ak(13, FontWeight.w400, AppColors.mutedText),
+                  ),
+                ),
+              ),
+            for (final item in list)
+              Container(
+                padding: const EdgeInsets.symmetric(vertical: 11),
+                decoration: const BoxDecoration(
+                    border: Border(
+                        bottom: BorderSide(color: AppColors.navDivider))),
+                child: Row(children: [
+                  Expanded(
+                      child: Text(item.name,
+                          style: ak(13.5, FontWeight.w500, AppColors.textDark))),
+                  Text(
+                    item.formatQty(item.diff, withSign: true),
+                    style: ak(
+                        13.5,
+                        FontWeight.w700,
+                        item.diff < 0 ? AppColors.red : AppColors.green),
+                  ),
+                ]),
+              ),
+          ]),
+          bottom: isMenunggu
+              ? [
+                  AkButton('Setujui Hasil Opname', () async {
+                    final ok = await akSetuju(
+                      context,
+                      prefix: 'Setujui Hasil ',
+                      highlight: nama,
+                      done: 'Hasil opname disetujui & stok diperbarui',
+                      kirim: () =>
+                          OpnameService.instance.approveOpname(session.id),
+                    );
+                    if (ok && context.mounted) Navigator.pop(context);
+                  }),
+                  AkButton('Tolak Hasil Opname', () async {
+                    final ok = await akTolak(
+                      context,
+                      prefix: 'Tolak Hasil ',
+                      highlight: nama,
+                      sub:
+                          'Stok bahan tidak akan diubah dan hasil opname ditandai ditolak',
+                      done: 'Hasil opname ditolak',
+                      kirim: (alasan) => OpnameService.instance
+                          .rejectOpname(session.id, note: alasan),
+                    );
+                    if (ok && context.mounted) Navigator.pop(context);
+                  }, danger: true),
+                ]
+              : const [],
+        );
+      },
     );
   }
 }
