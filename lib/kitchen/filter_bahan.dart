@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../kasir/kasir_theme.dart';
-import 'kitchen_model.dart';
+import '../models/ingredient.dart' show Ingredient;
+import 'kitchen_inventory.dart';
+import 'kitchen_model.dart' show StokStatus;
 import 'kitchen_widgets.dart';
 
 enum UrutBahan { nama, stokTersedikit, kedaluwarsa }
@@ -12,22 +14,23 @@ class BahanFilter {
   final UrutBahan urut;
   const BahanFilter({this.kategori, this.status, this.urut = UrutBahan.nama});
 
-  bool cocok(BahanStok b) {
-    if (kategori != null && b.kategori != kategori) return false;
-    if (status != null && b.status != status) return false;
+  bool cocok(Ingredient b) {
+    if (kategori != null && b.categoryKey != kategori) return false;
+    if (status != null && stokStatusOf(b) != status) return false;
     return true;
   }
 
-  List<BahanStok> terapkan(List<BahanStok> semua) {
+  List<Ingredient> terapkan(List<Ingredient> semua) {
     final list = semua.where(cocok).toList();
     switch (urut) {
       case UrutBahan.nama:
-        list.sort((a, b) => a.nama.toLowerCase().compareTo(b.nama.toLowerCase()));
+        list.sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
       case UrutBahan.stokTersedikit:
-        list.sort((a, b) => a.total.compareTo(b.total));
+        list.sort((a, b) => a.totalStock.compareTo(b.totalStock));
       case UrutBahan.kedaluwarsa:
         list.sort((a, b) =>
-            (a.sisaHariTerdekat ?? 99999).compareTo(b.sisaHariTerdekat ?? 99999));
+            (a.daysToNearestExpiry ?? 99999)
+            .compareTo(b.daysToNearestExpiry ?? 99999));
     }
     return list;
   }
@@ -58,7 +61,7 @@ class _FilterBahanSheetState extends State<_FilterBahanSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final store = KitchenStore.instance;
+    final inv = KitchenInventory.instance;
     return FilterSheetFrame(
       title: 'Filter Bahan',
       subtitle: 'Pilih kategori dan status stok bahan dapur',
@@ -74,16 +77,16 @@ class _FilterBahanSheetState extends State<_FilterBahanSheet> {
       children: [
         FilterRadioTile(
           label: 'Semua Kategori',
-          count: '${store.countKategori(null)} bahan',
+          count: '${inv.countKategoriBahan(null)} bahan',
           selected: _kategori == null,
           onTap: () => setState(() => _kategori = null),
         ),
-        for (final k in kKategoriBahan)
+        for (final k in inv.kategoriBahanList)
           FilterRadioTile(
-            label: k,
-            count: '${store.countKategori(k)} bahan',
-            selected: _kategori == k,
-            onTap: () => setState(() => _kategori = k),
+            label: k.label,
+            count: '${inv.countKategoriBahan(k.key)} bahan',
+            selected: _kategori == k.key,
+            onTap: () => setState(() => _kategori = k.key),
           ),
         const FilterSectionLabel('Status Ketersediaan Stok'),
         Padding(
