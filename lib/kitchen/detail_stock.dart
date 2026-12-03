@@ -2,34 +2,36 @@ import 'package:flutter/material.dart';
 
 import '../kasir/kasir_theme.dart';
 import '../kasir/kasir_widgets.dart';
+import '../models/opname_data.dart';
 import 'kitchen_model.dart';
 import 'kitchen_widgets.dart';
 
 /// Popup "Detail Stock": isi jumlah fisik, lihat selisih.
-/// Mengembalikan jumlah fisik (double) kalau disimpan, null kalau dibatalkan.
-Future<double?> showDetailStockSheet(
+/// Mengembalikan jumlah fisik dalam satuan dasar (`int`) kalau disimpan, null kalau dibatalkan.
+Future<int?> showDetailStockSheet(
   BuildContext context, {
-  required BahanStok bahan,
-  double? awal,
+  required OpnameLineItem item,
 }) {
-  return showKSheet<double>(
+  return showKSheet<int>(
     context,
-    (_) => _DetailStockSheet(bahan: bahan, awal: awal),
+    (_) => _DetailStockSheet(item: item),
   );
 }
 
 class _DetailStockSheet extends StatefulWidget {
-  final BahanStok bahan;
-  final double? awal;
-  const _DetailStockSheet({required this.bahan, this.awal});
+  final OpnameLineItem item;
+  const _DetailStockSheet({required this.item});
 
   @override
   State<_DetailStockSheet> createState() => _DetailStockSheetState();
 }
 
 class _DetailStockSheetState extends State<_DetailStockSheet> {
-  late final _ctrl =
-      TextEditingController(text: widget.awal == null ? '' : fmtQty(widget.awal!));
+  late final _ctrl = TextEditingController(
+    text: widget.item.displayPhysical == null
+        ? ''
+        : fmtQty(widget.item.displayPhysical!),
+  );
 
   @override
   void dispose() {
@@ -44,17 +46,20 @@ class _DetailStockSheetState extends State<_DetailStockSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final b = widget.bahan;
+    final item = widget.item;
     final fisik = _fisik;
-    final selisih = fisik == null ? null : fisik - b.total;
+    final baseFisik =
+        fisik == null ? null : (fisik * item.unit.factor).round();
+    final baseSelisih =
+        baseFisik == null ? null : baseFisik - item.systemStock;
     const coklat = Color(0xFFA8651B);
 
     final Color selisihBg;
     final Color selisihFg;
-    if (selisih == null) {
+    if (baseSelisih == null) {
       selisihBg = KColors.sand;
       selisihFg = KColors.muted;
-    } else if (selisih < 0) {
+    } else if (baseSelisih < 0) {
       selisihBg = KColors.redBg;
       selisihFg = KColors.red;
     } else {
@@ -88,14 +93,14 @@ class _DetailStockSheetState extends State<_DetailStockSheet> {
                 padding: const EdgeInsets.symmetric(horizontal: 23, vertical: 12),
                 child: Row(
                   children: [
-                    BahanIcon(b.ikon, size: 44, bg: KColors.sand),
+                    BahanIcon(Icons.inventory_2_outlined, size: 44, bg: KColors.sand),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(b.nama, style: ks(15, w: FontWeight.w700)),
-                          Text(b.kategori, style: ks(12, c: KColors.brown)),
+                          Text(item.name, style: ks(15, w: FontWeight.w700)),
+                          Text(item.category.label, style: ks(12, c: KColors.brown)),
                         ],
                       ),
                     ),
@@ -129,11 +134,11 @@ class _DetailStockSheetState extends State<_DetailStockSheet> {
                                 ),
                                 child: Text.rich(
                                   TextSpan(
-                                    text: fmtQty(b.total),
+                                    text: fmtQty(item.displaySystem),
                                     style: ks(24, w: FontWeight.w800, c: coklat),
                                     children: [
                                       TextSpan(
-                                        text: ' ${satuanPendek(b.satuan)}',
+                                        text: ' ${item.unit.label}',
                                         style: ks(14, w: FontWeight.w700, c: coklat),
                                       ),
                                     ],
@@ -175,7 +180,7 @@ class _DetailStockSheetState extends State<_DetailStockSheet> {
                                         ),
                                       ),
                                     ),
-                                    Text(satuanPendek(b.satuan),
+                                    Text(item.unit.label,
                                         style: ks(13, c: KColors.brown)),
                                   ],
                                 ),
@@ -198,7 +203,9 @@ class _DetailStockSheetState extends State<_DetailStockSheet> {
                           Text('Selisih', style: ks(14, w: FontWeight.w700)),
                           const Spacer(),
                           Text(
-                            selisih == null ? '-' : fmtSelisih(selisih, b.satuan),
+                            baseSelisih == null
+                                ? '-'
+                                : item.formatQty(baseSelisih, withSign: true),
                             style: ks(16, w: FontWeight.w800, c: selisihFg),
                           ),
                         ],
@@ -207,7 +214,9 @@ class _DetailStockSheetState extends State<_DetailStockSheet> {
                     const SizedBox(height: 26),
                     KButton(
                       label: 'Simpan',
-                      onPressed: fisik == null ? null : () => Navigator.pop(context, fisik),
+                      onPressed: baseFisik == null
+                          ? null
+                          : () => Navigator.pop(context, baseFisik),
                     ),
                     Center(
                       child: TextButton(
