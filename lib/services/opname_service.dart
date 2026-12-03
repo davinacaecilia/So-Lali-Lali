@@ -25,20 +25,29 @@ class OpnameService {
       .snapshots()
       .map((d) => d.exists ? OpnameSession.fromDoc(d) : null);
 
-  /// Membuat sesi opname baru dengan mengambil snapshot seluruh bahan aktif.
-  Future<String> createSession({
-    String title = 'Opname Mingguan',
-    DateTime? startDate,
-    DateTime? endDate,
-  }) async {
+  /// Menghitung rentang minggu berjalan (Senin s/d Minggu) berdasarkan [date].
+  static (DateTime monday, DateTime sunday) weekRangeFor(DateTime date) {
+    final day = DateTime(date.year, date.month, date.day);
+    final monday = day.subtract(Duration(days: day.weekday - DateTime.monday));
+    final sunday = monday.add(const Duration(days: 6));
+    return (monday, sunday);
+  }
+
+  /// Memastikan sesi opname mingguan (Senin–Minggu) untuk minggu ini sudah ada.
+  /// Jika belum ada, otomatis membuat satu sesi draft baru berisi seluruh bahan aktif.
+  /// Mengembalikan ID dokumen sesi minggu ini, atau `null` jika belum ada bahan aktif.
+  Future<String?> ensureCurrentWeekSession() async {
     final uid = FirebaseAuth.instance.currentUser?.uid;
-    if (uid == null) {
-      throw ServiceException('Sesi login berakhir, silakan masuk lagi.');
-    }
+    if (uid == null) return null;
 
     try {
-      final me = await _db.collection('users').doc(uid).get();
-      final userName = (me.data()?['name'] as String?) ?? 'Purchasing';
+      final (monday, sunday) = weekRangeFor(DateTime.now());
+      final docId =
+          'week_${monday.year}-${monday.month.toString().padLeft(2, '0')}-${monday.day.toString().padLeft(2, '0')}';
+      final docRef = _col.doc(docId);
+
+      final existing = await docRef.get();
+      if (existing.exists) return docId;
 
       final ingSnap = await _ingredientsCol.orderBy('name').get();
       final activeIngredients = ingSnap.docs
@@ -46,13 +55,10 @@ class OpnameService {
           .where((i) => i.isActive)
           .toList();
 
-      if (activeIngredients.isEmpty) {
-        throw ServiceException('Belum ada data bahan aktif untuk di-opname.');
-      }
+      if (activeIngredients.isEmpty) return null;
 
-      final now = DateTime.now();
-      final start = startDate ?? DateTime(now.year, now.month, now.day);
-      final end = endDate ?? start.add(const Duration(days: 6));
+      final me = await _db.collection('users').doc(uid).get();
+      final userName = (me.data()?['name'] as String?) ?? 'Staff';
 
       final items = activeIngredients
           .map(
@@ -67,23 +73,24 @@ class OpnameService {
           )
           .toList();
 
-      final ref = _col.doc();
-      await ref.set({
-        'title': title,
-        'startDate': Timestamp.fromDate(start),
-        'endDate': Timestamp.fromDate(end),
-        'status': 'draft',
-        'items': items,
-        'createdBy': uid,
-        'createdByName': userName,
-        'createdAt': FieldValue.serverTimestamp(),
+      await _db.runTransaction((tx) async {
+        final snap = await tx.get(docRef);
+        if (snap.exists) return;
+        tx.set(docRef, {
+          'title': 'Opname Mingguan',
+          'startDate': Timestamp.fromDate(monday),
+          'endDate': Timestamp.fromDate(sunday),
+          'status': 'draft',
+          'items': items,
+          'createdBy': uid,
+          'createdByName': userName,
+          'createdAt': FieldValue.serverTimestamp(),
+        });
       });
-      return ref.id;
-    } on ServiceException {
-      rethrow;
+      return docId;
     } on FirebaseException catch (e) {
       throw ServiceException(
-        'Gagal membuat sesi opname: ${e.message ?? e.code}',
+        'Gagal menyiapkan opname mingguan: ${e.message ?? e.code}',
       );
     }
   }
@@ -153,8 +160,10 @@ class OpnameService {
         if (session.status != OpnameStatus.draft) {
           throw ServiceException('Hasil opname ini sudah pernah dikirim.');
         }
-        if (session.countedCount == 0) {
-          throw ServiceException('Isi minimal satu bahan sebelum mengirim.');
+        if (session.totalCount == 0 || session.countedCount < session.totalCount) {
+          throw ServiceException(
+            'Semua bahan (${session.totalCount}) wajib diisi sebelum mengirim hasil opname.',
+          );
         }
 
         tx.update(docRef, {

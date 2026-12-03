@@ -350,9 +350,11 @@ class _InputOpnamePageState extends State<InputOpnamePage> {
                         MediaQuery.of(context).padding.bottom + 16,
                       ),
                       child: TButton(
-                        'Review Hasil Opname',
-                        arrow: true,
-                        onTap: done == 0
+                        (total > 0 && done == total)
+                            ? 'Review Hasil Opname'
+                            : 'Isi Semua Bahan ($done/$total)',
+                        arrow: total > 0 && done == total,
+                        onTap: (total == 0 || done < total)
                             ? null
                             : () => Navigator.push(
                                   context,

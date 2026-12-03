@@ -87,8 +87,11 @@ class _ReviewHasilOpnamePageState extends State<ReviewHasilOpnamePage> {
                               label: _submitting
                                   ? 'Mengirim...'
                                   : 'Kirim Hasil Opname',
-                              onPressed:
-                                  _submitting ? null : () => _kirim(session),
+                              onPressed: (_submitting ||
+                                      session.totalCount == 0 ||
+                                      session.countedCount < session.totalCount)
+                                  ? null
+                                  : () => _kirim(session),
                             ),
                           ),
                         ),

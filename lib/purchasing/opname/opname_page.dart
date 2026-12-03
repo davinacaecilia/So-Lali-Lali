@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../../models/opname_data.dart';
-import '../../services/ingredient_service.dart' show ServiceException;
 import '../../services/opname_service.dart';
 import '../partials/colors.dart';
 import '../partials/header.dart';
@@ -36,26 +35,11 @@ class OpnamePage extends StatefulWidget {
 class _OpnamePageState extends State<OpnamePage> {
   late int _tahun = DateTime.now().year;
   late int _bulan = DateTime.now().month;
-  bool _creating = false;
 
-  Future<void> _buatSesi() async {
-    if (_creating) return;
-    setState(() => _creating = true);
-    try {
-      final id = await OpnameService.instance.createSession();
-      if (!mounted) return;
-      Navigator.push(
-        context,
-        MaterialPageRoute(builder: (_) => InputOpnamePage(sessionId: id)),
-      );
-    } on ServiceException catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.message)),
-      );
-    } finally {
-      if (mounted) setState(() => _creating = false);
-    }
+  @override
+  void initState() {
+    super.initState();
+    OpnameService.instance.ensureCurrentWeekSession().catchError((_) => null);
   }
 
   @override
@@ -105,8 +89,9 @@ class _OpnamePageState extends State<OpnamePage> {
                 final all = snapshot.data ?? const <OpnameSession>[];
                 final filtered = all
                     .where((s) =>
-                        s.startDate.year == _tahun &&
-                        s.startDate.month == _bulan)
+                        (s.startDate.year == _tahun &&
+                            s.startDate.month == _bulan) ||
+                        (s.endDate.year == _tahun && s.endDate.month == _bulan))
                     .toList();
 
                 return SingleChildScrollView(
@@ -132,35 +117,6 @@ class _OpnamePageState extends State<OpnamePage> {
                           ),
                         ),
                       ]),
-                      const SizedBox(height: 12),
-                      OutlinedButton.icon(
-                        onPressed: _creating ? null : _buatSesi,
-                        icon: _creating
-                            ? const SizedBox(
-                                width: 16,
-                                height: 16,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: AppColors.primary,
-                                ),
-                              )
-                            : const Icon(
-                                Icons.add_circle_outline,
-                                size: 18,
-                                color: AppColors.primary,
-                              ),
-                        label: Text(
-                          _creating ? 'Menyiapkan...' : 'Buat Sesi Opname Baru',
-                          style: ts(13, FontWeight.w600, AppColors.primary),
-                        ),
-                        style: OutlinedButton.styleFrom(
-                          minimumSize: const Size(double.infinity, 42),
-                          side: const BorderSide(color: AppColors.primary),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                        ),
-                      ),
                       const SizedBox(height: 14),
                       if (filtered.isEmpty)
                         Container(

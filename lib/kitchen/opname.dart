@@ -1,16 +1,14 @@
 import 'package:flutter/material.dart';
 
 import '../kasir/kasir_theme.dart';
-import '../kasir/kasir_widgets.dart';
 import '../models/opname_data.dart' as model;
-import '../services/ingredient_service.dart' show ServiceException;
 import '../services/opname_service.dart';
 import 'detail_hasil_opname.dart';
 import 'input_opname.dart';
 import 'kitchen_model.dart';
 import 'kitchen_widgets.dart';
 
-/// Tab Opname: daftar sesi opname mingguan + filter tahun & bulan.
+/// Tab Opname: daftar opname mingguan (Senin–Minggu) + filter tahun & bulan.
 class OpnamePage extends StatefulWidget {
   const OpnamePage({super.key});
 
@@ -21,7 +19,12 @@ class OpnamePage extends StatefulWidget {
 class _OpnamePageState extends State<OpnamePage> {
   late int _tahun = DateTime.now().year;
   late int _bulan = DateTime.now().month;
-  bool _creating = false;
+
+  @override
+  void initState() {
+    super.initState();
+    OpnameService.instance.ensureCurrentWeekSession().catchError((_) => null);
+  }
 
   Future<void> _pilihTahun() async {
     final now = DateTime.now();
@@ -42,26 +45,6 @@ class _OpnamePageState extends State<OpnamePage> {
       labelOf: (m) => namaBulan[m - 1],
     );
     if (res != null) setState(() => _bulan = res);
-  }
-
-  Future<void> _buatSesi() async {
-    if (_creating) return;
-    setState(() => _creating = true);
-    try {
-      final id = await OpnameService.instance.createSession();
-      if (!mounted) return;
-      Navigator.push(
-        context,
-        MaterialPageRoute(builder: (_) => InputOpnamePage(sessionId: id)),
-      );
-    } on ServiceException catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.message)),
-      );
-    } finally {
-      if (mounted) setState(() => _creating = false);
-    }
   }
 
   @override
@@ -117,8 +100,9 @@ class _OpnamePageState extends State<OpnamePage> {
               final all = snapshot.data ?? const <model.OpnameSession>[];
               final list = all
                   .where((s) =>
-                      s.startDate.year == _tahun &&
-                      s.startDate.month == _bulan)
+                      (s.startDate.year == _tahun &&
+                          s.startDate.month == _bulan) ||
+                      (s.endDate.year == _tahun && s.endDate.month == _bulan))
                   .toList();
 
               if (list.isEmpty) {
@@ -136,13 +120,6 @@ class _OpnamePageState extends State<OpnamePage> {
                 itemBuilder: (context, i) => _SesiCard(session: list[i]),
               );
             },
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(25, 8, 25, 16),
-          child: KButton(
-            label: _creating ? 'Membuat Sesi...' : '+ Mulai Opname',
-            onPressed: _creating ? null : _buatSesi,
           ),
         ),
       ],
