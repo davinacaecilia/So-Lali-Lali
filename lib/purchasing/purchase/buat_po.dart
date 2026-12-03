@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 
 import '../partials/colors.dart';
 import 'pilih_bahan.dart';
+import '../../models/purchase_order.dart' show PoSupplier;
+import '../../services/po_service.dart' show PoService;
 import 'review_po.dart';
 
 enum BuatPoMode { dariRequest, manual }
@@ -10,6 +12,7 @@ enum BuatPoMode { dariRequest, manual }
 // ============================ MODEL ============================
 /// Item yang dikirim dari Detail Request (mode dariRequest).
 class BuatPoItem {
+  final String ingredientId;
   final String name;
   final double qty;
   final String unit;
@@ -17,6 +20,7 @@ class BuatPoItem {
   final String? supplier; // terisi jika sudahPo
 
   const BuatPoItem({
+    this.ingredientId = '',
     required this.name,
     required this.qty,
     required this.unit,
@@ -38,11 +42,13 @@ const List<BuatPoItem> _dummyRequestItems = [
   ),
 ];
 
-// TODO FE: ganti dengan daftar supplier dari API
-const List<String> _suppliers = ['PT Abdi Jaya', 'PT Jaya Abdi', 'CV Sumber Rasa'];
+/// Diisi dari koleksi `suppliers` di Firestore (lihat initState).
+List<PoSupplier> _supplierList = [];
+List<String> get _suppliers => [for (final s in _supplierList) s.name];
 
 /// State baris item di halaman ini.
 class _Row {
+  final String ingredientId;
   final String name;
   final String unit;
   final bool sudahPo;
@@ -51,6 +57,7 @@ class _Row {
   bool checked;
 
   _Row({
+    this.ingredientId = '',
     required this.name,
     required this.unit,
     required this.qty,
@@ -91,9 +98,13 @@ class _BuatPoPageState extends State<BuatPoPage> {
   @override
   void initState() {
     super.initState();
+    PoService.instance.loadSuppliers().then((v) {
+      if (mounted) setState(() => _supplierList = v);
+    }).catchError((e) => debugPrint('Gagal memuat supplier: $e'));
     _rows = [
       for (final e in widget.items)
         _Row(
+          ingredientId: e.ingredientId,
           name: e.name,
           unit: e.unit,
           qty: e.qty,
@@ -111,7 +122,7 @@ class _BuatPoPageState extends State<BuatPoPage> {
 
   bool get _valid =>
       _selected.isNotEmpty &&
-      _selected.every((r) => r.supplier != null && r.qty > 0);
+          _selected.every((r) => r.supplier != null && r.qty > 0);
 
   /// supplier -> jumlah item (1 supplier = 1 PO)
   Map<String, int> get _perSupplier {
@@ -129,25 +140,42 @@ class _BuatPoPageState extends State<BuatPoPage> {
       alreadyAdded: _rows.map((r) => r.name).toSet(),
     );
     if (picked == null) return;
-    setState(() => _rows.add(_Row(name: picked.name, unit: picked.unit, qty: 1)));
+    setState(() => _rows.add(_Row(ingredientId: picked.id, name: picked.name, unit: picked.unit, qty: 1)));
   }
 
-  void _next() {
+  bool _menyiapkan = false;
+
+  Future<void> _next() async {
+    if (_menyiapkan) return;
+    setState(() => _menyiapkan = true);
     final groups = <String, List<PoReviewItem>>{};
     for (final r in _selected) {
       groups
           .putIfAbsent(r.supplier!, () => [])
-          .add(PoReviewItem(name: r.name, unit: r.unit, qty: r.qty));
+          .add(PoReviewItem(ingredientId: r.ingredientId, name: r.name, unit: r.unit, qty: r.qty));
     }
+    // Isi harga otomatis dari suppliers/{id}/items (kalau ada).
+    final hasil = <PoReviewGroup>[];
+    for (final e in groups.entries) {
+      final sup = _supplierList.where((s) => s.name == e.key).firstOrNull;
+      if (sup != null) {
+        try {
+          final harga = await PoService.instance.loadHarga(sup.id);
+          for (final it in e.value) {
+            it.price = harga[it.ingredientId] ?? 0;
+          }
+        } catch (err) {
+          debugPrint('Gagal memuat harga ${e.key}: $err');
+        }
+      }
+      hasil.add(PoReviewGroup(supplierId: sup?.id ?? '', supplier: e.key, items: e.value));
+    }
+    if (!mounted) return;
+    setState(() => _menyiapkan = false);
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => ReviewPoPage(
-          groups: [
-            for (final e in groups.entries)
-              PoReviewGroup(supplier: e.key, items: e.value),
-          ],
-        ),
+        builder: (_) => ReviewPoPage(requestCode: widget.requestCode, groups: hasil),
       ),
     );
   }

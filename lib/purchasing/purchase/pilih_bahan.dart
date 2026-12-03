@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../models/ingredient.dart' show Ingredient;
+import '../../services/ingredient_service.dart' show IngredientService;
 import '../partials/colors.dart';
 
 /// Popup "Pilih Bahan" (bottom sheet) - dipakai di halaman Buat PO manual
@@ -12,6 +14,7 @@ import '../partials/colors.dart';
 enum StokLevel { habis, menipis, aman }
 
 class BahanOption {
+  final String id;
   final String name;
   final String category;
   final String unit;
@@ -19,6 +22,7 @@ class BahanOption {
   final StokLevel level;
 
   const BahanOption({
+    required this.id,
     required this.name,
     required this.category,
     required this.unit,
@@ -30,64 +34,24 @@ class BahanOption {
       '${stock % 1 == 0 ? stock.toInt() : stock} $unit';
 }
 
-// TODO FE: ganti dengan data bahan dari API
-const List<BahanOption> _dummyBahan = [
-  BahanOption(
-    name: 'Biji Kopi Arabika',
-    category: 'Minuman & Biji Kopi',
-    unit: 'kg',
-    stock: 12,
-    level: StokLevel.aman,
-  ),
-  BahanOption(
-    name: 'Susu UHT Full Cream',
-    category: 'Susu & Olahan',
-    unit: 'liter',
-    stock: 0,
-    level: StokLevel.habis,
-  ),
-  BahanOption(
-    name: 'Gula Pasir',
-    category: 'Bahan Kering',
-    unit: 'kg',
-    stock: 3,
-    level: StokLevel.menipis,
-  ),
-  BahanOption(
-    name: 'Sirup Vanila',
-    category: 'Minuman & Biji Kopi',
-    unit: 'liter',
-    stock: 16,
-    level: StokLevel.aman,
-  ),
-  BahanOption(
-    name: 'Tepung Terigu',
-    category: 'Bahan Kering',
-    unit: 'kg',
-    stock: 20,
-    level: StokLevel.aman,
-  ),
-  BahanOption(
-    name: 'Dada Ayam Fillet',
-    category: 'Protein & Daging',
-    unit: 'kg',
-    stock: 2,
-    level: StokLevel.menipis,
-  ),
-  BahanOption(
-    name: 'Bubuk Cokelat',
-    category: 'Bahan Kering',
-    unit: 'kg',
-    stock: 9,
-    level: StokLevel.aman,
-  ),
-];
+/// Ingredient (Firebase, satuan dasar) -> opsi tampil. `label` mengikuti
+/// CategoryOption / UnitOption; sesuaikan kalau nama field-nya berbeda.
+BahanOption _keOpsi(Ingredient i) => BahanOption(
+  id: i.id,
+  name: i.name,
+  category: i.category.label,
+  unit: i.unit.label,
+  stock: i.totalStock / i.unit.factor,
+  level: i.totalStock <= 0
+      ? StokLevel.habis
+      : (i.totalStock <= i.minStock ? StokLevel.menipis : StokLevel.aman),
+);
 
 /// Tampilkan popup. Mengembalikan [BahanOption] yang dipilih.
 Future<BahanOption?> showPilihBahan(
-  BuildContext context, {
-  Set<String> alreadyAdded = const {},
-}) {
+    BuildContext context, {
+      Set<String> alreadyAdded = const {},
+    }) {
   return showModalBottomSheet<BahanOption>(
     context: context,
     isScrollControlled: true,
@@ -117,9 +81,10 @@ class _PilihBahanSheet extends StatefulWidget {
 
 class _PilihBahanSheetState extends State<_PilihBahanSheet> {
   String _query = '';
+  final _stream = IngredientService.instance.watchAll();
 
-  List<BahanOption> get _filtered {
-    final list = _dummyBahan
+  List<BahanOption> _filtrasi(List<BahanOption> semua) {
+    final list = semua
         .where((b) => b.name.toLowerCase().contains(_query.toLowerCase()))
         .toList();
     // Habis & menipis di atas supaya mudah dipilih untuk restock.
@@ -129,8 +94,6 @@ class _PilihBahanSheetState extends State<_PilihBahanSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final items = _filtered;
-
     return SafeArea(
       child: Column(
         children: [
@@ -180,31 +143,43 @@ class _PilihBahanSheetState extends State<_PilihBahanSheet> {
             child: _SearchBox(onChanged: (v) => setState(() => _query = v)),
           ),
           Expanded(
-            child: items.isEmpty
-                ? const Center(
-                    child: Text(
-                      'Bahan tidak ditemukan',
-                      style: TextStyle(
-                        fontFamily: 'Poppins',
-                        fontSize: 13,
-                        color: AppColors.subText,
-                      ),
+            child: StreamBuilder<List<Ingredient>>(
+              stream: _stream,
+              builder: (context, snap) {
+                if (snap.hasError) {
+                  return const Center(child: Text('Gagal memuat bahan'));
+                }
+                if (!snap.hasData) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+                final items = _filtrasi(snap.data!.map(_keOpsi).toList());
+                return items.isEmpty
+                    ? const Center(
+                  child: Text(
+                    'Bahan tidak ditemukan',
+                    style: TextStyle(
+                      fontFamily: 'Poppins',
+                      fontSize: 13,
+                      color: AppColors.subText,
                     ),
-                  )
-                : ListView.separated(
-                    padding: const EdgeInsets.fromLTRB(23, 6, 23, 16),
-                    itemCount: items.length,
-                    separatorBuilder: (_, __) => const SizedBox(height: 14),
-                    itemBuilder: (_, i) {
-                      final b = items[i];
-                      final bool added = widget.alreadyAdded.contains(b.name);
-                      return _BahanRow(
-                        bahan: b,
-                        disabled: added,
-                        onTap: added ? null : () => Navigator.pop(context, b),
-                      );
-                    },
                   ),
+                )
+                    : ListView.separated(
+                  padding: const EdgeInsets.fromLTRB(23, 6, 23, 16),
+                  itemCount: items.length,
+                  separatorBuilder: (_, __) => const SizedBox(height: 14),
+                  itemBuilder: (_, i) {
+                    final b = items[i];
+                    final bool added = widget.alreadyAdded.contains(b.name);
+                    return _BahanRow(
+                      bahan: b,
+                      disabled: added,
+                      onTap: added ? null : () => Navigator.pop(context, b),
+                    );
+                  },
+                );
+              },
+            ),
           ),
         ],
       ),
@@ -321,10 +296,10 @@ class _BahanRow extends StatelessWidget {
               children: [
                 disabled
                     ? const _Chip(
-                        label: 'Sudah dalam daftar',
-                        bg: Color(0xFFEDE6DA),
-                        fg: AppColors.subText,
-                      )
+                  label: 'Sudah dalam daftar',
+                  bg: Color(0xFFEDE6DA),
+                  fg: AppColors.subText,
+                )
                     : _levelChip(bahan.level),
                 if (!disabled) ...[
                   const SizedBox(height: 2),

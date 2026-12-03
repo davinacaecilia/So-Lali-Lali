@@ -1,6 +1,11 @@
 import 'package:flutter/material.dart';
 
 import '../partials/colors.dart';
+import '../../models/purchase_order.dart' show PoStatus, PurchaseOrder, poWaktu;
+import '../../services/po_service.dart' show PoService;
+import 'review_po.dart' show formatQty, formatRupiah;
+
+export '../../models/purchase_order.dart' show PoStatus;
 
 /// Halaman Detail Purchase Order - Staff Purchasing
 /// Hanya tampilan (UI). Data masih dummy, logic & API dikerjakan FE.
@@ -12,8 +17,8 @@ import '../partials/colors.dart';
 /// - diproses : info "sudah dikonfirmasi Owner & dalam proses pengiriman"
 /// - draft    : info + qty/harga bisa diedit + tombol "Ajukan Purchase Order"
 
-/// Status PO (dipakai juga oleh purchase_page.dart).
-enum PoStatus { draft, menunggu, diproses, ditolak, diterima }
+/// Status PO sekarang ada di models/purchase_order.dart; di-export ulang
+/// supaya file lain yang mengimpor PoStatus dari sini tetap jalan.
 
 // ============================ MODEL (DUMMY) ============================
 class _PoItem {
@@ -38,9 +43,11 @@ class DetailPoPage extends StatelessWidget {
   final PoStatus status;
   final String? rejectReason;
   final String receivedAt;
+  final PurchaseOrder? po; // kalau diisi, data asli dipakai
 
   const DetailPoPage({
     super.key,
+    this.po,
     this.code = 'PO-0016',
     this.date = '29 Nov 2026, 19:41',
     this.requestedBy = 'Purchasing 1',
@@ -50,10 +57,18 @@ class DetailPoPage extends StatelessWidget {
     this.receivedAt = '29 Nov 2026, 19:42',
   });
 
-  bool get _isDraft => status == PoStatus.draft;
+  PoStatus get _status => po?.status ?? status;
+  bool get _isDraft => _status == PoStatus.draft;
+
+  List<_PoItem> get _items => po == null
+      ? _dummyItems
+      : [
+    for (final l in po!.items)
+      _PoItem(l.name, '${formatQty(l.qty)} ${l.unit}', formatRupiah(l.price), formatRupiah(l.subtotal)),
+  ];
 
   String? get _infoText {
-    switch (status) {
+    switch (_status) {
       case PoStatus.menunggu:
         return 'Permintaan Purchase Order sedang direview oleh Owner';
       case PoStatus.diproses:
@@ -81,18 +96,18 @@ class DetailPoPage extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   _PoHeader(
-                    code: code,
-                    date: date,
-                    requestedBy: requestedBy,
-                    status: status,
+                    code: po?.code ?? code,
+                    date: po != null ? poWaktu(po!.createdAt) : date,
+                    requestedBy: po?.requestedBy ?? requestedBy,
+                    status: _status,
                   ),
-                  if (status == PoStatus.diterima) ...[
+                  if (_status == PoStatus.diterima) ...[
                     const SizedBox(height: 8),
-                    _ReceivedStrip(text: 'PO diterima tanggal $receivedAt'),
+                    _ReceivedStrip(text: 'PO diterima tanggal ${po?.receivedAt != null ? poWaktu(po!.receivedAt!) : receivedAt}'),
                   ],
-                  if (status == PoStatus.ditolak) ...[
+                  if (_status == PoStatus.ditolak) ...[
                     const SizedBox(height: 12),
-                    _RejectBox(reason: rejectReason ?? 'Masih Banyak Stok'),
+                    _RejectBox(reason: po?.rejectReason ?? rejectReason ?? 'Masih Banyak Stok'),
                   ],
                   if (info != null) ...[
                     const SizedBox(height: 12),
@@ -100,7 +115,9 @@ class DetailPoPage extends StatelessWidget {
                   ],
                   const SizedBox(height: 14),
                   _SupplierCard(
-                    supplier: supplier,
+                    supplier: po?.supplier ?? supplier,
+                    items: _items,
+                    total: po != null ? formatRupiah(po!.total) : 'Rp 240.000',
                     editable: _isDraft,
                     showDraftChip: _isDraft,
                   ),
@@ -138,7 +155,14 @@ class DetailPoPage extends StatelessWidget {
                       ],
                     ),
                   );
-                  // TODO FE: ajukan PO ke API
+                  if (ok == true && po != null) {
+                    try {
+                      await PoService.instance.ajukanDraft(po!);
+                    } catch (e) {
+                      messenger.showSnackBar(SnackBar(content: Text('Gagal mengajukan PO: $e')));
+                      return;
+                    }
+                  }
                   if (ok == true) {
                     messenger.showSnackBar(const SnackBar(
                         content: Text('PO berhasil diajukan ke Owner')));
@@ -487,11 +511,15 @@ class _RejectBox extends StatelessWidget {
 // ============================ KARTU SUPPLIER ============================
 class _SupplierCard extends StatelessWidget {
   final String supplier;
+  final List<_PoItem> items;
+  final String total;
   final bool editable;
   final bool showDraftChip;
 
   const _SupplierCard({
     required this.supplier,
+    required this.items,
+    required this.total,
     required this.editable,
     required this.showDraftChip,
   });
@@ -526,16 +554,16 @@ class _SupplierCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 10),
-          for (final item in _dummyItems) ...[
+          for (final item in items) ...[
             _ItemBlock(item: item, editable: editable),
             const SizedBox(height: 10),
           ],
           const _DashedLine(),
           const SizedBox(height: 10),
-          const Row(
+          Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
+              const Text(
                 'Total PO',
                 style: TextStyle(
                   fontFamily: kFont,
@@ -545,7 +573,7 @@ class _SupplierCard extends StatelessWidget {
                 ),
               ),
               Text(
-                'Rp 240.000',
+                total,
                 style: TextStyle(
                   fontFamily: kFont,
                   fontSize: 13,
@@ -650,14 +678,14 @@ class _AmountField extends StatelessWidget {
       ),
       child: editable
           ? TextFormField(
-              initialValue: text,
-              style: style,
-              decoration: const InputDecoration(
-                isDense: true,
-                border: InputBorder.none,
-                contentPadding: EdgeInsets.zero,
-              ),
-            )
+        initialValue: text,
+        style: style,
+        decoration: const InputDecoration(
+          isDense: true,
+          border: InputBorder.none,
+          contentPadding: EdgeInsets.zero,
+        ),
+      )
           : Text(text, style: style),
     );
   }
@@ -675,7 +703,7 @@ class _DashedLine extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: List.generate(
             count,
-            (_) => Container(width: 3, height: 1, color: AppColors.cardBorder),
+                (_) => Container(width: 3, height: 1, color: AppColors.cardBorder),
           ),
         );
       },
