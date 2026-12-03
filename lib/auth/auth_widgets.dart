@@ -367,6 +367,35 @@ void showProfileLogoutSheet(
           SizedBox(
             width: double.infinity,
             height: 48,
+            child: OutlinedButton.icon(
+              onPressed: () {
+                Navigator.pop(sheetCtx);
+                showDialog(
+                  context: context,
+                  builder: (_) => _ChangePasswordDialog(parentContext: context),
+                );
+              },
+              style: OutlinedButton.styleFrom(
+                foregroundColor: authNavy,
+                side: const BorderSide(color: authNavy),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+              icon: const Icon(Icons.lock_reset_rounded, size: 20),
+              label: Text(
+                'Ubah Password',
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          SizedBox(
+            width: double.infinity,
+            height: 48,
             child: ElevatedButton.icon(
               onPressed: () async {
                 Navigator.pop(sheetCtx);
@@ -400,4 +429,202 @@ void showProfileLogoutSheet(
       ),
     ),
   );
+}
+
+class _ChangePasswordDialog extends StatefulWidget {
+  final BuildContext parentContext;
+  const _ChangePasswordDialog({required this.parentContext});
+
+  @override
+  State<_ChangePasswordDialog> createState() => _ChangePasswordDialogState();
+}
+
+class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
+  final _oldCtrl = TextEditingController();
+  final _newCtrl = TextEditingController();
+  final _confirmCtrl = TextEditingController();
+  bool _hideOld = true;
+  bool _hideNew = true;
+  bool _hideConfirm = true;
+  bool _loading = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _oldCtrl.dispose();
+    _newCtrl.dispose();
+    _confirmCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    final oldPw = _oldCtrl.text;
+    final newPw = _newCtrl.text;
+    final confirmPw = _confirmCtrl.text;
+
+    if (oldPw.isEmpty || newPw.isEmpty || confirmPw.isEmpty) {
+      setState(() => _error = 'Semua field wajib diisi.');
+      return;
+    }
+    if (newPw.length < 6) {
+      setState(() => _error = 'Password baru minimal 6 karakter.');
+      return;
+    }
+    if (newPw != confirmPw) {
+      setState(() => _error = 'Konfirmasi password baru tidak sama.');
+      return;
+    }
+
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+
+    try {
+      await AuthService.instance.changePassword(
+        currentPassword: oldPw,
+        newPassword: newPw,
+      );
+      if (!mounted) return;
+      Navigator.pop(context);
+      if (widget.parentContext.mounted) {
+        showAuthMessage(widget.parentContext, 'Password berhasil diubah.');
+      }
+    } on AuthException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _error = e.message;
+      });
+    }
+  }
+
+  InputDecoration _dec(String hint, bool obscure, VoidCallback toggle) {
+    return InputDecoration(
+      hintText: hint,
+      hintStyle: GoogleFonts.plusJakartaSans(
+        fontSize: 13,
+        color: const Color(0xFF9E948A),
+      ),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(8),
+        borderSide: const BorderSide(color: Color(0xFFD6CEC2)),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(8),
+        borderSide: const BorderSide(color: authNavy, width: 1.4),
+      ),
+      suffixIcon: IconButton(
+        onPressed: toggle,
+        icon: Icon(
+          obscure ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+          size: 18,
+          color: const Color(0xFF7B6F63),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Dialog(
+      backgroundColor: Colors.white,
+      surfaceTintColor: Colors.transparent,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 28),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Ubah Password',
+              style: GoogleFonts.plusJakartaSans(
+                fontSize: 17,
+                fontWeight: FontWeight.w700,
+                color: authNavy,
+              ),
+            ),
+            const SizedBox(height: 14),
+            TextField(
+              controller: _oldCtrl,
+              obscureText: _hideOld,
+              decoration: _dec(
+                'Password lama',
+                _hideOld,
+                () => setState(() => _hideOld = !_hideOld),
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _newCtrl,
+              obscureText: _hideNew,
+              decoration: _dec(
+                'Password baru (min. 6 karakter)',
+                _hideNew,
+                () => setState(() => _hideNew = !_hideNew),
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _confirmCtrl,
+              obscureText: _hideConfirm,
+              decoration: _dec(
+                'Konfirmasi password baru',
+                _hideConfirm,
+                () => setState(() => _hideConfirm = !_hideConfirm),
+              ),
+            ),
+            if (_error != null) ...[
+              const SizedBox(height: 10),
+              Text(
+                _error!,
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                  color: const Color(0xFFC62828),
+                ),
+              ),
+            ],
+            const SizedBox(height: 18),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: _loading ? null : () => Navigator.pop(context),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: authNavy,
+                      side: const BorderSide(color: Color(0xFFD6CEC2)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                    ),
+                    child: const Text('Batal'),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: ElevatedButton(
+                    onPressed: _loading ? null : _submit,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: authOrange,
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                    ),
+                    child: Text(_loading ? 'Menyimpan...' : 'Simpan'),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
