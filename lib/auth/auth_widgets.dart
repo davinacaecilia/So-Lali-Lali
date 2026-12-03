@@ -311,6 +311,8 @@ void showProfileLogoutSheet(
 }) {
   final user = FirebaseAuth.instance.currentUser;
   final email = user?.email ?? '-';
+  final hasPasswordProvider =
+      user?.providerData.any((p) => p.providerId == 'password') ?? false;
 
   showModalBottomSheet(
     context: context,
@@ -364,35 +366,38 @@ void showProfileLogoutSheet(
             ),
           ),
           const SizedBox(height: 20),
-          SizedBox(
-            width: double.infinity,
-            height: 48,
-            child: OutlinedButton.icon(
-              onPressed: () {
-                Navigator.pop(sheetCtx);
-                showDialog(
-                  context: context,
-                  builder: (_) => _ChangePasswordDialog(parentContext: context),
-                );
-              },
-              style: OutlinedButton.styleFrom(
-                foregroundColor: authNavy,
-                side: const BorderSide(color: authNavy),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
+          if (hasPasswordProvider) ...[
+            SizedBox(
+              width: double.infinity,
+              height: 48,
+              child: OutlinedButton.icon(
+                onPressed: () {
+                  Navigator.pop(sheetCtx);
+                  showDialog(
+                    context: context,
+                    builder: (_) =>
+                        _ChangePasswordDialog(parentContext: context),
+                  );
+                },
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: authNavy,
+                  side: const BorderSide(color: authNavy),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
                 ),
-              ),
-              icon: const Icon(Icons.lock_reset_rounded, size: 20),
-              label: Text(
-                'Ubah Password',
-                style: GoogleFonts.plusJakartaSans(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
+                icon: const Icon(Icons.lock_reset_rounded, size: 20),
+                label: Text(
+                  'Ubah Password',
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
             ),
-          ),
-          const SizedBox(height: 10),
+            const SizedBox(height: 10),
+          ],
           SizedBox(
             width: double.infinity,
             height: 48,
