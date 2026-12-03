@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../constants/ingredient_options.dart';
 import '../kasir/kasir_theme.dart';
 import 'kitchen_model.dart';
 import 'kitchen_widgets.dart';
@@ -73,16 +74,17 @@ class _SheetState extends State<_Sheet> {
       children: [
         FilterRadioTile(
           label: 'Semua Kategori',
-          count: '${store.countKategori(null)} bahan',
+          count: '${store.waste.length} waste',
           selected: _kategori == null,
           onTap: () => setState(() => _kategori = null),
         ),
-        for (final k in kKategoriBahan)
+        for (final c in kCategories)
           FilterRadioTile(
-            label: k,
-            count: '${store.countKategori(k)} bahan',
-            selected: _kategori == k,
-            onTap: () => setState(() => _kategori = k),
+            label: c.label,
+            count:
+                '${store.waste.where((w) => w.bahan.kategori == c.label).length} waste',
+            selected: _kategori == c.label,
+            onTap: () => setState(() => _kategori = c.label),
           ),
         const FilterSectionLabel('Waktu'),
         Padding(

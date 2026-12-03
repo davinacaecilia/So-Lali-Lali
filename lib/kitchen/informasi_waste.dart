@@ -21,7 +21,20 @@ class InformasiWastePage extends StatelessWidget {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(25, 19, 25, 30),
               children: [
-                KImage(waste.bahan.gambar, height: 168, radius: 8),
+                if (waste.photoUrl != null && waste.photoUrl!.isNotEmpty)
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: Image.network(
+                      waste.photoUrl!,
+                      height: 168,
+                      width: double.infinity,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) =>
+                          KImage(waste.bahan.gambar, height: 168, radius: 8),
+                    ),
+                  )
+                else
+                  KImage(waste.bahan.gambar, height: 168, radius: 8),
                 const SizedBox(height: 14),
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -49,6 +62,7 @@ class InformasiWastePage extends StatelessWidget {
                       _row('Jumlah', '${fmtQty(waste.jumlah)} ${waste.bahan.satuan}'),
                       _row('Batch Persediaan', waste.batch),
                       _row('Keterangan', waste.keterangan),
+                      _row('Dicatat Oleh', waste.dicatatOleh),
                     ],
                   ),
                 ),

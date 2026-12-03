@@ -5,6 +5,10 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 
+import '../constants/ingredient_options.dart';
+import '../models/waste_data.dart';
+import '../services/waste_service.dart';
+
 // ---------------------------------------------------------------------------
 // Helper format
 // ---------------------------------------------------------------------------
@@ -150,17 +154,23 @@ class BahanStok {
 }
 
 class WasteRecord {
+  final String id;
   final BahanStok bahan;
   final String batch;
   final double jumlah;
   final String keterangan; // Rusak | Tumpah | Expired
   final DateTime waktu;
+  final String? photoUrl;
+  final String dicatatOleh;
   WasteRecord({
+    this.id = '',
     required this.bahan,
     required this.batch,
     required this.jumlah,
     required this.keterangan,
     required this.waktu,
+    this.photoUrl,
+    this.dicatatOleh = 'Sistem',
   });
 }
 
@@ -319,19 +329,6 @@ List<BahanStok> _seedBahan() => [
   ),
 ];
 
-List<WasteRecord> _seedWaste(List<BahanStok> b) {
-  DateTime at(int daysAgo, int h, int m) {
-    final n = DateTime.now();
-    return DateTime(n.year, n.month, n.day - daysAgo, h, m);
-  }
-
-  return [
-    WasteRecord(bahan: b[2], batch: 'Batch 01', jumlah: 2, keterangan: 'Tumpah', waktu: at(0, 13, 59)),
-    WasteRecord(bahan: b[0], batch: 'Batch 02', jumlah: 2, keterangan: 'Rusak', waktu: at(1, 19, 41)),
-    WasteRecord(bahan: b[6], batch: 'Batch 01', jumlah: 1, keterangan: 'Expired', waktu: at(2, 8, 10)),
-  ];
-}
-
 List<RestockRequest> _seedRequests(List<BahanStok> b) {
   DateTime at(int daysAgo, int h, int m) {
     final n = DateTime.now();
@@ -409,7 +406,55 @@ class KitchenStore extends ChangeNotifier {
   final ValueNotifier<int> tab = ValueNotifier<int>(0);
 
   late final List<BahanStok> bahan = _seedBahan();
-  late final List<WasteRecord> waste = _seedWaste(bahan);
+
+  /// Diisi dari Firestore (koleksi `wastes`).
+  final List<WasteRecord> _wastes = [];
+  List<WasteRecord> get waste {
+    _mulaiSinkronWaste();
+    return _wastes;
+  }
+  Object? errorWaste;
+  StreamSubscription? _subWaste;
+
+  void _mulaiSinkronWaste() {
+    if (_subWaste != null || Firebase.apps.isEmpty) return;
+    WasteService.instance.syncExpiredBatches();
+    _subWaste = WasteService.instance.watchAll().listen((items) {
+      errorWaste = null;
+      _wastes
+        ..clear()
+        ..addAll(items.map(_wasteDariItem));
+      notifyListeners();
+    }, onError: (Object e) {
+      errorWaste = e;
+      debugPrint('Gagal baca wastes: $e');
+      notifyListeners();
+    });
+  }
+
+  WasteRecord _wasteDariItem(WasteItem w) {
+    final unit = unitByKey(w.unitKey);
+    final cat = categoryByKey(w.categoryKey);
+    return WasteRecord(
+      id: w.id,
+      bahan: BahanStok(
+        id: w.ingredientId,
+        nama: w.ingredientName,
+        kategori: cat.label,
+        satuan: unit.label,
+        ikon: Icons.inventory_2_outlined,
+        minimum: 0,
+        batasKadaluwarsaHari: 0,
+        batches: const [],
+      ),
+      batch: w.batchLabel,
+      jumlah: w.displayQuantity,
+      keterangan: w.reason,
+      waktu: w.createdAt,
+      photoUrl: w.photoUrl,
+      dicatatOleh: w.createdByName,
+    );
+  }
   /// Diisi dari Firestore (koleksi `restock_requests`, doc id = kode request).
   final List<RestockRequest> _requests = [];
   List<RestockRequest> get requests {
@@ -602,23 +647,8 @@ class KitchenStore extends ChangeNotifier {
   List<RestockRequest> get requestUntukPO =>
       requests.where((r) => r.status == RestockStatus.diproses).toList();
 
-  /// Catat waste dan kurangi stok batch yang dipilih.
-  void addWaste({
-    required BahanStok bahan,
-    required Batch batch,
-    required double jumlah,
-    required String keterangan,
-  }) {
-    batch.stok = (batch.stok - jumlah).clamp(0, double.infinity).toDouble();
-    waste.insert(
-      0,
-      WasteRecord(
-        bahan: bahan, batch: batch.nama, jumlah: jumlah,
-        keterangan: keterangan, waktu: DateTime.now(),
-      ),
-    );
-    notifyListeners();
-  }
+  /// Otomatis cek & catat batch kadaluwarsa ke koleksi `wastes`.
+  Future<int> syncExpiredWaste() => WasteService.instance.syncExpiredBatches();
 
   /// Simpan hasil hitung fisik satu bahan pada sesi opname.
   void simpanOpname(OpnameSesi sesi, BahanStok b, double fisik) {
