@@ -123,8 +123,8 @@ class _AktivitasPageState extends State<AktivitasPage> {
             s.status != OpnameStatus.menunggu &&
             !(s.status == OpnameStatus.draft &&
                 (s.note == null || s.note!.isEmpty)) &&
-            s.startDate.year == _opYear &&
-            s.startDate.month == _opMonth)
+            ((s.startDate.year == _opYear && s.startDate.month == _opMonth) ||
+                (s.endDate.year == _opYear && s.endDate.month == _opMonth)))
         .toList();
 
     var list = _t == 1

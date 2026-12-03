@@ -95,8 +95,8 @@ AkItem akDariOpnameSession(OpnameSession s) {
       ? '$noteBase · Alasan ditolak: ${s.note}'
       : noteBase;
   return AkItem(
-    s.title,
     s.dateRangeLabel,
+    '${s.sesuaiCount} Sesuai · ${s.selisihCount} Selisih',
     '${s.countedCount}/${s.totalCount} Bahan',
     status,
     note: fullNote,

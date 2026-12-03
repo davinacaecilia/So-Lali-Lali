@@ -1,33 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../auth/auth_widgets.dart';
+import '../../widgets/notification_bell.dart';
 import 'colors.dart';
-
-void _infoSheet(BuildContext context, IconData icon, String title, String body) {
-  showModalBottomSheet(
-    context: context,
-    backgroundColor: Colors.white,
-    shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-    builder: (_) => Padding(
-      padding: EdgeInsets.fromLTRB(
-          24, 24, 24, MediaQuery.of(context).padding.bottom + 32),
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Icon(icon, size: 40, color: AppColors.iconBrown),
-        const SizedBox(height: 12),
-        Text(title,
-            style: const TextStyle(
-                fontFamily: kFont,
-                fontSize: 16,
-                fontWeight: FontWeight.w600,
-                color: AppColors.brownDark)),
-        const SizedBox(height: 4),
-        Text(body,
-            style: const TextStyle(
-                fontFamily: kFont, fontSize: 12, color: AppColors.subText)),
-      ]),
-    ),
-  );
-}
 
 class AppHeader extends StatelessWidget {
   final String title;
@@ -108,25 +82,13 @@ class AppHeader extends StatelessWidget {
             ),
           ),
           // Notification
-          InkWell(
-            onTap: onNotificationTap ??
-                () => _infoSheet(context, Icons.notifications_none_rounded,
-                    'Notifikasi', 'Belum ada notifikasi baru.'),
-            customBorder: const CircleBorder(),
-            child: Container(
-              width: 46,
-              height: 46,
-              decoration: BoxDecoration(
-                color: Colors.white,
-                shape: BoxShape.circle,
-                border: Border.all(color: AppColors.cardBorder, width: 1.2),
-              ),
-              child: const Icon(
-                Icons.notifications_none_rounded,
-                color: AppColors.iconBrown,
-                size: 26,
-              ),
-            ),
+          NotificationBellButton(
+            role: NotificationRole.purchasing,
+            size: 46,
+            borderColor: AppColors.cardBorder,
+            iconColor: AppColors.iconBrown,
+            iconSize: 26,
+            onTapOverride: onNotificationTap,
           ),
           const SizedBox(width: 8),
           // Avatar

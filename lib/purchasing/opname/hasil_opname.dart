@@ -1,8 +1,13 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 
 import '../../models/opname_data.dart';
+import '../../services/cloudinary_service.dart';
 import '../../services/ingredient_service.dart' show ServiceException;
 import '../../services/opname_service.dart';
+import '../../widgets/opname_detail_body.dart';
+import '../../widgets/opname_photo.dart';
 import '../dashboard.dart';
 import '../partials/colors.dart';
 import '../terima/terima_common.dart';
@@ -26,11 +31,29 @@ class HasilOpnamePage extends StatefulWidget {
 }
 
 class _HasilOpnamePageState extends State<HasilOpnamePage> {
-  bool _kurang = true;
   bool _submitting = false;
+  File? _fotoFile;
+
+  Future<void> _pilihFoto() async {
+    final file =
+        await pickOpnameProofPhoto(context, iconColor: AppColors.iconBrown);
+    if (file != null && mounted) {
+      setState(() => _fotoFile = file);
+    }
+  }
 
   Future<void> _kirim(OpnameSession session) async {
     if (_submitting) return;
+    final hasPhoto = _fotoFile != null ||
+        (session.photoUrl != null && session.photoUrl!.isNotEmpty);
+    if (!hasPhoto) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Lampirkan foto bukti opname terlebih dahulu.'),
+        ),
+      );
+      return;
+    }
     final ok = await showDialog<bool>(
       context: context,
       builder: (_) => Dialog(
@@ -96,7 +119,12 @@ class _HasilOpnamePageState extends State<HasilOpnamePage> {
 
     setState(() => _submitting = true);
     try {
-      await OpnameService.instance.submitOpname(session.id);
+      String? photoUrl = session.photoUrl;
+      if (_fotoFile != null) {
+        photoUrl = await CloudinaryService.instance.uploadImage(_fotoFile!);
+      }
+      await OpnameService.instance
+          .submitOpname(session.id, photoUrl: photoUrl);
       if (!mounted) return;
       Navigator.pushReplacement(
         context,
@@ -108,6 +136,11 @@ class _HasilOpnamePageState extends State<HasilOpnamePage> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(e.message)),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.toString())),
       );
     } finally {
       if (mounted) setState(() => _submitting = false);
@@ -151,152 +184,23 @@ class _HasilOpnamePageState extends State<HasilOpnamePage> {
                   );
                 }
 
-                final sesuai = session.sesuaiCount;
-                final selisih = session.selisihCount;
-                final rows = session.items
-                    .where((e) =>
-                        e.isCounted && (_kurang ? e.diff < 0 : e.diff > 0))
-                    .toList();
                 final isWaiting =
                     widget.waiting || session.status == OpnameStatus.menunggu;
+                final isEditablePhoto =
+                    widget.review && session.status == OpnameStatus.draft;
+                final hasPhoto = _fotoFile != null ||
+                    (session.photoUrl != null && session.photoUrl!.isNotEmpty);
 
                 return Column(
                   children: [
                     Expanded(
-                      child: SingleChildScrollView(
-                        padding: const EdgeInsets.fromLTRB(25, 20, 25, 24),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.all(12),
-                              decoration: cardDeco(),
-                              child: Row(children: [
-                                Container(
-                                  width: 40,
-                                  height: 40,
-                                  decoration: BoxDecoration(
-                                    color: AppColors.iconTile,
-                                    borderRadius: BorderRadius.circular(8),
-                                  ),
-                                  child: const Icon(
-                                    Icons.assignment_outlined,
-                                    color: AppColors.iconBrown,
-                                    size: 22,
-                                  ),
-                                ),
-                                const SizedBox(width: 12),
-                                Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      session.title,
-                                      style: ts(13, FontWeight.w600,
-                                          AppColors.brownDark),
-                                    ),
-                                    Text(
-                                      session.dateRangeLabel,
-                                      style: ts(10, FontWeight.w400,
-                                          AppColors.subText),
-                                    ),
-                                    Text(
-                                      '${session.countedCount}/${session.totalCount} bahan',
-                                      style: ts(10, FontWeight.w400,
-                                          AppColors.subText),
-                                    ),
-                                  ],
-                                ),
-                              ]),
-                            ),
-                            if (!widget.review && isWaiting) ...[
-                              const SizedBox(height: 12),
-                              const TWarnBox(
-                                'Hasil Opname ini sedang menunggu persetujuan dari Owner.',
-                              ),
-                            ],
-                            const SizedBox(height: 14),
-                            Row(children: [
-                              Expanded(
-                                child: _Stat(
-                                  'Sesuai',
-                                  sesuai,
-                                  AppColors.disetujuiBg,
-                                  AppColors.disetujuiText,
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: _Stat(
-                                  'Selisih',
-                                  selisih,
-                                  AppColors.ditolakBg,
-                                  AppColors.ditolakText,
-                                ),
-                              ),
-                            ]),
-                            const SizedBox(height: 18),
-                            Text('Detail Selisih',
-                                style:
-                                    ts(15, FontWeight.w600, AppColors.brown)),
-                            const SizedBox(height: 10),
-                            Container(
-                              padding: const EdgeInsets.all(3),
-                              decoration: BoxDecoration(
-                                color: AppColors.diprosesBg,
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: Row(children: [
-                                _Seg('Kurang', _kurang,
-                                    () => setState(() => _kurang = true)),
-                                _Seg('Berlebih', !_kurang,
-                                    () => setState(() => _kurang = false)),
-                              ]),
-                            ),
-                            const SizedBox(height: 6),
-                            if (rows.isEmpty)
-                              Padding(
-                                padding:
-                                    const EdgeInsets.symmetric(vertical: 20),
-                                child: Center(
-                                  child: Text(
-                                    'Tidak ada data',
-                                    style: ts(11, FontWeight.w400,
-                                        AppColors.subText),
-                                  ),
-                                ),
-                              ),
-                            for (final r in rows)
-                              Container(
-                                padding:
-                                    const EdgeInsets.symmetric(vertical: 10),
-                                decoration: const BoxDecoration(
-                                  border: Border(
-                                    bottom:
-                                        BorderSide(color: AppColors.divider),
-                                  ),
-                                ),
-                                child: Row(children: [
-                                  Expanded(
-                                    child: Text(
-                                      r.name,
-                                      style: ts(12, FontWeight.w500,
-                                          AppColors.brownDark),
-                                    ),
-                                  ),
-                                  Text(
-                                    r.formatQty(r.diff, withSign: true),
-                                    style: ts(
-                                      12,
-                                      FontWeight.w600,
-                                      r.diff < 0
-                                          ? AppColors.ditolakText
-                                          : AppColors.disetujuiText,
-                                    ),
-                                  ),
-                                ]),
-                              ),
-                          ],
-                        ),
+                      child: OpnameDetailBody(
+                        session: session,
+                        showWaitingBanner: !widget.review && isWaiting,
+                        localPhotoFile: _fotoFile,
+                        editablePhoto: isEditablePhoto,
+                        onPickPhoto: _pilihFoto,
+                        onRemovePhoto: () => setState(() => _fotoFile = null),
                       ),
                     ),
                     if (widget.review)
@@ -309,7 +213,12 @@ class _HasilOpnamePageState extends State<HasilOpnamePage> {
                         ),
                         child: TButton(
                           _submitting ? 'Mengirim...' : 'Kirim Hasil Opname',
-                          onTap: _submitting ? null : () => _kirim(session),
+                          onTap: (_submitting ||
+                                  session.totalCount == 0 ||
+                                  session.countedCount < session.totalCount ||
+                                  !hasPhoto)
+                              ? null
+                              : () => _kirim(session),
                         ),
                       ),
                   ],
@@ -347,56 +256,6 @@ class _DlgBtn extends StatelessWidget {
               14,
               FontWeight.w600,
               filled ? Colors.white : AppColors.brownDark,
-            ),
-          ),
-        ),
-      );
-}
-
-class _Stat extends StatelessWidget {
-  final String label;
-  final int value;
-  final Color bg, fg;
-  const _Stat(this.label, this.value, this.bg, this.fg);
-
-  @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: bg,
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(label, style: ts(12, FontWeight.w500, fg)),
-          Text('$value', style: ts(24, FontWeight.w700, fg)),
-        ]),
-      );
-}
-
-class _Seg extends StatelessWidget {
-  final String label;
-  final bool active;
-  final VoidCallback onTap;
-  const _Seg(this.label, this.active, this.onTap);
-
-  @override
-  Widget build(BuildContext context) => Expanded(
-        child: GestureDetector(
-          onTap: onTap,
-          child: Container(
-            height: 32,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: active ? AppColors.primary : Colors.transparent,
-              borderRadius: BorderRadius.circular(6),
-            ),
-            child: Text(
-              label,
-              style: ts(
-                12,
-                FontWeight.w600,
-                active ? Colors.white : AppColors.primary,
-              ),
             ),
           ),
         ),

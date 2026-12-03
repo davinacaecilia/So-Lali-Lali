@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../auth/auth_widgets.dart';
+import '../../widgets/notification_bell.dart';
 import 'colors.dart';
 
 class DashboardHeader extends StatelessWidget {
@@ -67,16 +68,13 @@ class DashboardHeader extends StatelessWidget {
                 ),
               ),
               // Tombol notifikasi
-              Container(
-                width: 46,
-                height: 46,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: AppColors.background,
-                  border: Border.all(color: AppColors.neutralBorder),
-                ),
-                child: const Icon(Icons.notifications_none_rounded,
-                    color: AppColors.brownDark, size: 24),
+              const NotificationBellButton(
+                role: NotificationRole.owner,
+                size: 46,
+                backgroundColor: AppColors.background,
+                borderColor: AppColors.neutralBorder,
+                iconColor: AppColors.brownDark,
+                iconSize: 24,
               ),
               const SizedBox(width: 8),
               // Foto profil

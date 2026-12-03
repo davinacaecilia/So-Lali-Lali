@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../models/opname_data.dart';
 import '../../services/opname_service.dart';
+import '../../widgets/opname_session_card.dart';
 import '../partials/colors.dart';
 import '../partials/header.dart';
 import '../partials/navbar.dart';
@@ -143,7 +144,21 @@ class _OpnamePageState extends State<OpnamePage> {
                         )
                       else
                         for (final o in filtered) ...[
-                          _Card(session: o),
+                          OpnameSessionCard(
+                            session: o,
+                            onTap: () => Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => o.status == OpnameStatus.draft
+                                    ? InputOpnamePage(sessionId: o.id)
+                                    : HasilOpnamePage(
+                                        sessionId: o.id,
+                                        waiting:
+                                            o.status == OpnameStatus.menunggu,
+                                      ),
+                              ),
+                            ),
+                          ),
                           const SizedBox(height: 12),
                         ],
                     ],
@@ -193,105 +208,4 @@ class _Drop<T> extends StatelessWidget {
           ),
         ),
       );
-}
-
-class _Card extends StatelessWidget {
-  final OpnameSession session;
-  const _Card({required this.session});
-
-  @override
-  Widget build(BuildContext context) {
-    final draft = session.status == OpnameStatus.draft;
-    final done = session.status == OpnameStatus.selesai;
-    final rejected = session.status == OpnameStatus.ditolak ||
-        (draft && session.note != null && session.note!.isNotEmpty);
-    final Color bg = done
-        ? AppColors.disetujuiBg
-        : (rejected ? AppColors.ditolakBg : AppColors.menungguBg);
-    final Color fg = done
-        ? AppColors.disetujuiText
-        : (rejected ? AppColors.ditolakText : AppColors.menungguText);
-
-    return Material(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(8),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(8),
-        onTap: () => Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (_) => draft
-                ? InputOpnamePage(sessionId: session.id)
-                : HasilOpnamePage(
-                    sessionId: session.id,
-                    waiting: session.status == OpnameStatus.menunggu,
-                  ),
-          ),
-        ),
-        child: Container(
-          padding: const EdgeInsets.all(12),
-          decoration: cardDeco(),
-          child: Column(children: [
-            Row(children: [
-              Container(
-                width: 42,
-                height: 42,
-                decoration: BoxDecoration(
-                  color: draft ? AppColors.iconTile : AppColors.disetujuiBg,
-                  borderRadius: BorderRadius.circular(21),
-                ),
-                child: Icon(
-                  draft ? Icons.assignment_outlined : Icons.check,
-                  color: draft ? AppColors.iconBrown : AppColors.disetujuiText,
-                  size: 22,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        session.title,
-                        style: ts(14, FontWeight.w600, AppColors.brownDark),
-                      ),
-                      Text(
-                        session.dateRangeLabel,
-                        style: ts(11, FontWeight.w400, AppColors.subText),
-                      ),
-                      if (session.submittedTimeLabel.isNotEmpty)
-                        Text(
-                          session.submittedTimeLabel,
-                          style: ts(10, FontWeight.w400, AppColors.subText),
-                        ),
-                    ]),
-              ),
-              if (draft)
-                TBadge(
-                  session.countedCount == 0
-                      ? 'Belum Diisi'
-                      : '${session.countedCount}/${session.totalCount}',
-                  AppColors.menungguBg,
-                  AppColors.menungguText,
-                ),
-              const Icon(Icons.chevron_right,
-                  size: 20, color: AppColors.subText),
-            ]),
-            if (session.statusNote != null) ...[
-              const SizedBox(height: 8),
-              Container(
-                width: double.infinity,
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                    color: bg, borderRadius: BorderRadius.circular(4)),
-                child: Text(session.statusNote!,
-                    style: ts(10, FontWeight.w500, fg)),
-              ),
-            ],
-          ]),
-        ),
-      ),
-    );
-  }
 }

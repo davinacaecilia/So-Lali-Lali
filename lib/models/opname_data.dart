@@ -111,6 +111,7 @@ class OpnameSession {
   final String? reviewedByName;
   final DateTime? reviewedAt;
   final String? note;
+  final String? photoUrl;
 
   const OpnameSession({
     required this.id,
@@ -126,6 +127,7 @@ class OpnameSession {
     this.reviewedByName,
     this.reviewedAt,
     this.note,
+    this.photoUrl,
   });
 
   int get totalCount => items.length;
@@ -201,6 +203,7 @@ class OpnameSession {
       reviewedByName: d['reviewedByName'] as String?,
       reviewedAt: (d['reviewedAt'] as Timestamp?)?.toDate(),
       note: d['note'] as String?,
+      photoUrl: d['photoUrl'] as String?,
     );
   }
 }

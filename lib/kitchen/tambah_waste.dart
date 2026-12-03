@@ -10,6 +10,7 @@ import '../models/ingredient.dart';
 import '../services/cloudinary_service.dart';
 import '../services/ingredient_service.dart';
 import '../services/waste_service.dart';
+import '../widgets/opname_photo.dart';
 import 'kitchen_model.dart' show fmtQty, parseQty;
 import 'kitchen_widgets.dart';
 
@@ -106,10 +107,6 @@ class _TambahWastePageState extends State<TambahWastePage> {
   }
 
   Future<void> _pilihFoto() async {
-    if (_fotoFile != null) {
-      setState(() => _fotoFile = null);
-      return;
-    }
     final source = await showModalBottomSheet<ImageSource>(
       context: context,
       backgroundColor: Colors.white,
@@ -274,7 +271,17 @@ class _TambahWastePageState extends State<TambahWastePage> {
 
   Widget _fotoBox() {
     return GestureDetector(
-      onTap: _saving ? null : _pilihFoto,
+      onTap: _saving
+          ? null
+          : (_fotoFile != null
+              ? () => showOpnamePhotoPreview(
+                    context,
+                    file: _fotoFile,
+                    title: 'Foto Bukti Waste',
+                    onReplace: _pilihFoto,
+                    onRemove: () => setState(() => _fotoFile = null),
+                  )
+              : _pilihFoto),
       child: Container(
         height: 154,
         width: double.infinity,
@@ -303,9 +310,17 @@ class _TambahWastePageState extends State<TambahWastePage> {
                         color: Colors.black54,
                         borderRadius: BorderRadius.circular(6),
                       ),
-                      child: Text(
-                        'Tap untuk hapus',
-                        style: ks(11, c: Colors.white, w: FontWeight.w600),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.zoom_out_map_rounded,
+                              color: Colors.white, size: 13),
+                          const SizedBox(width: 4),
+                          Text(
+                            'Tap untuk lihat',
+                            style: ks(11, c: Colors.white, w: FontWeight.w600),
+                          ),
+                        ],
                       ),
                     ),
                   ),

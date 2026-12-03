@@ -140,7 +140,7 @@ class OpnameService {
   }
 
   /// Mengirim hasil opname ke Owner untuk ditinjau.
-  Future<void> submitOpname(String sessionId) async {
+  Future<void> submitOpname(String sessionId, {String? photoUrl}) async {
     final uid = FirebaseAuth.instance.currentUser?.uid;
     if (uid == null) {
       throw ServiceException('Sesi login berakhir, silakan masuk lagi.');
@@ -172,6 +172,7 @@ class OpnameService {
           'submittedByName': userName,
           'submittedAt': FieldValue.serverTimestamp(),
           'note': FieldValue.delete(),
+          if (photoUrl != null && photoUrl.isNotEmpty) 'photoUrl': photoUrl,
         });
       });
     } on ServiceException {

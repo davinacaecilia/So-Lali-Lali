@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../models/waste_data.dart';
+import '../../widgets/opname_photo.dart';
 import '../partials/colors.dart';
 import 'aktivitas_common.dart';
 
@@ -265,22 +266,49 @@ class InformasiWastePage extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(25, 20, 25, 24),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               if (photoUrl != null && photoUrl.isNotEmpty)
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(10),
-                  child: Image.network(
-                    photoUrl,
-                    height: 180,
-                    width: double.infinity,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) => Container(
-                      height: 150,
-                      width: double.infinity,
-                      decoration: BoxDecoration(
-                          color: AppColors.iconBox,
-                          borderRadius: BorderRadius.circular(10)),
-                      child: const Icon(Icons.inventory_2_outlined,
-                          size: 48, color: AppColors.warningStatusText),
-                    ),
+                GestureDetector(
+                  onTap: () => showOpnamePhotoPreview(
+                    context,
+                    photoUrl: photoUrl,
+                    title: 'Foto Bukti Waste',
+                  ),
+                  child: Stack(
+                    children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(10),
+                        child: Image.network(
+                          photoUrl,
+                          height: 180,
+                          width: double.infinity,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) => Container(
+                            height: 150,
+                            width: double.infinity,
+                            decoration: BoxDecoration(
+                                color: AppColors.iconBox,
+                                borderRadius: BorderRadius.circular(10)),
+                            child: const Icon(Icons.inventory_2_outlined,
+                                size: 48, color: AppColors.warningStatusText),
+                          ),
+                        ),
+                      ),
+                      Positioned(
+                        right: 8,
+                        bottom: 8,
+                        child: Container(
+                          padding: const EdgeInsets.all(5),
+                          decoration: BoxDecoration(
+                            color: Colors.black54,
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: const Icon(
+                            Icons.zoom_out_map_rounded,
+                            color: Colors.white,
+                            size: 16,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 )
               else
