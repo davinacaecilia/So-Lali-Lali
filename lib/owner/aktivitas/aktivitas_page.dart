@@ -5,7 +5,9 @@ import '../partials/colors.dart';
 import '../partials/header.dart';
 import '../../kitchen/kitchen_model.dart' show KitchenStore, RestockRequest, RestockStatus;
 import '../../models/opname_data.dart';
+import '../../models/waste_data.dart';
 import '../../services/opname_service.dart';
+import '../../services/waste_service.dart';
 import 'aktivitas_common.dart';
 import 'detail_aktivitas.dart';
 import 'detail_terima_waste.dart';
@@ -92,13 +94,24 @@ class _AktivitasPageState extends State<AktivitasPage> {
   @override
   Widget build(BuildContext context) => StreamBuilder<List<OpnameSession>>(
     stream: OpnameService.instance.watchAll(),
-    builder: (context, opSnap) => ListenableBuilder(
-      listenable: KitchenStore.instance,
-      builder: (context, _) => _body(context, opSnap.data ?? const <OpnameSession>[]),
+    builder: (context, opSnap) => StreamBuilder<List<WasteItem>>(
+      stream: WasteService.instance.watchAll(),
+      builder: (context, wasteSnap) => ListenableBuilder(
+        listenable: KitchenStore.instance,
+        builder: (context, _) => _body(
+          context,
+          opSnap.data ?? const <OpnameSession>[],
+          wasteSnap.data ?? const <WasteItem>[],
+        ),
+      ),
     ),
   );
 
-  Widget _body(BuildContext context, List<OpnameSession> opnames) {
+  Widget _body(
+    BuildContext context,
+    List<OpnameSession> opnames,
+    List<WasteItem> wastes,
+  ) {
     final semua = KitchenStore.instance.requests;
     // Request yang perlu persetujuan owner (paling atas), sisanya jadi riwayat.
     final pendingReq = semua.where((r) => r.status == RestockStatus.menunggu).toList();
@@ -108,7 +121,8 @@ class _AktivitasPageState extends State<AktivitasPage> {
     final riwayatOp = opnames
         .where((s) =>
             s.status != OpnameStatus.menunggu &&
-            s.status != OpnameStatus.draft &&
+            !(s.status == OpnameStatus.draft &&
+                (s.note == null || s.note!.isEmpty)) &&
             s.startDate.year == _opYear &&
             s.startDate.month == _opMonth)
         .toList();
@@ -117,7 +131,9 @@ class _AktivitasPageState extends State<AktivitasPage> {
         ? riwayatReq.map(akDariRequest).toList()
         : _t == 2
             ? riwayatOp.map(akDariOpnameSession).toList()
-            : _data(_t);
+            : _t == 5
+                ? wastes.map(akDariWaste).toList()
+                : _data(_t);
     if (_filter.isNotEmpty) list = list.where((e) => _filter.contains(akLabel(e.status))).toList();
     if (_t == 4 && _terimaChip > 0) {
       list = list.where((e) => e.status == (_terimaChip == 1 ? AkStatus.sebagian : AkStatus.selesai)).toList();
@@ -296,7 +312,10 @@ void _bukaDetail(BuildContext c, int t, AkItem it) {
       p = DetailTerimaOwnerPage(sebagian: it.status == AkStatus.sebagian);
       break;
     default:
-      p = InformasiWastePage(status: it.status);
+      p = InformasiWastePage(
+        status: it.status,
+        waste: it.ref as WasteItem?,
+      );
   }
   Navigator.push(c, MaterialPageRoute(builder: (_) => p));
 }
@@ -384,12 +403,37 @@ class _Card extends StatelessWidget {
         child: Column(children: [
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             if (waste) ...[
-              Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(color: AppColors.iconBox, borderRadius: BorderRadius.circular(10)),
-                child: const Icon(Icons.inventory_2_outlined, color: AppColors.warningStatusText),
-              ),
+              if (item.ref is WasteItem &&
+                  (item.ref as WasteItem).photoUrl != null &&
+                  (item.ref as WasteItem).photoUrl!.isNotEmpty)
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(10),
+                  child: Image.network(
+                    (item.ref as WasteItem).photoUrl!,
+                    width: 48,
+                    height: 48,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => Container(
+                      width: 48,
+                      height: 48,
+                      decoration: BoxDecoration(
+                          color: AppColors.iconBox,
+                          borderRadius: BorderRadius.circular(10)),
+                      child: const Icon(Icons.inventory_2_outlined,
+                          color: AppColors.warningStatusText),
+                    ),
+                  ),
+                )
+              else
+                Container(
+                  width: 48,
+                  height: 48,
+                  decoration: BoxDecoration(
+                      color: AppColors.iconBox,
+                      borderRadius: BorderRadius.circular(10)),
+                  child: const Icon(Icons.inventory_2_outlined,
+                      color: AppColors.warningStatusText),
+                ),
               const SizedBox(width: 12),
             ],
             Expanded(
@@ -449,7 +493,15 @@ class AkApproveRow extends StatelessWidget {
     return Row(children: [
       Expanded(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(item.code, style: ak(15, FontWeight.w700, AppColors.warmSubtitle)),
+          Row(children: [
+            Flexible(
+              child: Text(item.code,
+                  overflow: TextOverflow.ellipsis,
+                  style: ak(15, FontWeight.w700, AppColors.warmSubtitle)),
+            ),
+            const SizedBox(width: 6),
+            AkBadge(item.status),
+          ]),
           Text(item.l1, style: ak(13.5, FontWeight.w600, AppColors.textDark)),
           Text(item.l2, style: ak(12, FontWeight.w400, AppColors.neutralText)),
         ]),
