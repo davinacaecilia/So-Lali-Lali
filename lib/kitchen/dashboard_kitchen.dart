@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../kasir/kasir_theme.dart';
 import 'informasi_waste.dart';
+import 'kitchen_inventory.dart';
 import 'kitchen_model.dart';
 import 'kitchen_widgets.dart';
 import 'detail_hasil_opname.dart';
@@ -15,8 +16,9 @@ class DashboardKitchenPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final store = KitchenStore.instance;
+    final inv = KitchenInventory.instance;
     return ListenableBuilder(
-      listenable: store,
+      listenable: Listenable.merge([store, inv]),
       builder: (context, _) {
         final aktivitas = store.aktivitas.take(5).toList();
         return ListView(
@@ -53,7 +55,7 @@ class DashboardKitchenPage extends StatelessWidget {
                 Expanded(
                   child: _StatCard(
                     label: 'Stock Menipis',
-                    value: '${store.jumlahMenipis}',
+                    value: '${inv.jumlahMenipis}',
                     caption: 'dibawah minimum',
                   ),
                 ),
@@ -61,7 +63,7 @@ class DashboardKitchenPage extends StatelessWidget {
                 Expanded(
                   child: _StatCard(
                     label: 'Hampir Expired',
-                    value: '${store.jumlahHampirExpired}',
+                    value: '${inv.jumlahHampirExpired}',
                     caption: 'dalam 7 hari',
                   ),
                 ),

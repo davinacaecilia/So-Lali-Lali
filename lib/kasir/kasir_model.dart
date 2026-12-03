@@ -1,4 +1,15 @@
+import 'dart:async';
+
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
+
+import '../constants/menu_options.dart';
+import '../models/ingredient.dart';
+import '../models/menu_data.dart';
+import '../services/ingredient_service.dart';
+import '../services/menu_service.dart';
+import '../services/transaction_service.dart';
 
 // ---------------------------------------------------------------------------
 // Helper format
@@ -29,6 +40,11 @@ const _bulan = [
   'Des',
 ];
 
+bool isKemarin(DateTime d) {
+  final k = DateTime.now().subtract(const Duration(days: 1));
+  return d.year == k.year && d.month == k.month && d.day == k.day;
+}
+
 String formatTanggal(DateTime d) => '${d.day} ${_bulan[d.month - 1]} ${d.year}';
 
 String formatWaktu(DateTime d) {
@@ -42,12 +58,12 @@ bool isToday(DateTime d) {
   return d.year == n.year && d.month == n.month && d.day == n.day;
 }
 
-String _kode(DateTime w, int seq) {
-  final yy = (w.year % 100).toString().padLeft(2, '0');
-  final mm = w.month.toString().padLeft(2, '0');
-  final dd = w.day.toString().padLeft(2, '0');
-  return 'TRX-$yy$mm$dd-${seq.toString().padLeft(3, '0')}';
-}
+// String _kode(DateTime w, int seq) {
+//   final yy = (w.year % 100).toString().padLeft(2, '0');
+//   final mm = w.month.toString().padLeft(2, '0');
+//   final dd = w.day.toString().padLeft(2, '0');
+//   return 'TRX-$yy$mm$dd-${seq.toString().padLeft(3, '0')}';
+// }
 
 // ---------------------------------------------------------------------------
 // Model
@@ -56,12 +72,24 @@ String _kode(DateTime w, int seq) {
 class Bahan {
   final String nama;
   final String takaran;
-  const Bahan(this.nama, this.takaran);
+  final String? ingredientId;
+  final double qty;
+
+  const Bahan(
+    this.nama,
+    this.takaran, {
+    this.ingredientId,
+    this.qty = 0,
+  });
 }
+
+String _fmtQty(double q) => q % 1 == 0 ? q.toInt().toString() : q.toString();
 
 class MenuProduk {
   final String id;
+  final String kode;
   final String nama;
+  final String kategoriKey;
   final String kategori;
   final int harga;
   final bool tersedia;
@@ -70,13 +98,36 @@ class MenuProduk {
 
   const MenuProduk({
     required this.id,
+    this.kode = '',
     required this.nama,
-    required this.kategori,
+    this.kategoriKey = '',
+    this.kategori = '',
     required this.harga,
-    required this.tersedia,
-    required this.gambar,
-    required this.resep,
+    this.tersedia = true,
+    this.gambar = '',
+    this.resep = const [],
   });
+
+  factory MenuProduk.fromData(MenuData m, {required bool tersedia}) {
+    return MenuProduk(
+      id: m.id,
+      kode: m.code,
+      nama: m.name,
+      kategoriKey: m.categoryKey,
+      kategori: menuCategoryByKey(m.categoryKey).label,
+      harga: m.price,
+      tersedia: tersedia,
+      gambar: m.photoUrl ?? '',
+      resep: m.recipe
+          .map((r) => Bahan(
+          r.name,
+          '${_fmtQty(r.qty)} ${r.unit}',
+          ingredientId: r.ingredientId,
+          qty: r.qty,
+        ))
+          .toList(),
+    );
+  }
 }
 
 class CartItem {
@@ -87,216 +138,66 @@ class CartItem {
 }
 
 class Transaksi {
+  final String id;
   final String kode;
   final DateTime waktu;
   final String kasir;
   final String metodeBayar;
+  final String status;
+  final String? alasanBatal; // CancelReason.*
   final List<CartItem> items;
 
   Transaksi({
+    this.id = '',
     required this.kode,
     required this.waktu,
     required this.items,
-    this.kasir = 'Kasir 1',
+    this.kasir = '-',
     this.metodeBayar = 'Cash',
+    this.status = TrxStatus.diproses,
+    this.alasanBatal,
   });
+
+    factory Transaksi.fromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
+    final d = doc.data() ?? {};
+    final raw = (d['items'] as List?) ?? const [];
+    return Transaksi(
+      id: doc.id,
+      kode: d['code'] ?? '',
+      // createdAt masih null sesaat setelah disimpan (menunggu server).
+      waktu: (d['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
+      kasir: d['cashierName'] ?? '-',
+      metodeBayar: d['paymentMethod'] ?? '-',
+      status: d['status'] ?? TrxStatus.diproses,
+      alasanBatal: d['cancelReason'] as String?,
+      items: raw.map((e) {
+        final m = Map<String, dynamic>.from(e as Map);
+        return CartItem(
+          MenuProduk(
+            id: m['menuId'] ?? '',
+            kode: m['code'] ?? '',
+            nama: m['name'] ?? '',
+            harga: (m['price'] as num? ?? 0).toInt(),
+            gambar: m['photoUrl'] ?? '',
+          ),
+          (m['qty'] as num? ?? 0).toInt(),
+        );
+      }).toList(),
+    );
+  }
 
   int get total => items.fold(0, (s, i) => s + i.subtotal);
   int get jumlahItem => items.fold(0, (s, i) => s + i.qty);
+
+  bool get diproses => status == TrxStatus.diproses;
+  bool get selesai => status == TrxStatus.selesai;
+  bool get dibatalkan => status == TrxStatus.dibatalkan;
 }
 
 // ---------------------------------------------------------------------------
-// Data dummy (ganti dengan data dari backend nanti)
-// ---------------------------------------------------------------------------
-
-const _resepKopi = [
-  Bahan('Biji Kopi Arabika', '18 g'),
-  Bahan('Susu Cair', '120 ml'),
-  Bahan('Gula Aren Cair', '20 ml'),
-  Bahan('Es Batu', '100 g'),
-];
-const _resepNonKopi = [
-  Bahan('Bubuk Minuman', '25 g'),
-  Bahan('Susu Cair', '150 ml'),
-  Bahan('Gula Cair', '15 ml'),
-];
-const _resepMakanan = [
-  Bahan('Nasi Putih', '200 g'),
-  Bahan('Telur Ayam', '1 butir'),
-  Bahan('Bawang Merah', '15 g'),
-  Bahan('Kecap Manis', '10 ml'),
-];
-const _resepCamilan = [
-  Bahan('Tepung Terigu', '80 g'),
-  Bahan('Minyak Goreng', '50 ml'),
-  Bahan('Gula Pasir', '10 g'),
-];
-
-const kKategori = [
-  'Makanan Utama',
-  'Minuman Kopi',
-  'Minuman Non-Kopi',
-  'Camilan & Penutup',
-];
-
-const _menus = <MenuProduk>[
-  MenuProduk(
-    id: 'MKN-NGS-001',
-    nama: 'Nasi Goreng Spesial',
-    kategori: 'Makanan Utama',
-    harga: 28000,
-    tersedia: true,
-    gambar: 'nasi_goreng.png',
-    resep: _resepMakanan,
-  ),
-  MenuProduk(
-    id: 'MKN-MGJ-002',
-    nama: 'Mie Goreng Jawa',
-    kategori: 'Makanan Utama',
-    harga: 26000,
-    tersedia: true,
-    gambar: 'nasi_goreng.png',
-    resep: _resepMakanan,
-  ),
-  MenuProduk(
-    id: 'MKN-AGP-003',
-    nama: 'Ayam Geprek',
-    kategori: 'Makanan Utama',
-    harga: 30000,
-    tersedia: true,
-    gambar: 'nasi_goreng.png',
-    resep: _resepMakanan,
-  ),
-  MenuProduk(
-    id: 'MKN-NAB-004',
-    nama: 'Nasi Ayam Bakar',
-    kategori: 'Makanan Utama',
-    harga: 32000,
-    tersedia: false,
-    gambar: 'nasi_goreng.png',
-    resep: _resepMakanan,
-  ),
-  MenuProduk(
-    id: 'MKN-STA-005',
-    nama: 'Soto Ayam',
-    kategori: 'Makanan Utama',
-    harga: 27000,
-    tersedia: false,
-    gambar: 'nasi_goreng.png',
-    resep: _resepMakanan,
-  ),
-  MenuProduk(
-    id: 'KPI-KSA-001',
-    nama: 'Kopi Susu Gula Aren',
-    kategori: 'Minuman Kopi',
-    harga: 22000,
-    tersedia: true,
-    gambar: 'kopi_susu.png',
-    resep: _resepKopi,
-  ),
-  MenuProduk(
-    id: 'KPI-LTE-002',
-    nama: 'Kopi Latte',
-    kategori: 'Minuman Kopi',
-    harga: 25000,
-    tersedia: true,
-    gambar: 'kopi_susu.png',
-    resep: _resepKopi,
-  ),
-  MenuProduk(
-    id: 'KPI-AMR-003',
-    nama: 'Americano',
-    kategori: 'Minuman Kopi',
-    harga: 18000,
-    tersedia: true,
-    gambar: 'kopi_susu.png',
-    resep: _resepKopi,
-  ),
-  MenuProduk(
-    id: 'KPI-CPC-004',
-    nama: 'Cappuccino',
-    kategori: 'Minuman Kopi',
-    harga: 24000,
-    tersedia: false,
-    gambar: 'kopi_susu.png',
-    resep: _resepKopi,
-  ),
-  MenuProduk(
-    id: 'NKP-TTR-001',
-    nama: 'Teh Tarik',
-    kategori: 'Minuman Non-Kopi',
-    harga: 15000,
-    tersedia: true,
-    gambar: 'kopi_susu.png',
-    resep: _resepNonKopi,
-  ),
-  MenuProduk(
-    id: 'NKP-MTL-002',
-    nama: 'Matcha Latte',
-    kategori: 'Minuman Non-Kopi',
-    harga: 26000,
-    tersedia: true,
-    gambar: 'kopi_susu.png',
-    resep: _resepNonKopi,
-  ),
-  MenuProduk(
-    id: 'NKP-CKP-003',
-    nama: 'Coklat Panas',
-    kategori: 'Minuman Non-Kopi',
-    harga: 20000,
-    tersedia: false,
-    gambar: 'kopi_susu.png',
-    resep: _resepNonKopi,
-  ),
-  MenuProduk(
-    id: 'CMP-RBC-001',
-    nama: 'Roti Bakar Coklat',
-    kategori: 'Camilan & Penutup',
-    harga: 18000,
-    tersedia: true,
-    gambar: 'nasi_goreng.png',
-    resep: _resepCamilan,
-  ),
-  MenuProduk(
-    id: 'CMP-PSG-002',
-    nama: 'Pisang Goreng',
-    kategori: 'Camilan & Penutup',
-    harga: 15000,
-    tersedia: true,
-    gambar: 'nasi_goreng.png',
-    resep: _resepCamilan,
-  ),
-];
-
-List<Transaksi> _seedRiwayat() {
-  final now = DateTime.now();
-  DateTime at(int daysAgo, int h, int m) =>
-      DateTime(now.year, now.month, now.day - daysAgo, h, m);
-
-  Transaksi t(
-    int seq,
-    DateTime w,
-    List<List<int>> lines,)
-    => Transaksi(
-    kode: _kode(w, seq),
-    waktu: w,
-    items: lines.map((l) => CartItem(_menus[l[0]], l[1])).toList(),
-  );
-
-  // Terbaru di atas.
-  return [
-    t(5, at(0, 19, 41), [[0, 2],[5, 2],[6, 1],]),
-    t(4, at(0, 18, 12), [[2, 1],[9, 1],]),
-    t(3, at(0, 16, 30), [[5, 2],[12, 1],]),
-    t(2, at(0, 14, 5), [[1, 2],[10, 2],]),
-    t(1, at(0, 11, 48), [[6, 3],]),
-    t(4, at(1, 20, 15), [[0, 1],[7, 1],]),
-    t(3, at(1, 15, 2), [[13, 2], [9, 2]]),
-  ];
-}
-
-// ---------------------------------------------------------------------------
-// State sederhana (tanpa package tambahan). Nanti bisa diganti API/Provider.
+// State (ChangeNotifier) -- data diambil dari Firestore.
+//
+// KasirScreen memanggil start() saat dibuka dan stop() saat ditutup.
 // ---------------------------------------------------------------------------
 
 class KasirStore extends ChangeNotifier {
@@ -306,15 +207,119 @@ class KasirStore extends ChangeNotifier {
   /// Tab aktif di bottom navigation: 0 Beranda, 1 Menu, 2 Riwayat.
   final ValueNotifier<int> tab = ValueNotifier<int>(0);
 
-  final List<MenuProduk> menus = _menus;
+  List<MenuProduk> menus = const [];
   final List<CartItem> cart = [];
-  final List<Transaksi> riwayat = _seedRiwayat();
+  List<Transaksi> riwayat = const [];
 
-  int get cartCount => cart.fold(0, (s, i) => s + i.qty);
-  int get cartTotal => cart.fold(0, (s, i) => s + i.subtotal);
+  bool loading = true;
+  String? error;
+  String kasirNama = 'Kasir';
+
+  List<MenuData> _menuData = const [];
+  Map<String, Ingredient>? _bahan; // null = belum termuat
+
+  StreamSubscription<List<MenuData>>? _subMenu;
+  StreamSubscription<List<Ingredient>>? _subBahan;
+  StreamSubscription<List<QueryDocumentSnapshot<Map<String, dynamic>>>>?
+      _subTrx;
+
+  // ---- siklus hidup ----
+
+  void start() {
+    if (_subMenu != null) return; // sudah jalan
+    loading = true;
+    error = null;
+    tab.value = 0;
+    _loadNamaKasir();
+
+    _subMenu = MenuService.instance.watchAll().listen((d) {
+      _menuData = d;
+      _susunMenu();
+    }, onError: _onError);
+
+    _subBahan = IngredientService.instance.watchAll().listen((list) {
+      _bahan = {for (final i in list) i.id: i};
+      _susunMenu();
+    }, onError: _onError);
+
+    _subTrx = TransactionService.instance.watchRecent().listen((docs) {
+      riwayat = docs.map(Transaksi.fromDoc).toList();
+      notifyListeners();
+    }, onError: _onError);
+  }
+
+  /// Dipanggil saat layar kasir ditutup (mis. logout).
+  void stop() {
+    _subMenu?.cancel();
+    _subBahan?.cancel();
+    _subTrx?.cancel();
+    _subMenu = _subBahan = _subTrx = null;
+    _menuData = const [];
+    _bahan = null;
+    menus = const [];
+    riwayat = const [];
+    cart.clear();
+  }
+
+  Future<void> _loadNamaKasir() async {
+    final u = FirebaseAuth.instance.currentUser;
+    if (u == null) return;
+    try {
+      final doc = await FirebaseFirestore.instance
+          .collection('users')
+          .doc(u.uid)
+          .get();
+      final nama = (doc.data()?['name'] as String?)?.trim();
+      kasirNama = (nama == null || nama.isEmpty) ? (u.email ?? 'Kasir') : nama;
+      notifyListeners();
+    } catch (_) {
+      kasirNama = u.email ?? 'Kasir';
+    }
+  }
+
+  void _onError(Object e) {
+    loading = false;
+    error = 'Gagal memuat data: $e';
+    notifyListeners();
+  }
+
+  /// Menu "tersedia" kalau semua bahan di resepnya masih cukup stoknya.
+  bool _cukupStok(MenuData m) {
+    final bahan = _bahan;
+    if (bahan == null) return true; // stok belum termuat, jangan blokir dulu
+    for (final r in m.recipe) {
+      final id = r.ingredientId;
+      if (id == null) continue;
+      final b = bahan[id];
+      if (b == null || b.totalStock < r.qty) return false;
+    }
+    return true;
+  }
+
+  void _susunMenu() {
+    menus = _menuData
+        .map((m) => MenuProduk.fromData(m, tersedia: _cukupStok(m)))
+        .toList();
+    loading = false;
+    error = null;
+    notifyListeners();
+  }
+
+  // ---- menu ----
+
+  /// Label kategori yang benar-benar dipakai menu (untuk chip & filter).
+  List<String> get kategoriList {
+    final set = <String>{for (final m in menus) m.kategori};
+    return set.toList()..sort();
+  }
 
   int countKategori(String? k) =>
       k == null ? menus.length : menus.where((m) => m.kategori == k).length;
+
+  // ---- keranjang ----
+
+  int get cartCount => cart.fold(0, (s, i) => s + i.qty);
+  int get cartTotal => cart.fold(0, (s, i) => s + i.subtotal);
 
   void addToCart(MenuProduk m, int qty) {
     final i = cart.indexWhere((c) => c.menu.id == m.id);
@@ -336,19 +341,77 @@ class KasirStore extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Simpan keranjang jadi transaksi, lalu kosongkan keranjang.
-  Transaksi checkout(String metodeBayar) {
-    final now = DateTime.now();
-    final seq = riwayat.where((t) => isToday(t.waktu)).length + 1;
-    final trx = Transaksi(
-      kode: _kode(now, seq),
-      waktu: now,
-      metodeBayar: metodeBayar,
-      items: cart.map((c) => CartItem(c.menu, c.qty)).toList(),
+  // ---- transaksi ----
+
+  /// Transaksi terbaru berdasarkan id (detail transaksi ikut ter-update).
+  Transaksi? transaksiById(String id) {
+    for (final t in riwayat) {
+      if (t.id == id) return t;
+    }
+    return null;
+  }
+
+  /// Simpan keranjang ke Firestore sebagai transaksi baru, lalu kosongkan
+  /// keranjang. Melempar [ServiceException] kalau gagal.
+  Future<Transaksi> checkout(String metodeBayar) async {
+    if (cart.isEmpty) throw ServiceException('Keranjang masih kosong.');
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) {
+      throw ServiceException('Sesi login habis. Silakan masuk lagi.');
+    }
+
+    final items = cart.map((c) => CartItem(c.menu, c.qty)).toList();
+
+    // Total kebutuhan bahan = takaran resep x jumlah porsi, digabung per bahan.
+    final perBahan = <String, double>{};
+    final namaBahan = <String, String>{};
+    for (final c in items) {
+      for (final b in c.menu.resep) {
+        final id = b.ingredientId;
+        if (id == null || b.qty <= 0) continue;
+        perBahan[id] = (perBahan[id] ?? 0) + b.qty * c.qty;
+        namaBahan[id] = b.nama;
+      }
+    }
+    final needs = perBahan.entries
+        .map((e) => StockNeed(e.key, namaBahan[e.key] ?? '', e.value.round()))
+        .where((n) => n.qty > 0)
+        .toList();
+
+    final created = await TransactionService.instance.create(
+      items: items
+          .map((c) => {
+                'menuId': c.menu.id,
+                'code': c.menu.kode,
+                'name': c.menu.nama,
+                'price': c.menu.harga, // harga saat transaksi
+                'qty': c.qty,
+                if (c.menu.gambar.isNotEmpty) 'photoUrl': c.menu.gambar,
+              })
+          .toList(),
+      paymentMethod: metodeBayar,
+      total: items.fold(0, (s, i) => s + i.subtotal),
+      itemCount: items.fold(0, (s, i) => s + i.qty),
+      cashierId: user.uid,
+      cashierName: kasirNama,
+      needs: needs,
     );
-    riwayat.insert(0, trx);
+
     cart.clear();
     notifyListeners();
-    return trx;
+    return Transaksi(
+      id: created.id,
+      kode: created.code,
+      waktu: DateTime.now(),
+      kasir: kasirNama,
+      metodeBayar: metodeBayar,
+      items: items,
+    );
   }
+
+  Future<void> selesaikan(Transaksi t) =>
+      TransactionService.instance.complete(t.id);
+
+  Future<void> batalkan(Transaksi t, String alasan) =>
+      TransactionService.instance.cancel(t.id, alasan);
 }

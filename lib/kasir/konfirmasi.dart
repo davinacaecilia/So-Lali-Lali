@@ -19,6 +19,7 @@ class _KonfirmasiPageState extends State<KonfirmasiPage> {
 
   final _store = KasirStore.instance;
   String? _dipilih;
+  bool _menyimpan = false;
 
   Future<void> _pilihMetode() async {
     final res = await showModalBottomSheet<String>(
@@ -65,13 +66,24 @@ class _KonfirmasiPageState extends State<KonfirmasiPage> {
     if (res != null) setState(() => _dipilih = res);
   }
 
-  void _konfirmasi() {
-    final trx = _store.checkout(_dipilih!);
-    Navigator.pushAndRemoveUntil(
-      context,
-      MaterialPageRoute(builder: (_) => TransaksiBerhasilPage(trx: trx)),
-      (route) => route.isFirst,
-    );
+  Future<void> _konfirmasi() async {
+    if (_menyimpan) return; // cegah dobel tap
+    setState(() => _menyimpan = true);
+    try {
+      final trx = await _store.checkout(_dipilih!);
+      if (!mounted) return;
+      Navigator.pushAndRemoveUntil(
+        context,
+        MaterialPageRoute(builder: (_) => TransaksiBerhasilPage(trx: trx)),
+        (route) => route.isFirst,
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _menyimpan = false);
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text('$e')));
+    }
   }
 
   @override
@@ -152,7 +164,7 @@ class _KonfirmasiPageState extends State<KonfirmasiPage> {
                 padding: const EdgeInsets.only(bottom: 16),
                 child: KButton(
                   label: 'Konfirmasi Transaksi',
-                  onPressed: _dipilih == null ? null : _konfirmasi,
+                  onPressed: (_dipilih == null || _menyimpan) ? null : _konfirmasi,
                 ),
               ),
             ),
