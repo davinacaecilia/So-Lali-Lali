@@ -59,11 +59,6 @@ String fmtSelisih(double v, String satuan) {
   return '$tanda${fmtQty(v.abs())}${satuanPendek(satuan)}';
 }
 
-String _kodeRR(DateTime w, int seq) {
-  final yy = _dua(w.year % 100);
-  return 'RR-$yy${_dua(w.month)}${_dua(w.day)}-${seq.toString().padLeft(3, '0')}';
-}
-
 // ---------------------------------------------------------------------------
 // Model
 // ---------------------------------------------------------------------------
@@ -333,37 +328,6 @@ List<BahanStok> _seedBahan() => [
   ),
 ];
 
-List<RestockRequest> _seedRequests(List<BahanStok> b) {
-  DateTime at(int daysAgo, int h, int m) {
-    final n = DateTime.now();
-    return DateTime(n.year, n.month, n.day - daysAgo, h, m);
-  }
-
-  List<RestockItem> items() =>
-      [RestockItem(b[3], 18), RestockItem(b[2], 10), RestockItem(b[1], 5)];
-
-  final w1 = at(4, 19, 41), w2 = at(3, 19, 41), w3 = at(2, 19, 41), w4 = at(1, 19, 41);
-  return [
-    RestockRequest(
-      kode: _kodeRR(w4, 4), waktu: w4, items: items(), dibutuhkanSebelum: _hariIni(3),
-      status: RestockStatus.ditolak, tglVerifikasi: at(1, 20, 5), alasanTolak: 'Masih Banyak Stok',
-    ),
-    RestockRequest(
-      kode: _kodeRR(w3, 3), waktu: w3, items: items(), dibutuhkanSebelum: _hariIni(4),
-      status: RestockStatus.menunggu,
-    ),
-    RestockRequest(
-      kode: _kodeRR(w2, 2), waktu: w2, items: items(), dibutuhkanSebelum: _hariIni(5),
-      status: RestockStatus.diproses, tglVerifikasi: at(3, 21, 0), tglPurchasing: at(2, 9, 0),
-    ),
-    RestockRequest(
-      kode: _kodeRR(w1, 1), waktu: w1, items: items(), dibutuhkanSebelum: _hariIni(2),
-      status: RestockStatus.selesai, tglVerifikasi: at(4, 20, 30), tglPurchasing: at(3, 9, 0),
-      poDibuat: at(3, 10, 0),
-    ),
-  ];
-}
-
 List<OpnameSesi> _seedOpname(List<BahanStok> bahan) {
   final n = DateTime.now();
   final senin = DateTime(n.year, n.month, n.day - (n.weekday - 1));
@@ -498,45 +462,35 @@ class KitchenStore extends ChangeNotifier {
 
   RestockRequest _requestDariDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
     final d = doc.data() ?? {};
-    // Toleran terhadap beberapa kemungkinan nama field.
-    Object? pilih(List<String> keys) {
-      for (final k in keys) {
-        if (d[k] != null) return d[k];
-      }
-      return null;
-    }
-
-    DateTime? t(List<String> keys) => (pilih(keys) as Timestamp?)?.toDate();
-    double angka(Object? v) => (v as num? ?? 0).toDouble();
+    DateTime? t(String k) => (d[k] as Timestamp?)?.toDate();
 
     return RestockRequest(
       id: doc.id,
-      kode: (pilih(['code', 'kode']) as String?) ?? doc.id,
-      waktu: t(['createdAt', 'requestedAt', 'waktu']) ?? DateTime.now(),
-      diajukanOleh:
-      (pilih(['requestedByName', 'diajukanOleh']) as String?) ?? 'Kitchen Staff',
+      kode: (d['code'] as String?) ?? doc.id,
+      waktu: t('createdAt') ?? DateTime.now(),
+      diajukanOleh: (d['requestedByName'] as String?) ?? '',
       status: _statusDariFirebase(d['status']),
-      dibutuhkanSebelum:
-      t(['neededBy', 'neededDate', 'dibutuhkanSebelum']) ?? DateTime.now(),
-      tglVerifikasi: t(['decidedAt']),
-      tglPurchasing: t(['processedAt', 'purchasingAt']),
-      poDibuat: t(['poCreatedAt', 'poAt']),
+      dibutuhkanSebelum: t('neededBy') ?? DateTime.now(),
+      tglVerifikasi: t('decidedAt'),
+      tglPurchasing: t('processedAt'),
+      poDibuat: t('poCreatedAt'),
       alasanTolak: d['rejectReason'] as String?,
+      // Item: { ingredientId, name, unit, qty } (format sama dengan item PO)
       items: [
         for (final e in (d['items'] as List? ?? const []))
           if (e is Map)
             RestockItem(
               BahanStok(
                 id: (e['ingredientId'] ?? '') as String,
-                nama: (e['name'] ?? e['ingredientName'] ?? e['nama'] ?? '') as String,
+                nama: (e['name'] ?? '') as String,
                 kategori: '',
-                satuan: (e['unit'] ?? e['unitKey'] ?? e['satuan'] ?? '') as String,
+                satuan: (e['unit'] ?? '') as String,
                 ikon: Icons.inventory_2_outlined,
                 minimum: 0,
                 batasKadaluwarsaHari: 0,
                 batches: [],
               ),
-              angka(e['qty'] ?? e['quantity'] ?? e['jumlah']),
+              ((e['qty'] as num?) ?? 0).toDouble(),
             ),
       ],
     );
