@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../auth/auth_widgets.dart';
 import 'kasir_model.dart';
 import 'kasir_theme.dart';
 
@@ -97,18 +98,24 @@ class KasirHeader extends StatelessWidget {
                   ],
                 ),
               ),
-              Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(color: Colors.white, width: 2),
-                  boxShadow: const [
-                    BoxShadow(color: Color(0x33000000), blurRadius: 4),
-                  ],
+              GestureDetector(
+                onTap: () => showProfileLogoutSheet(
+                  context,
+                  roleLabel: 'Staff Kasir',
                 ),
-                child: const ClipOval(
-                  child: KImage(KImage.profil, width: 44, height: 44),
+                child: Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(color: Colors.white, width: 2),
+                    boxShadow: const [
+                      BoxShadow(color: Color(0x33000000), blurRadius: 4),
+                    ],
+                  ),
+                  child: const ClipOval(
+                    child: KImage(KImage.profil, width: 44, height: 44),
+                  ),
                 ),
               ),
             ],

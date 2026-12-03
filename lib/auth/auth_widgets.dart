@@ -1,5 +1,8 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+
+import '../services/auth_service.dart';
 
 const Color authNavy = Color(0xFF2F4366);
 const Color authOrange = Color(0xFFE59E2C);
@@ -298,5 +301,103 @@ class AuthBottomLink extends StatelessWidget {
 void showAuthMessage(BuildContext context, String message) {
   ScaffoldMessenger.of(context).showSnackBar(
     SnackBar(content: Text(message)),
+  );
+}
+
+/// Bottom sheet profil + tombol Logout untuk semua role (Owner, Purchasing, Kitchen, Kasir).
+void showProfileLogoutSheet(
+  BuildContext context, {
+  required String roleLabel,
+}) {
+  final user = FirebaseAuth.instance.currentUser;
+  final email = user?.email ?? '-';
+
+  showModalBottomSheet(
+    context: context,
+    backgroundColor: Colors.white,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+    ),
+    builder: (sheetCtx) => Padding(
+      padding: EdgeInsets.fromLTRB(
+        24,
+        14,
+        24,
+        MediaQuery.of(sheetCtx).padding.bottom + 24,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 40,
+            height: 4,
+            decoration: BoxDecoration(
+              color: const Color(0xFFD9CFC1),
+              borderRadius: BorderRadius.circular(2),
+            ),
+          ),
+          const SizedBox(height: 18),
+          Container(
+            width: 56,
+            height: 56,
+            decoration: const BoxDecoration(
+              color: authCream,
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(Icons.person_outline, color: authBrown, size: 30),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            roleLabel,
+            style: GoogleFonts.plusJakartaSans(
+              fontSize: 16,
+              fontWeight: FontWeight.w700,
+              color: authNavy,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            email,
+            style: GoogleFonts.plusJakartaSans(
+              fontSize: 13,
+              color: const Color(0xFF7B6F63),
+            ),
+          ),
+          const SizedBox(height: 20),
+          SizedBox(
+            width: double.infinity,
+            height: 48,
+            child: ElevatedButton.icon(
+              onPressed: () async {
+                Navigator.pop(sheetCtx);
+                await AuthService.instance.logout();
+                if (!context.mounted) return;
+                Navigator.pushNamedAndRemoveUntil(
+                  context,
+                  '/login',
+                  (_) => false,
+                );
+              },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFFC62828),
+                foregroundColor: Colors.white,
+                elevation: 0,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+              icon: const Icon(Icons.logout_rounded, size: 20),
+              label: Text(
+                'Keluar (Logout)',
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    ),
   );
 }
