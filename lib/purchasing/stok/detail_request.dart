@@ -4,6 +4,9 @@ import '../partials/colors.dart';
 import '../partials/status_badge.dart';
 import '../purchase/buat_po.dart';
 import '../purchase/detail_po.dart' show DetailPoPage;
+import '../../kitchen/kitchen_model.dart' show KitchenStore, RestockItem, RestockRequest, formatTanggalPanjang;
+import '../../models/purchase_order.dart' show poWaktu;
+import '../../services/po_service.dart' show PoService;
 
 enum RequestStage {
   menungguOwner,
@@ -14,7 +17,7 @@ enum RequestStage {
   poDitolak,
 }
 
-// ============================ MODEL (DUMMY) ============================
+// ============================ MODEL ============================
 enum _PoTag { belumPo, sudahPo }
 
 class _Product {
@@ -23,18 +26,6 @@ class _Product {
   final _PoTag? tag;
   const _Product(this.name, this.qty, {this.tag});
 }
-
-const List<_Product> _dummyProducts = [
-  _Product('Biji Kopi Arabika', '18 g'),
-  _Product('Biji Kopi Arabika', '18 g'),
-  _Product('Biji Kopi Arabika', '18 g'),
-];
-
-// Dipakai saat stage diprosesPurchasing (ada label Belum PO / Sudah PO)
-const List<_Product> _dummyProductsBuatPo = [
-  _Product('Biji Kopi Arabika', '18 g', tag: _PoTag.belumPo),
-  _Product('Biji Kopi Arabika', '18 g', tag: _PoTag.sudahPo),
-];
 
 class _Step {
   final String title;
@@ -59,13 +50,16 @@ class DetailRequestPage extends StatelessWidget {
 
   const DetailRequestPage({
     super.key,
-    this.code = 'RR-241129–002',
-    this.date = '29 Nov 2026, 19:41',
-    this.requestedBy = 'Kitchen Staff 1',
+    this.code = '',
+    this.date = '',
+    this.requestedBy = '',
     this.status = AppStatus.selesai,
     this.stage,
     this.rejectReason,
   });
+
+  RestockRequest? get _req =>
+      KitchenStore.instance.requests.where((r) => r.kode == code).firstOrNull;
 
   // ---------- turunan dari stage ----------
   RequestStage get _stage {
@@ -102,7 +96,11 @@ class DetailRequestPage extends StatelessWidget {
       _stage == RequestStage.requestDitolak || _stage == RequestStage.poDitolak;
 
   List<_Step> get _steps {
-    const String d = '24 November 2026, 20:00';
+    final r = _req;
+    String f(DateTime? t) => t == null ? '' : poWaktu(t);
+    final dAjukan = f(r?.waktu);
+    final dVerif = f(r?.tglVerifikasi);
+    final dPo = f(r?.poDibuat ?? r?.tglPurchasing);
     const Color orange = AppColors.orange;
     const Color pale = Color(0xFFFDE5B0);
     const Color blue = AppColors.primary;
@@ -112,48 +110,57 @@ class DetailRequestPage extends StatelessWidget {
 
     switch (_stage) {
       case RequestStage.menungguOwner:
-        return const [
-          _Step('Request Restock Diajukan', d, orange),
-          _Step('Menunggu Verifikasi Owner', d, grey),
+        return [
+          _Step('Request Restock Diajukan', dAjukan, orange),
+          _Step('Menunggu Verifikasi Owner', '', grey),
         ];
       case RequestStage.diprosesPurchasing:
-        return const [
-          _Step('Request Restock Diajukan', d, orange),
-          _Step('Request Disetujui Owner', d, pale),
-          _Step('Request Sedang Diproses Purchasing', d, grey),
+        return [
+          _Step('Request Restock Diajukan', dAjukan, orange),
+          _Step('Request Disetujui Owner', dVerif, pale),
+          _Step('Request Sedang Diproses Purchasing', '', grey),
         ];
       case RequestStage.poMenungguVerifikasi:
-        return const [
-          _Step('Request Restock Diajukan', d, orange),
-          _Step('Request Disetujui Owner', d, pale),
-          _Step('PO Dibuat Purchasing', d, blue),
-          _Step('Menunggu Verifikasi Owner', d, grey),
+        return [
+          _Step('Request Restock Diajukan', dAjukan, orange),
+          _Step('Request Disetujui Owner', dVerif, pale),
+          _Step('PO Dibuat Purchasing', dPo, blue),
+          _Step('Menunggu Verifikasi Owner', '', grey),
         ];
       case RequestStage.poSelesai:
-        return const [
-          _Step('Request Restock Diajukan', d, orange),
-          _Step('Request Disetujui Owner', d, pale),
-          _Step('PO Dibuat Purchasing', d, blue),
-          _Step('PO Disetujui Owner', d, green),
+        return [
+          _Step('Request Restock Diajukan', dAjukan, orange),
+          _Step('Request Disetujui Owner', dVerif, pale),
+          _Step('PO Dibuat Purchasing', dPo, blue),
+          _Step('PO Disetujui Owner', '', green),
         ];
       case RequestStage.requestDitolak:
-        return const [
-          _Step('Request Restock Diajukan', d, orange),
-          _Step('Request Ditolak Owner', d, red),
+        return [
+          _Step('Request Restock Diajukan', dAjukan, orange),
+          _Step('Request Ditolak Owner', dVerif, red),
         ];
       case RequestStage.poDitolak:
-        return const [
-          _Step('Request Restock Diajukan', d, orange),
-          _Step('Request Disetujui Owner', d, pale),
-          _Step('PO Dibuat Purchasing', d, blue),
-          _Step('PO Ditolak Owner', d, red),
+        return [
+          _Step('Request Restock Diajukan', dAjukan, orange),
+          _Step('Request Disetujui Owner', dVerif, pale),
+          _Step('PO Dibuat Purchasing', dPo, blue),
+          _Step('PO Ditolak Owner', '', red),
         ];
     }
   }
 
-  List<_Product> get _products => _stage == RequestStage.diprosesPurchasing
-      ? _dummyProductsBuatPo
-      : _dummyProducts;
+  List<_Product> get _products => [
+    for (final it in _req?.items ?? const <RestockItem>[])
+      _Product(
+        it.bahan.nama,
+        it.teks,
+        tag: _stage == RequestStage.diprosesPurchasing
+            ? (PoService.instance.supplierUntuk(code, it.bahan.nama) != null
+            ? _PoTag.sudahPo
+            : _PoTag.belumPo)
+            : null,
+      ),
+  ];
 
   String? get _buttonLabel {
     switch (_stage) {
@@ -168,14 +175,35 @@ class DetailRequestPage extends StatelessWidget {
 
   void _onButtonTap(BuildContext context) {
     if (_stage == RequestStage.poSelesai) {
+      final po = PoService.instance.orders
+          .where((o) => o.requestCode == code)
+          .firstOrNull;
+      if (po == null) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('PO untuk request ini belum ditemukan')));
+        return;
+      }
       Navigator.push(
-          context, MaterialPageRoute(builder: (_) => const DetailPoPage()));
+          context, MaterialPageRoute(builder: (_) => DetailPoPage(po: po)));
     }
     if (_stage == RequestStage.diprosesPurchasing) {
       Navigator.push(
         context,
         MaterialPageRoute(
-            builder: (_) => BuatPoPage.dariRequest(requestCode: code)),
+            builder: (_) => BuatPoPage.dariRequest(
+              requestCode: code,
+              items: [
+                for (final it in _req?.items ?? const <RestockItem>[])
+                  BuatPoItem(
+                    ingredientId: it.bahan.id,
+                    name: it.bahan.nama,
+                    qty: it.jumlah,
+                    unit: it.bahan.satuan,
+                    sudahPo: PoService.instance.supplierUntuk(code, it.bahan.nama) != null,
+                    supplier: PoService.instance.supplierUntuk(code, it.bahan.nama),
+                  ),
+              ],
+            )),
       );
     }
   }
@@ -197,8 +225,8 @@ class DetailRequestPage extends StatelessWidget {
                 children: [
                   _RequestHeader(
                     code: code,
-                    date: date,
-                    requestedBy: requestedBy,
+                    date: date.isNotEmpty ? date : (_req == null ? '' : poWaktu(_req!.waktu)),
+                    requestedBy: requestedBy.isNotEmpty ? requestedBy : (_req?.diajukanOleh ?? ''),
                     status: _badge,
                   ),
                   const SizedBox(height: 22),
@@ -207,12 +235,13 @@ class DetailRequestPage extends StatelessWidget {
                   _Timeline(steps: _steps),
                   if (_isRejected) ...[
                     const SizedBox(height: 14),
-                    _RejectBox(reason: rejectReason ?? 'Masih Banyak Stok'),
+                    _RejectBox(reason: rejectReason ?? _req?.alasanTolak ?? '-'),
                   ],
                   const SizedBox(height: 22),
                   const _SectionTitle('Daftar Produk'),
                   const SizedBox(height: 12),
-                  const _NeededBefore(date: '27 November 2026'),
+                  _NeededBefore(
+                      date: _req == null ? '-' : formatTanggalPanjang(_req!.dibutuhkanSebelum)),
                   const SizedBox(height: 10),
                   for (final p in _products) ...[
                     _ProductRow(product: p),
@@ -445,7 +474,7 @@ class _TimelineItem extends StatelessWidget {
                 width: 14,
                 height: 14,
                 decoration:
-                    BoxDecoration(color: step.color, shape: BoxShape.circle),
+                BoxDecoration(color: step.color, shape: BoxShape.circle),
               ),
               if (nextColor != null)
                 Container(

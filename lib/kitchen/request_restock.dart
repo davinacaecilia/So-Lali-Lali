@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../kasir/kasir_theme.dart';
 import '../kasir/kasir_widgets.dart';
-import 'detail_request.dart';
+import 'riwayat_restock.dart';
 import 'kitchen_model.dart';
 import 'kitchen_widgets.dart';
 import 'pilih_bahan.dart';

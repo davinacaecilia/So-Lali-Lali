@@ -45,6 +45,9 @@ class _PurchasePageState extends State<PurchasePage> {
     // Request yang sudah di-ACC owner dan masih perlu dibuatkan PO (paling atas).
     final requests = filter == null
         ? KitchenStore.instance.requestUntukPO
+    // sembunyikan request yang semua itemnya sudah dibuatkan PO (tinggal menunggu Owner)
+        .where((r) => r.items.any((it) =>
+    PoService.instance.supplierUntuk(r.kode, it.bahan.nama) == null))
         .where((r) => r.kode.toLowerCase().contains(q))
         .toList()
         : <RestockRequest>[];
