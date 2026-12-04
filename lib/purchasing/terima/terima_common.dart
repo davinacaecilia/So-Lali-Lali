@@ -1,20 +1,39 @@
 import 'package:flutter/material.dart';
 
+import '../../models/purchase_order.dart' show PoStatus, PurchaseOrder;
+import '../../models/receipt_data.dart';
+import '../../services/receipt_service.dart';
 import '../partials/colors.dart';
 
-// ============================ MODEL (DUMMY) ============================
+// ============================ MODEL ============================
 enum TerimaStatus { menunggu, sebagian, selesai }
 
+/// 12 -> "12", 12.5 -> "12,5"
+String fmtQ(double v) =>
+    v == v.roundToDouble() ? v.toInt().toString() : v.toString().replaceAll('.', ',');
+
 class TerimaItem {
+  final String ingredientId;
   final String name;
-  final int ordered; // kg
-  int? received; // null = belum dicek
+  final String unit;
+  final double ordered; // jumlah di PO
+  final double already; // sudah diterima pada penerimaan sebelumnya
+  double? received; // jumlah pada sesi ini; null = belum dicek
   DateTime? expiry;
   String note;
 
-  TerimaItem(this.name, this.ordered, {this.received, this.expiry, this.note = ''});
+  TerimaItem(this.name, this.ordered,
+      {this.ingredientId = '',
+        this.unit = '',
+        this.already = 0,
+        this.received,
+        this.expiry,
+        this.note = ''});
 
-  bool get checked => received != null;
+  double get remaining => (ordered - already) < 0 ? 0 : ordered - already;
+  bool get complete => remaining <= 1e-6;
+  bool get checked => complete || received != null;
+  String get orderedText => '${fmtQ(ordered)} $unit';
 }
 
 class TerimaPo {
@@ -22,9 +41,41 @@ class TerimaPo {
   final TerimaStatus status;
   final String? receivedDate;
   final List<TerimaItem> items;
+  final PurchaseOrder po;
 
-  const TerimaPo(this.code, this.supplier, this.summary, this.status,
-      this.items, {this.receivedDate});
+  const TerimaPo(this.code, this.supplier, this.summary, this.status, this.items,
+      {this.receivedDate, required this.po});
+
+  int get lengkap => items.where((e) => e.complete).length;
+}
+
+/// PO (diproses/diterima) + riwayat penerimaannya -> model halaman Terima.
+TerimaPo terimaDariPo(PurchaseOrder po, List<PoReceipt> receipts) {
+  final sudah = <String, double>{};
+  for (final r in receipts) {
+    for (final l in r.items) {
+      final k = ReceiptService.kunci(l.ingredientId, l.name);
+      sudah[k] = (sudah[k] ?? 0) + l.received;
+    }
+  }
+  final status = po.status == PoStatus.diterima
+      ? TerimaStatus.selesai
+      : (receipts.isEmpty ? TerimaStatus.menunggu : TerimaStatus.sebagian);
+  return TerimaPo(
+    po.code,
+    po.supplier,
+    po.summary,
+    status,
+    [
+      for (final l in po.items)
+        TerimaItem(l.name, l.qty,
+            ingredientId: l.ingredientId,
+            unit: l.unit,
+            already: sudah[ReceiptService.kunci(l.ingredientId, l.name)] ?? 0),
+    ],
+    receivedDate: po.receivedAt == null ? null : fmtDate(po.receivedAt!),
+    po: po,
+  );
 }
 
 const _bulan = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
@@ -35,10 +86,10 @@ TextStyle ts(double size, FontWeight w, Color c, {double? h}) =>
     TextStyle(fontFamily: kFont, fontSize: size, fontWeight: w, color: c, height: h);
 
 BoxDecoration cardDeco({Color color = Colors.white}) => BoxDecoration(
-      color: color,
-      borderRadius: BorderRadius.circular(8),
-      border: Border.all(color: AppColors.cardBorder, width: 1),
-    );
+  color: color,
+  borderRadius: BorderRadius.circular(8),
+  border: Border.all(color: AppColors.cardBorder, width: 1),
+);
 
 // ============================ WIDGETS ============================
 class TerimaTopBar extends StatelessWidget {
@@ -96,10 +147,10 @@ class TBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
-        decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(6)),
-        child: Text(label, style: ts(11, FontWeight.w500, fg)),
-      );
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+    decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(6)),
+    child: Text(label, style: ts(11, FontWeight.w500, fg)),
+  );
 }
 
 class TButton extends StatelessWidget {
@@ -128,8 +179,8 @@ class TButton extends StatelessWidget {
           alignment: Alignment.center,
           decoration: outlined
               ? BoxDecoration(
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: AppColors.primary))
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: AppColors.primary))
               : null,
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -153,22 +204,22 @@ class TWarnBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        width: double.infinity,
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: AppColors.cardWarnBg,
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: AppColors.cardWarnBorder),
-        ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Icon(Icons.info_outline, size: 18, color: AppColors.menungguText),
-            const SizedBox(width: 8),
-            Expanded(child: Text(text, style: ts(12, FontWeight.w400, AppColors.menungguText, h: 1.4))),
-          ],
-        ),
-      );
+    width: double.infinity,
+    padding: const EdgeInsets.all(14),
+    decoration: BoxDecoration(
+      color: AppColors.cardWarnBg,
+      borderRadius: BorderRadius.circular(8),
+      border: Border.all(color: AppColors.cardWarnBorder),
+    ),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Icon(Icons.info_outline, size: 18, color: AppColors.menungguText),
+        const SizedBox(width: 8),
+        Expanded(child: Text(text, style: ts(12, FontWeight.w400, AppColors.menungguText, h: 1.4))),
+      ],
+    ),
+  );
 }
 
 class TItemTile extends StatelessWidget {
@@ -177,29 +228,29 @@ class TItemTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Row(
+    children: [
+      Container(
+        width: 40,
+        height: 40,
+        decoration: BoxDecoration(color: AppColors.iconTile, borderRadius: BorderRadius.circular(8)),
+        child: const Icon(Icons.inventory_2, color: AppColors.iconBrown, size: 22),
+      ),
+      const SizedBox(width: 12),
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(color: AppColors.iconTile, borderRadius: BorderRadius.circular(8)),
-            child: const Icon(Icons.inventory_2, color: AppColors.iconBrown, size: 22),
-          ),
-          const SizedBox(width: 12),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(name, style: ts(14, FontWeight.w600, AppColors.brownDark, h: 1.3)),
-              Text(sub, style: ts(11, FontWeight.w400, AppColors.subText)),
-            ],
-          ),
+          Text(name, style: ts(14, FontWeight.w600, AppColors.brownDark, h: 1.3)),
+          Text(sub, style: ts(11, FontWeight.w400, AppColors.subText)),
         ],
-      );
+      ),
+    ],
+  );
 }
 
 Widget sectionTitle(String t) => Container(
-      width: double.infinity,
-      padding: const EdgeInsets.only(bottom: 8),
-      decoration: const BoxDecoration(
-          border: Border(bottom: BorderSide(color: AppColors.divider))),
-      child: Text(t, style: ts(15, FontWeight.w600, AppColors.primary)),
-    );
+  width: double.infinity,
+  padding: const EdgeInsets.only(bottom: 8),
+  decoration: const BoxDecoration(
+      border: Border(bottom: BorderSide(color: AppColors.divider))),
+  child: Text(t, style: ts(15, FontWeight.w600, AppColors.primary)),
+);
