@@ -137,6 +137,16 @@ class OpnameSession {
   int get selisihCount =>
       items.where((e) => e.isCounted && e.diff != 0).length;
 
+  static const _hariIndo = [
+    'Senin',
+    'Selasa',
+    'Rabu',
+    'Kamis',
+    'Jumat',
+    'Sabtu',
+    'Minggu',
+  ];
+
   static const _bulanSingkat = [
     'Jan',
     'Feb',
@@ -161,9 +171,11 @@ class OpnameSession {
   String get submittedTimeLabel {
     final dt = submittedAt;
     if (dt == null) return '';
+    final hari = _hariIndo[dt.weekday - 1];
+    final tgl = '${dt.day} ${_bulanSingkat[dt.month - 1]}';
     final hh = dt.hour.toString().padLeft(2, '0');
     final mm = dt.minute.toString().padLeft(2, '0');
-    return '$hh:$mm WIB';
+    return '$hari, $tgl · $hh:$mm WIB';
   }
 
   String? get statusNote {

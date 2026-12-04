@@ -180,8 +180,8 @@ class _OpnameDetailBodyState extends State<OpnameDetailBody> {
                   child: _StatCard(
                     label: 'Selisih',
                     value: s.selisihCount,
-                    bg: const Color(0xFFFEE2E2),
-                    fg: const Color(0xFFC62828),
+                    bg: const Color(0xFFE3EEFD),
+                    fg: const Color(0xFF2F5FD0),
                     selected: !_showSesuai,
                     onTap: () => setState(() => _showSesuai = false),
                   ),
@@ -197,7 +197,7 @@ class _OpnameDetailBodyState extends State<OpnameDetailBody> {
               style: const TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w700,
-                color: Color(0xFF3E2723),
+                color: Color(0xFF2F5FD0),
               ),
             ),
             const SizedBox(height: 10),
@@ -228,7 +228,7 @@ class _OpnameDetailBodyState extends State<OpnameDetailBody> {
               Container(
                 padding: const EdgeInsets.all(4),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF3ECE2),
+                  color: const Color(0xFFE3EEFD),
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Row(
@@ -414,7 +414,7 @@ class _SegmentTab extends StatelessWidget {
           height: 36,
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: active ? const Color(0xFF4A2E14) : Colors.transparent,
+            color: active ? const Color(0xFF2F5FD0) : Colors.transparent,
             borderRadius: BorderRadius.circular(8),
           ),
           child: Text(
@@ -422,7 +422,7 @@ class _SegmentTab extends StatelessWidget {
             style: TextStyle(
               fontSize: 12.5,
               fontWeight: FontWeight.w600,
-              color: active ? Colors.white : const Color(0xFF6B5B4D),
+              color: active ? Colors.white : const Color(0xFF3A5482),
             ),
           ),
         ),
