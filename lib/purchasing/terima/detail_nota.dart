@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 
+import '../../models/receipt_data.dart';
+import '../../services/receipt_service.dart';
 import '../partials/colors.dart';
 import 'terima_common.dart';
 
-// ============================ DATA (DUMMY) ============================
+// ============================ MODEL ============================
 class _NotaLine {
   final String name, exp, qty;
   final String? shortage; // null = sesuai
@@ -13,22 +15,15 @@ class _NotaLine {
 class _Nota {
   final String title;
   final List<_NotaLine> lines;
-  const _Nota(this.title, this.lines);
+  final String subtitle;
+  final String photoUrl;
+  const _Nota(this.title, this.lines, this.subtitle, this.photoUrl);
 }
-
-const _dummyNota = [
-  _Nota('Penerimaan 01', [
-    _NotaLine('Biji Kopi Arabika', 'Exp. 20 Nov 2026', '+2 kg', 'Kurang 2 kg'),
-    _NotaLine('Biji Kopi Arabika', 'Exp. 20 Nov 2026', '+2 kg'),
-  ]),
-  _Nota('Penerimaan 02', [
-    _NotaLine('Biji Kopi Arabika', 'Exp. 20 Nov 2026', '+2 kg'),
-  ]),
-];
 
 // ============================ PAGE ============================
 class DetailNotaPage extends StatelessWidget {
-  const DetailNotaPage({super.key});
+  final String poCode;
+  const DetailNotaPage({super.key, required this.poCode});
 
   @override
   Widget build(BuildContext context) {
@@ -38,16 +33,43 @@ class DetailNotaPage extends StatelessWidget {
         children: [
           const TerimaTopBar(title: 'Detail Nota'),
           Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(25, 22, 25, 24),
-              child: Column(
-                children: [
-                  for (final n in _dummyNota) ...[
-                    _NotaCard(nota: n),
-                    const SizedBox(height: 14),
-                  ],
-                ],
-              ),
+            child: ListenableBuilder(
+              listenable: ReceiptService.instance,
+              builder: (context, _) {
+                final list = ReceiptService.instance.of(poCode);
+                if (list.isEmpty) {
+                  return Center(
+                      child: Text('Belum ada penerimaan',
+                          style: ts(13, FontWeight.w400, AppColors.subText)));
+                }
+                // Kekurangan dihitung kumulatif terhadap jumlah di PO.
+                final kumulatif = <String, double>{};
+                final cards = <Widget>[];
+                for (final r in list) {
+                  final lines = <_NotaLine>[];
+                  for (final l in r.items) {
+                    final k = ReceiptService.kunci(l.ingredientId, l.name);
+                    final cum = (kumulatif[k] ?? 0) + l.received;
+                    kumulatif[k] = cum;
+                    final kurang = l.ordered - cum;
+                    lines.add(_NotaLine(
+                      l.name,
+                      'Exp. ${fmtDate(l.expiry)}',
+                      '+${fmtQ(l.received)} ${l.unit}',
+                      kurang > 1e-6 ? 'Kurang ${fmtQ(kurang)} ${l.unit}' : null,
+                    ));
+                  }
+                  cards.add(_NotaCard(
+                    nota: _Nota('Penerimaan ${r.number.toString().padLeft(2, '0')}', lines,
+                        '${r.items.length} item · ${fmtDate(r.createdAt)}', r.photoUrl),
+                  ));
+                  cards.add(const SizedBox(height: 14));
+                }
+                return SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(25, 22, 25, 24),
+                  child: Column(children: cards),
+                );
+              },
             ),
           ),
         ],
@@ -75,26 +97,34 @@ class _NotaCard extends StatelessWidget {
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(nota.title, style: ts(16, FontWeight.w600, AppColors.brown)),
-                  Text('1 item · Rp 90.000', style: ts(12, FontWeight.w400, AppColors.subText)),
+                  Text(nota.subtitle, style: ts(12, FontWeight.w400, AppColors.subText)),
                 ]),
               ),
               OutlinedButton.icon(
-                // TODO FE: ganti placeholder dengan foto nota asli
                 onPressed: () => showDialog(
                   context: context,
                   builder: (_) => Dialog(
                     backgroundColor: Colors.white,
                     surfaceTintColor: Colors.transparent,
-                    child: Container(
-                      height: 320,
-                      alignment: Alignment.center,
-                      child: Column(mainAxisSize: MainAxisSize.min, children: [
-                        const Icon(Icons.receipt_long_outlined,
-                            size: 56, color: AppColors.iconBrown),
-                        const SizedBox(height: 8),
-                        Text('Foto nota belum tersedia',
-                            style: ts(12, FontWeight.w500, AppColors.subText)),
-                      ]),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxHeight: 480),
+                      child: nota.photoUrl.isEmpty
+                          ? SizedBox(
+                          height: 200,
+                          child: Center(
+                              child: Text('Foto nota belum tersedia',
+                                  style: ts(12, FontWeight.w500, AppColors.subText))))
+                          : InteractiveViewer(
+                        child: Image.network(
+                          nota.photoUrl,
+                          fit: BoxFit.contain,
+                          errorBuilder: (_, __, ___) => SizedBox(
+                              height: 200,
+                              child: Center(
+                                  child: Text('Foto nota gagal dimuat',
+                                      style: ts(12, FontWeight.w500, AppColors.subText)))),
+                        ),
+                      ),
                     ),
                   ),
                 ),

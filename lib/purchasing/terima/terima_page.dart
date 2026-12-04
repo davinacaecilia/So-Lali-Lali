@@ -3,22 +3,12 @@ import 'package:flutter/material.dart';
 import '../partials/colors.dart';
 import '../partials/header.dart';
 import '../partials/navbar.dart';
+import '../../models/purchase_order.dart' show PoStatus;
+import '../../services/po_service.dart';
+import '../../services/receipt_service.dart';
 import 'detail_nota.dart';
 import 'detail_terima.dart';
 import 'terima_common.dart';
-
-// ============================ DATA (DUMMY) ============================
-List<TerimaItem> _items(int? a, int? b) => [
-      TerimaItem('Biji Kopi Arabika', 2, received: a, expiry: a == null ? null : DateTime(2026, 11, 20)),
-      TerimaItem('Biji Kopi Arabika', 2, received: b, expiry: b == null ? null : DateTime(2026, 11, 20)),
-    ];
-
-final List<TerimaPo> _dummy = [
-  TerimaPo('PO-0016', 'PT Abdi Jaya', '1 item · Rp 90.000', TerimaStatus.menunggu, _items(null, null)),
-  TerimaPo('PO-0016', 'PT Abdi Jaya', '1 item · Rp 90.000', TerimaStatus.sebagian, _items(null, 2)),
-  TerimaPo('PO-0016', 'PT Abdi Jaya', '1 item · Rp 90.000', TerimaStatus.selesai, _items(2, 2),
-      receivedDate: '14 November 2026'),
-];
 
 const _filters = <MapEntry<String, TerimaStatus?>>[
   MapEntry('Semua', null),
@@ -37,11 +27,28 @@ class TerimaPage extends StatefulWidget {
 
 class _TerimaPageState extends State<TerimaPage> {
   int _sel = 0;
+  String _query = '';
 
   @override
   Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: Listenable.merge([PoService.instance, ReceiptService.instance]),
+      builder: (context, _) => _body(context),
+    );
+  }
+
+  Widget _body(BuildContext context) {
     final f = _filters[_sel].value;
-    final list = f == null ? _dummy : _dummy.where((e) => e.status == f).toList();
+    // PO yang sudah disetujui Owner (diproses) menunggu diterima; diterima = selesai.
+    final all = [
+      for (final o in PoService.instance.orders)
+        if (o.status == PoStatus.diproses || o.status == PoStatus.diterima)
+          terimaDariPo(o, ReceiptService.instance.of(o.code)),
+    ];
+    final list = all
+        .where((e) => f == null || e.status == f)
+        .where((e) => e.code.toLowerCase().contains(_query.toLowerCase()))
+        .toList();
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -53,10 +60,16 @@ class _TerimaPageState extends State<TerimaPage> {
               padding: const EdgeInsets.fromLTRB(25, 24, 25, 24),
               child: Column(
                 children: [
-                  const _Search(),
+                  _Search(onChanged: (v) => setState(() => _query = v)),
                   const SizedBox(height: 12),
                   _Chips(selected: _sel, onChanged: (i) => setState(() => _sel = i)),
                   const SizedBox(height: 14),
+                  if (list.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 40),
+                      child: Text('Belum ada PO yang perlu diterima',
+                          style: ts(13, FontWeight.w400, AppColors.subText)),
+                    ),
                   for (final po in list) ...[
                     _PoCard(po: po),
                     const SizedBox(height: 14),
@@ -73,35 +86,37 @@ class _TerimaPageState extends State<TerimaPage> {
 }
 
 class _Search extends StatelessWidget {
-  const _Search();
+  final ValueChanged<String>? onChanged;
+  const _Search({this.onChanged});
 
   @override
   Widget build(BuildContext context) => Container(
-        height: 44,
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        decoration: BoxDecoration(
-          color: AppColors.cardWarnBg,
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: AppColors.cardWarnBorder),
-        ),
-        child: Row(
-          children: [
-            const Icon(Icons.search, color: AppColors.iconBrown, size: 22),
-            const SizedBox(width: 8),
-            Expanded(
-              child: TextField(
-                style: ts(14, FontWeight.w400, AppColors.brownDark),
-                decoration: InputDecoration(
-                  isDense: true,
-                  border: InputBorder.none,
-                  hintText: 'Cari nomor PO',
-                  hintStyle: ts(14, FontWeight.w400, AppColors.subText.withOpacity(0.7)),
-                ),
-              ),
+    height: 44,
+    padding: const EdgeInsets.symmetric(horizontal: 12),
+    decoration: BoxDecoration(
+      color: AppColors.cardWarnBg,
+      borderRadius: BorderRadius.circular(8),
+      border: Border.all(color: AppColors.cardWarnBorder),
+    ),
+    child: Row(
+      children: [
+        const Icon(Icons.search, color: AppColors.iconBrown, size: 22),
+        const SizedBox(width: 8),
+        Expanded(
+          child: TextField(
+            onChanged: onChanged,
+            style: ts(14, FontWeight.w400, AppColors.brownDark),
+            decoration: InputDecoration(
+              isDense: true,
+              border: InputBorder.none,
+              hintText: 'Cari nomor PO',
+              hintStyle: ts(14, FontWeight.w400, AppColors.subText.withOpacity(0.7)),
             ),
-          ],
+          ),
         ),
-      );
+      ],
+    ),
+  );
 }
 
 class _Chips extends StatelessWidget {
@@ -111,29 +126,29 @@ class _Chips extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SizedBox(
-        height: 34,
-        child: ListView.separated(
-          scrollDirection: Axis.horizontal,
-          itemCount: _filters.length,
-          separatorBuilder: (_, __) => const SizedBox(width: 6),
-          itemBuilder: (_, i) {
-            final active = i == selected;
-            return GestureDetector(
-              onTap: () => onChanged(i),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: active ? AppColors.primary : AppColors.filterItemBg,
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: Text(_filters[i].key,
-                    style: ts(14, FontWeight.w600, active ? Colors.white : AppColors.brown)),
-              ),
-            );
-          },
-        ),
-      );
+    height: 34,
+    child: ListView.separated(
+      scrollDirection: Axis.horizontal,
+      itemCount: _filters.length,
+      separatorBuilder: (_, __) => const SizedBox(width: 6),
+      itemBuilder: (_, i) {
+        final active = i == selected;
+        return GestureDetector(
+          onTap: () => onChanged(i),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: active ? AppColors.primary : AppColors.filterItemBg,
+              borderRadius: BorderRadius.circular(6),
+            ),
+            child: Text(_filters[i].key,
+                style: ts(14, FontWeight.w600, active ? Colors.white : AppColors.brown)),
+          ),
+        );
+      },
+    ),
+  );
 }
 
 class _PoCard extends StatelessWidget {
@@ -142,7 +157,7 @@ class _PoCard extends StatelessWidget {
 
   void _open(BuildContext c) {
     if (po.status == TerimaStatus.selesai) {
-      Navigator.push(c, MaterialPageRoute(builder: (_) => const DetailNotaPage()));
+      Navigator.push(c, MaterialPageRoute(builder: (_) => DetailNotaPage(poCode: po.code)));
     } else {
       Navigator.push(c, MaterialPageRoute(builder: (_) => DetailTerimaPage(po: po)));
     }
@@ -177,7 +192,7 @@ class _PoCard extends StatelessWidget {
                 children: [
                   Expanded(child: Text(po.summary, style: ts(12, FontWeight.w400, AppColors.subText))),
                   if (po.status == TerimaStatus.sebagian)
-                    Text('1 dari 2 item\nsudah diterima lengkap',
+                    Text('${po.lengkap} dari ${po.items.length} item\nsudah diterima lengkap',
                         textAlign: TextAlign.right, style: ts(10, FontWeight.w400, AppColors.subText))
                   else if (done)
                     Column(crossAxisAlignment: CrossAxisAlignment.end, children: [

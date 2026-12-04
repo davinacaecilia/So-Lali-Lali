@@ -17,13 +17,15 @@ class DetailTerimaPage extends StatefulWidget {
 class _DetailTerimaPageState extends State<DetailTerimaPage> {
   List<TerimaItem> get _items => widget.po.items;
   int get _checked => _items.where((e) => e.checked).length;
+  int get _sesi => _items.where((e) => e.received != null).length;
 
   TerimaStatus get _status => _checked == 0
       ? TerimaStatus.menunggu
       : (_checked == _items.length ? TerimaStatus.selesai : TerimaStatus.sebagian);
 
   Future<void> _tapItem(TerimaItem it) async {
-    if (it.checked) {
+    if (it.complete && it.received == null) return; // sudah lengkap di penerimaan sebelumnya
+    if (it.received != null) {
       showItemDetailSheet(context, it);
       return;
     }
@@ -45,7 +47,7 @@ class _DetailTerimaPageState extends State<DetailTerimaPage> {
               child: Column(
                 children: [
                   _summaryCard(),
-                  if (_checked > 0) ...[
+                  if (widget.po.status != TerimaStatus.menunggu) ...[
                     const SizedBox(height: 12),
                     _detailRow(),
                   ],
@@ -68,11 +70,11 @@ class _DetailTerimaPageState extends State<DetailTerimaPage> {
             child: TButton(
               'Konfirmasi Penerimaan',
               arrow: true,
-              onTap: _checked == 0
+              onTap: _sesi == 0
                   ? null
                   : () => Navigator.push(
-                      context,
-                      MaterialPageRoute(builder: (_) => KonfirmasiTerimaPage(po: widget.po))),
+                  context,
+                  MaterialPageRoute(builder: (_) => KonfirmasiTerimaPage(po: widget.po))),
             ),
           ),
         ],
@@ -113,25 +115,25 @@ class _DetailTerimaPageState extends State<DetailTerimaPage> {
   }
 
   Widget _detailRow() => Material(
-        color: AppColors.cardWarnBg,
-        borderRadius: BorderRadius.circular(8),
-        child: InkWell(
-          onTap: () => Navigator.push(
-              context, MaterialPageRoute(builder: (_) => const DetailNotaPage())),
+    color: AppColors.cardWarnBg,
+    borderRadius: BorderRadius.circular(8),
+    child: InkWell(
+      onTap: () => Navigator.push(
+          context, MaterialPageRoute(builder: (_) => DetailNotaPage(poCode: widget.po.code))),
+      borderRadius: BorderRadius.circular(8),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(8),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: AppColors.cardWarnBorder),
-            ),
-            child: Row(children: [
-              Expanded(child: Text('Lihat Detail Penerimaan', style: ts(12, FontWeight.w500, AppColors.brown))),
-              const Icon(Icons.chevron_right, size: 18, color: AppColors.brown),
-            ]),
-          ),
+          border: Border.all(color: AppColors.cardWarnBorder),
         ),
-      );
+        child: Row(children: [
+          Expanded(child: Text('Lihat Detail Penerimaan', style: ts(12, FontWeight.w500, AppColors.brown))),
+          const Icon(Icons.chevron_right, size: 18, color: AppColors.brown),
+        ]),
+      ),
+    ),
+  );
 }
 
 class _ItemRow extends StatelessWidget {
@@ -141,25 +143,31 @@ class _ItemRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Material(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(8),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(8),
-          child: Container(
-            padding: const EdgeInsets.all(12),
-            decoration: cardDeco(),
-            child: Row(children: [
-              Expanded(child: TItemTile(name: item.name, sub: 'Dipesan ${item.ordered}kg')),
-              item.checked
-                  ? TBadge('Diterima ${item.received}kg', AppColors.disetujuiBg, AppColors.disetujuiText)
-                  : const TBadge('Belum Dicek', AppColors.ditolakBg, AppColors.ditolakText),
-              const SizedBox(width: 4),
-              const Icon(Icons.chevron_right, size: 18, color: AppColors.subText),
-            ]),
-          ),
-        ),
-      );
+    color: Colors.white,
+    borderRadius: BorderRadius.circular(8),
+    child: InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(8),
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: cardDeco(),
+        child: Row(children: [
+          Expanded(child: TItemTile(
+              name: item.name,
+              sub: item.already > 0
+                  ? 'Dipesan ${item.orderedText} · sudah ${fmtQ(item.already)}'
+                  : 'Dipesan ${item.orderedText}')),
+          item.received != null
+              ? TBadge('Diterima ${fmtQ(item.received!)} ${item.unit}', AppColors.disetujuiBg, AppColors.disetujuiText)
+              : item.complete
+              ? const TBadge('Sudah Lengkap', AppColors.disetujuiBg, AppColors.disetujuiText)
+              : const TBadge('Belum Dicek', AppColors.ditolakBg, AppColors.ditolakText),
+          const SizedBox(width: 4),
+          const Icon(Icons.chevron_right, size: 18, color: AppColors.subText),
+        ]),
+      ),
+    ),
+  );
 }
 
 // ============================ SHEET DETAIL ITEM ============================
@@ -193,10 +201,10 @@ void showItemDetailSheet(BuildContext context, TerimaItem it) {
           Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(color: AppColors.cardWarnBg, borderRadius: BorderRadius.circular(8)),
-            child: Row(children: [TItemTile(name: it.name, sub: 'Dipesan ${it.ordered}kg')]),
+            child: Row(children: [TItemTile(name: it.name, sub: 'Dipesan ${it.orderedText}')]),
           ),
           const SizedBox(height: 12),
-          _kv('Jumlah Diterima', '${it.received} kg', bold: true),
+          _kv('Jumlah Diterima', '${fmtQ(it.received ?? 0)} ${it.unit}', bold: true),
           _kv('Tanggal Kadaluwarsa', it.expiry == null ? '-' : fmtDate(it.expiry!), bold: true),
           _kv('Catatan', it.note.isEmpty ? '-' : it.note),
         ],
@@ -206,13 +214,13 @@ void showItemDetailSheet(BuildContext context, TerimaItem it) {
 }
 
 Widget _kv(String k, String v, {bool bold = false}) => Container(
-      padding: const EdgeInsets.symmetric(vertical: 10),
-      decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.divider))),
-      child: Row(children: [
-        Expanded(child: Text(k, style: ts(11, FontWeight.w400, AppColors.brown))),
-        Text(v, style: ts(11, bold ? FontWeight.w600 : FontWeight.w400, AppColors.brownDark)),
-      ]),
-    );
+  padding: const EdgeInsets.symmetric(vertical: 10),
+  decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.divider))),
+  child: Row(children: [
+    Expanded(child: Text(k, style: ts(11, FontWeight.w400, AppColors.brown))),
+    Text(v, style: ts(11, bold ? FontWeight.w600 : FontWeight.w400, AppColors.brownDark)),
+  ]),
+);
 
 // ============================ INPUT ITEM ============================
 class InputItemPage extends StatefulWidget {
@@ -224,7 +232,7 @@ class InputItemPage extends StatefulWidget {
 }
 
 class _InputItemPageState extends State<InputItemPage> {
-  late final TextEditingController _qty = TextEditingController(text: '${widget.item.ordered}');
+  late final TextEditingController _qty = TextEditingController(text: fmtQ(widget.item.remaining));
   final _note = TextEditingController();
   DateTime _date = DateTime.now().add(const Duration(days: 180));
 
@@ -235,9 +243,11 @@ class _InputItemPageState extends State<InputItemPage> {
     super.dispose();
   }
 
+  double get _nilai => double.tryParse(_qty.text.trim().replaceAll(',', '.')) ?? 0;
+
   void _step(int d) {
-    final v = ((int.tryParse(_qty.text) ?? 0) + d).clamp(0, 9999);
-    setState(() => _qty.text = '$v');
+    final v = (_nilai + d).clamp(0, 99999).toDouble();
+    setState(() => _qty.text = fmtQ(v));
   }
 
   Future<void> _pickDate() async {
@@ -263,7 +273,7 @@ class _InputItemPageState extends State<InputItemPage> {
 
   void _save() {
     widget.item
-      ..received = int.tryParse(_qty.text) ?? 0
+      ..received = _nilai
       ..expiry = _date
       ..note = _note.text;
     Navigator.pop(context, true);
@@ -284,7 +294,7 @@ class _InputItemPageState extends State<InputItemPage> {
                     width: double.infinity,
                     color: AppColors.cardWarnBg,
                     padding: const EdgeInsets.symmetric(horizontal: 25, vertical: 12),
-                    child: TItemTile(name: widget.item.name, sub: 'Dipesan ${widget.item.ordered}kg'),
+                    child: TItemTile(name: widget.item.name, sub: 'Dipesan ${widget.item.orderedText}'),
                   ),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(25, 18, 25, 24),
@@ -304,14 +314,14 @@ class _InputItemPageState extends State<InputItemPage> {
                                   child: TextField(
                                     controller: _qty,
                                     textAlign: TextAlign.center,
-                                    keyboardType: TextInputType.number,
+                                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
                                     style: ts(16, FontWeight.w600, AppColors.brownDark),
                                     decoration: const InputDecoration(
                                         isDense: true, border: InputBorder.none, constraints: BoxConstraints(minWidth: 24)),
                                   ),
                                 ),
                                 const SizedBox(width: 4),
-                                Text('kg', style: ts(11, FontWeight.w400, AppColors.subText)),
+                                Text(widget.item.unit, style: ts(11, FontWeight.w400, AppColors.subText)),
                               ]),
                             ),
                           ),
@@ -373,13 +383,13 @@ class _InputItemPageState extends State<InputItemPage> {
   }
 
   Widget _label(String t, {bool required = false, bool optional = false}) => Padding(
-        padding: const EdgeInsets.only(bottom: 6),
-        child: Row(children: [
-          Expanded(child: Text(t, style: ts(12, FontWeight.w600, AppColors.brownDark))),
-          if (required) Text('*Wajib', style: ts(10, FontWeight.w500, AppColors.red)),
-          if (optional) Text('Opsional', style: ts(10, FontWeight.w400, AppColors.subText)),
-        ]),
-      );
+    padding: const EdgeInsets.only(bottom: 6),
+    child: Row(children: [
+      Expanded(child: Text(t, style: ts(12, FontWeight.w600, AppColors.brownDark))),
+      if (required) Text('*Wajib', style: ts(10, FontWeight.w500, AppColors.red)),
+      if (optional) Text('Opsional', style: ts(10, FontWeight.w400, AppColors.subText)),
+    ]),
+  );
 }
 
 class _StepBtn extends StatelessWidget {
@@ -389,13 +399,13 @@ class _StepBtn extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(8),
-        child: Container(
-          width: 44, height: 44,
-          alignment: Alignment.center,
-          decoration: cardDeco(),
-          child: Text(s, style: ts(18, FontWeight.w600, AppColors.brown)),
-        ),
-      );
+    onTap: onTap,
+    borderRadius: BorderRadius.circular(8),
+    child: Container(
+      width: 44, height: 44,
+      alignment: Alignment.center,
+      decoration: cardDeco(),
+      child: Text(s, style: ts(18, FontWeight.w600, AppColors.brown)),
+    ),
+  );
 }
