@@ -5,9 +5,11 @@ import '../partials/colors.dart';
 import '../partials/header.dart';
 import '../../kitchen/kitchen_model.dart' show KitchenStore, RestockRequest, RestockStatus;
 import '../../models/opname_data.dart';
+import '../../models/purchase_order.dart' show PoStatus, PurchaseOrder;
 import '../../models/transaction_data.dart';
 import '../../models/waste_data.dart';
 import '../../services/opname_service.dart';
+import '../../services/po_service.dart';
 import '../../services/transaction_history_service.dart';
 import '../../services/waste_service.dart';
 import 'aktivitas_common.dart';
@@ -98,29 +100,27 @@ class _AktivitasPageState extends State<AktivitasPage> {
     stream: OpnameService.instance.watchAll(),
     builder: (context, opSnap) => StreamBuilder<List<WasteItem>>(
       stream: WasteService.instance.watchAll(),
-      builder: (context, wasteSnap) => ListenableBuilder(
-        listenable: Listenable.merge([KitchenStore.instance, PoService.instance]),
       builder: (context, wasteSnap) => StreamBuilder<List<TransactionData>>(
         stream: TransactionHistoryService.instance.watchAll(),
         builder: (context, trxSnap) => ListenableBuilder(
-        listenable: KitchenStore.instance,
-        builder: (context, _) => _body(
-          context,
-          opSnap.data ?? const <OpnameSession>[],
-          wasteSnap.data ?? const <WasteItem>[],
-          trxSnap.data ?? const <TransactionData>[],
+          listenable: Listenable.merge([KitchenStore.instance, PoService.instance]),
+          builder: (context, _) => _body(
+            context,
+            opSnap.data ?? const <OpnameSession>[],
+            wasteSnap.data ?? const <WasteItem>[],
+            trxSnap.data ?? const <TransactionData>[],
+          ),
         ),
       ),
     ),
-  ),
-);
+  );
 
   Widget _body(
-    BuildContext context,
-    List<OpnameSession> opnames,
-    List<WasteItem> wastes,
-    List<TransactionData> trxs,
-  ) {
+      BuildContext context,
+      List<OpnameSession> opnames,
+      List<WasteItem> wastes,
+      List<TransactionData> trxs,
+      ) {
     final semua = KitchenStore.instance.requests;
     // Request yang perlu persetujuan owner (paling atas), sisanya jadi riwayat.
     final pendingReq = semua.where((r) => r.status == RestockStatus.menunggu).toList();
@@ -147,28 +147,23 @@ class _AktivitasPageState extends State<AktivitasPage> {
         ? riwayatReq.map(akDariRequest).toList()
         : _t == 2
         ? riwayatOp.map(akDariOpnameSession).toList()
+        : _t == 3
+        ? trxs.map(akDariTransaksi).toList()
         : _t == 5
         ? wastes.map(akDariWaste).toList()
         : _data(_t);
-    if (_filter.isNotEmpty) list = list.where((e) => _filter.contains(akLabel(e.status))).toList();
-            ? riwayatOp.map(akDariOpnameSession).toList()
-            : _t == 3
-              ? trxs.map(akDariTransaksi).toList()
-                  : _t == 5
-                ? wastes.map(akDariWaste).toList()
-                : _data(_t);
     if (_filter.status.isNotEmpty) {
-        list = list.where((e) => _filter.status.contains(akLabel(e.status))).toList();
-      }
-      final range = _filter.range;
-      if (range != null) {
-        final mulai = DateTime(range.start.year, range.start.month, range.start.day);
-        final akhir = DateTime(range.end.year, range.end.month, range.end.day + 1);
-        list = list.where((e) {
-          final w = _waktuItem(e);
-    return w == null || (!w.isBefore(mulai) && w.isBefore(akhir));
-  }).toList();
-}
+      list = list.where((e) => _filter.status.contains(akLabel(e.status))).toList();
+    }
+    final range = _filter.range;
+    if (range != null) {
+      final mulai = DateTime(range.start.year, range.start.month, range.start.day);
+      final akhir = DateTime(range.end.year, range.end.month, range.end.day + 1);
+      list = list.where((e) {
+        final w = _waktuItem(e);
+        return w == null || (!w.isBefore(mulai) && w.isBefore(akhir));
+      }).toList();
+    }
     if (_t == 4 && _terimaChip > 0) {
       list = list.where((e) => e.status == (_terimaChip == 1 ? AkStatus.sebagian : AkStatus.selesai)).toList();
     }
@@ -276,9 +271,9 @@ class _AktivitasPageState extends State<AktivitasPage> {
                   opnames: _t == 2 ? pendingOp : null,
                 ),
               if (!(_t == 3 && list.isNotEmpty)) ...[
-              Text(_t == 2 ? 'Riwayat Opname' : 'Hari Ini',
-                  style: ak(17, FontWeight.w700, AppColors.textDark)),
-              const SizedBox(height: 10),
+                Text(_t == 2 ? 'Riwayat Opname' : 'Hari Ini',
+                    style: ak(17, FontWeight.w700, AppColors.textDark)),
+                const SizedBox(height: 10),
               ],
               if (list.isEmpty)
                 Padding(
@@ -307,6 +302,7 @@ class _AktivitasPageState extends State<AktivitasPage> {
 DateTime? _waktuItem(AkItem it) {
   final r = it.ref;
   if (r is RestockRequest) return r.waktu;
+  if (r is PurchaseOrder) return r.createdAt;
   if (r is TransactionData) return r.createdAt;
   if (r is WasteItem) return r.createdAt;
   return null;
@@ -635,7 +631,7 @@ Future<AkFilter?> showFilterAktivitas(BuildContext context,
 }
 
 class _FilterSheet extends StatefulWidget {
-  final int type; 
+  final int type;
   final AkFilter selected;
   const _FilterSheet({required this.type, required this.selected});
 
@@ -808,7 +804,7 @@ class _FilterSheetState extends State<_FilterSheet> {
                 child: ElevatedButton.icon(
                   // TODO FE: terapkan juga filter tanggal & kategori
                   onPressed: () => Navigator.pop(
-    context, AkFilter(status: {..._sel}, range: _range, cat: _cat)),
+                      context, AkFilter(status: {..._sel}, range: _range, cat: _cat)),
                   icon: const Icon(Icons.check, size: 18, color: Colors.white),
                   label: Text('Terapkan Filter', style: ak(15, FontWeight.w700, Colors.white)),
                   style: ElevatedButton.styleFrom(
