@@ -4,6 +4,7 @@ import '../partials/colors.dart';
 import '../partials/status_badge.dart';
 import '../../kitchen/kitchen_model.dart' show KitchenStore, RestockRequest, RestockStatus;
 import '../../models/purchase_order.dart' show poWaktu;
+import '../../services/po_service.dart' show PoService;
 import 'detail_request.dart';
 
 /// Halaman Riwayat Request Restock - Staff Purchasing
@@ -31,7 +32,7 @@ class _RiwayatRestockPageState extends State<RiwayatRestockPage> {
   RiwayatFilter _filter = const RiwayatFilter();
 
   bool _cocok(RestockRequest r) {
-    if (_filter.statuses.isNotEmpty && !_filter.statuses.contains(_appStatus(r.status))) {
+    if (_filter.statuses.isNotEmpty && !_filter.statuses.contains(_appStatus(PoService.instance.statusEfektif(r)))) {
       return false;
     }
     final range = _filter.range;
@@ -48,7 +49,7 @@ class _RiwayatRestockPageState extends State<RiwayatRestockPage> {
     return Scaffold(
       backgroundColor: AppColors.background,
       body: ListenableBuilder(
-        listenable: KitchenStore.instance,
+        listenable: Listenable.merge([KitchenStore.instance, PoService.instance]),
         builder: (context, _) {
           final list = KitchenStore.instance.requests.where(_cocok).toList();
           return Column(
@@ -104,8 +105,9 @@ class _RiwayatRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final status = _appStatus(req.status);
-    final note = req.status == RestockStatus.selesai && req.poDibuat != null
+    final efektif = PoService.instance.statusEfektif(req);
+    final status = _appStatus(efektif);
+    final note = efektif == RestockStatus.selesai && req.poDibuat != null
         ? 'PO dibuat pada ${poWaktu(req.poDibuat!)}'
         : null;
     return Container(
