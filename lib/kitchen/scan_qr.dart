@@ -1,41 +1,55 @@
 import 'package:flutter/material.dart';
 
 import '../kasir/kasir_theme.dart';
+import '../models/opname_data.dart';
+import '../services/ingredient_service.dart' show ServiceException;
+import '../services/opname_service.dart';
 import 'detail_stock.dart';
-import 'kitchen_model.dart';
 
 /// Scan QR Bahan.
 /// CATATAN (backend): kamera/scan sungguhan butuh package (mis. mobile_scanner).
 /// Untuk preview, TAP area kamera = simulasi "bahan terdeteksi".
 class ScanQrPage extends StatefulWidget {
-  final OpnameSesi sesi;
-  const ScanQrPage({super.key, required this.sesi});
+  final String sessionId;
+  final List<OpnameLineItem> items;
+  const ScanQrPage({
+    super.key,
+    required this.sessionId,
+    required this.items,
+  });
 
   @override
   State<ScanQrPage> createState() => _ScanQrPageState();
 }
 
 class _ScanQrPageState extends State<ScanQrPage> {
-  final _store = KitchenStore.instance;
-  BahanStok? _terdeteksi;
+  OpnameLineItem? _terdeteksi;
   bool _flash = false;
 
   /// Simulasi hasil scan: ambil bahan pertama yang belum dihitung.
   void _simulasiScan() {
-    final belum = _store.bahan.where((b) => !widget.sesi.entries.containsKey(b.id)).toList();
-    setState(() => _terdeteksi = belum.isNotEmpty ? belum.first : _store.bahan.first);
+    if (widget.items.isEmpty) return;
+    final belum = widget.items.where((e) => !e.isCounted).toList();
+    setState(() => _terdeteksi = belum.isNotEmpty ? belum.first : widget.items.first);
   }
 
   Future<void> _berikutnya() async {
-    final b = _terdeteksi!;
-    final v = await showDetailStockSheet(
-      context,
-      bahan: b,
-      awal: widget.sesi.entries[b.id]?.fisik,
-    );
-    if (v != null && mounted) {
-      _store.simpanOpname(widget.sesi, b, v);
-      Navigator.pop(context); // kembali ke daftar input opname
+    final item = _terdeteksi!;
+    final baseQty = await showDetailStockSheet(context, item: item);
+    if (baseQty == null || !mounted) return;
+
+    try {
+      await OpnameService.instance.savePhysicalCount(
+        sessionId: widget.sessionId,
+        ingredientId: item.ingredientId,
+        physicalStock: baseQty,
+      );
+      if (mounted) Navigator.pop(context);
+    } on ServiceException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message)),
+      );
     }
   }
 
@@ -142,13 +156,13 @@ class _ScanQrPageState extends State<ScanQrPage> {
                   children: [
                     Text('Bahan terdeteksi', style: ks(13, c: KColors.rustDark)),
                     const SizedBox(height: 4),
-                    Text(b?.nama ?? 'Belum ada',
+                    Text(b?.name ?? 'Belum ada',
                         style: ks(20, w: FontWeight.w800, c: KColors.navy)),
                     const SizedBox(height: 2),
                     Text(
                       b == null
                           ? 'Mode preview: tap area kamera untuk simulasi scan'
-                          : 'Stok sistem: ${fmtQty(b.total)} ${satuanPendek(b.satuan)} · ${b.kategori}',
+                          : 'Stok sistem: ${b.formatQty(b.systemStock)} · ${b.category.label}',
                       style: ks(13, c: KColors.navy),
                     ),
                     const SizedBox(height: 22),

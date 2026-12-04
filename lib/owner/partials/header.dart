@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../auth/auth_widgets.dart';
 import 'colors.dart';
 
 class DashboardHeader extends StatelessWidget {
@@ -79,17 +80,23 @@ class DashboardHeader extends StatelessWidget {
               ),
               const SizedBox(width: 8),
               // Foto profil
-              ClipOval(
-                child: SizedBox(
-                  width: 46,
-                  height: 46,
-                  child: Image.asset(
-                    'assets/avatar.png',
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) => Container(
-                      color: AppColors.neutralBorder,
-                      child: const Icon(Icons.person,
-                          color: Colors.white, size: 28),
+              GestureDetector(
+                onTap: () => showProfileLogoutSheet(
+                  context,
+                  roleLabel: 'Owner',
+                ),
+                child: ClipOval(
+                  child: SizedBox(
+                    width: 46,
+                    height: 46,
+                    child: Image.asset(
+                      'assets/avatar.png',
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => Container(
+                        color: AppColors.neutralBorder,
+                        child: const Icon(Icons.person,
+                            color: Colors.white, size: 28),
+                      ),
                     ),
                   ),
                 ),

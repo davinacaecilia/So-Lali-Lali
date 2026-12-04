@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../auth/auth_widgets.dart';
 import 'colors.dart';
 
 void _infoSheet(BuildContext context, IconData icon, String title, String body) {
@@ -131,8 +132,7 @@ class AppHeader extends StatelessWidget {
           // Avatar
           InkWell(
             onTap: onAvatarTap ??
-                () => _infoSheet(
-                    context, Icons.person_outline, title, subtitle),
+                () => showProfileLogoutSheet(context, roleLabel: subtitle),
             customBorder: const CircleBorder(),
             child: ClipOval(
               child: SizedBox(

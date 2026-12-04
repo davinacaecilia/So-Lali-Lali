@@ -2,23 +2,47 @@ import 'package:flutter/material.dart';
 
 import '../kasir/kasir_theme.dart';
 import '../kasir/kasir_widgets.dart';
-import 'kitchen_model.dart';
+import '../models/opname_data.dart';
+import '../services/ingredient_service.dart' show ServiceException;
+import '../services/opname_service.dart';
 import 'opname_terkirim.dart';
 
 /// Review Hasil Opname + tombol Kirim (dengan dialog konfirmasi).
-class ReviewHasilOpnamePage extends StatelessWidget {
-  final OpnameSesi sesi;
-  const ReviewHasilOpnamePage({super.key, required this.sesi});
+class ReviewHasilOpnamePage extends StatefulWidget {
+  final String sessionId;
+  const ReviewHasilOpnamePage({super.key, required this.sessionId});
 
-  Future<void> _kirim(BuildContext context) async {
-    final ya = await _showKirimDialog(context, sesi.periodeTeks);
-    if (ya != true || !context.mounted) return;
-    KitchenStore.instance.kirimOpname(sesi);
-    Navigator.pushAndRemoveUntil(
-      context,
-      MaterialPageRoute(builder: (_) => OpnameTerkirimPage(sesi: sesi)),
-      (route) => route.isFirst,
-    );
+  @override
+  State<ReviewHasilOpnamePage> createState() => _ReviewHasilOpnamePageState();
+}
+
+class _ReviewHasilOpnamePageState extends State<ReviewHasilOpnamePage> {
+  bool _submitting = false;
+
+  Future<void> _kirim(OpnameSession session) async {
+    if (_submitting) return;
+    final ya = await _showKirimDialog(context, session.dateRangeLabel);
+    if (ya != true || !mounted) return;
+
+    setState(() => _submitting = true);
+    try {
+      await OpnameService.instance.submitOpname(session.id);
+      if (!mounted) return;
+      Navigator.pushAndRemoveUntil(
+        context,
+        MaterialPageRoute(
+          builder: (_) => OpnameTerkirimPage(sessionId: session.id),
+        ),
+        (route) => route.isFirst,
+      );
+    } on ServiceException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message)),
+      );
+    } finally {
+      if (mounted) setState(() => _submitting = false);
+    }
   }
 
   @override
@@ -28,15 +52,50 @@ class ReviewHasilOpnamePage extends StatelessWidget {
       body: Column(
         children: [
           const KasirTopBar(title: 'Review Hasil Opname'),
-          Expanded(child: HasilOpnameView(sesi: sesi)),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(25, 8, 25, 0),
-            child: SafeArea(
-              top: false,
-              child: Padding(
-                padding: const EdgeInsets.only(bottom: 16),
-                child: KButton(label: 'Kirim Hasil Opname', onPressed: () => _kirim(context)),
-              ),
+          Expanded(
+            child: StreamBuilder<OpnameSession?>(
+              stream: OpnameService.instance.watchOne(widget.sessionId),
+              builder: (context, snapshot) {
+                if (snapshot.connectionState == ConnectionState.waiting &&
+                    !snapshot.hasData) {
+                  return const Center(
+                    child: CircularProgressIndicator(color: KColors.amber),
+                  );
+                }
+
+                final session = snapshot.data;
+                if (session == null) {
+                  return Center(
+                    child: Text(
+                      'Sesi opname tidak ditemukan.',
+                      style: ks(14, c: KColors.muted),
+                    ),
+                  );
+                }
+
+                return Column(
+                  children: [
+                    Expanded(child: HasilOpnameView(session: session)),
+                    if (session.status == OpnameStatus.draft)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(25, 8, 25, 0),
+                        child: SafeArea(
+                          top: false,
+                          child: Padding(
+                            padding: const EdgeInsets.only(bottom: 16),
+                            child: KButton(
+                              label: _submitting
+                                  ? 'Mengirim...'
+                                  : 'Kirim Hasil Opname',
+                              onPressed:
+                                  _submitting ? null : () => _kirim(session),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                );
+              },
             ),
           ),
         ],
@@ -50,9 +109,13 @@ class ReviewHasilOpnamePage extends StatelessWidget {
 // ---------------------------------------------------------------------------
 
 class HasilOpnameView extends StatefulWidget {
-  final OpnameSesi sesi;
+  final OpnameSession session;
   final bool banner; // tampilkan "menunggu persetujuan Owner"
-  const HasilOpnameView({super.key, required this.sesi, this.banner = false});
+  const HasilOpnameView({
+    super.key,
+    required this.session,
+    this.banner = false,
+  });
 
   @override
   State<HasilOpnameView> createState() => _HasilOpnameViewState();
@@ -63,9 +126,10 @@ class _HasilOpnameViewState extends State<HasilOpnameView> {
 
   @override
   Widget build(BuildContext context) {
-    final s = widget.sesi;
-    final total = KitchenStore.instance.bahan.length;
-    final list = _kurang ? s.kurang : s.berlebih;
+    final s = widget.session;
+    final kurang = s.items.where((e) => e.isCounted && e.diff < 0).toList();
+    final berlebih = s.items.where((e) => e.isCounted && e.diff > 0).toList();
+    final list = _kurang ? kurang : berlebih;
 
     return ListView(
       padding: const EdgeInsets.only(bottom: 24),
@@ -83,16 +147,18 @@ class _HasilOpnameViewState extends State<HasilOpnameView> {
                   color: KColors.iconBg,
                   borderRadius: BorderRadius.circular(4),
                 ),
-                child: const Icon(Icons.assignment_outlined, color: KColors.brown, size: 30),
+                child: const Icon(Icons.assignment_outlined,
+                    color: KColors.brown, size: 30),
               ),
               const SizedBox(width: 14),
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Opname Mingguan', style: ks(16, w: FontWeight.w700)),
-                  Text(s.periodeTeks, style: ks(12, c: KColors.inkSoft)),
-                  Text('${s.terisi}/$total Bahan',
-                      style: ks(12, w: FontWeight.w700, c: const Color(0xFF8A5A00))),
+                  Text(s.title, style: ks(16, w: FontWeight.w700)),
+                  Text(s.dateRangeLabel, style: ks(12, c: KColors.inkSoft)),
+                  Text('${s.countedCount}/${s.totalCount} Bahan',
+                      style: ks(12,
+                          w: FontWeight.w700, c: const Color(0xFF8A5A00))),
                 ],
               ),
             ],
@@ -113,12 +179,41 @@ class _HasilOpnameViewState extends State<HasilOpnameView> {
                   ),
                   child: Row(
                     children: [
-                      const Icon(Icons.error_outline, color: Color(0xFF835500), size: 24),
+                      const Icon(Icons.error_outline,
+                          color: Color(0xFF835500), size: 24),
                       const SizedBox(width: 12),
                       Expanded(
                         child: Text(
                           'Hasil Opname sedang menunggu persetujuan dari Owner',
-                          style: ks(13, w: FontWeight.w500, c: const Color(0xFF835500), h: 1.4),
+                          style: ks(13,
+                              w: FontWeight.w500,
+                              c: const Color(0xFF835500),
+                              h: 1.4),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              if (s.note != null &&
+                  s.note!.isNotEmpty &&
+                  s.status != OpnameStatus.selesai)
+                Container(
+                  margin: const EdgeInsets.only(bottom: 16),
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: KColors.redBg,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.cancel_outlined,
+                          color: KColors.red, size: 24),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          s.statusNote ?? 'Ditolak Owner',
+                          style: ks(13,
+                              w: FontWeight.w600, c: KColors.red, h: 1.4),
                         ),
                       ),
                     ],
@@ -129,7 +224,7 @@ class _HasilOpnameViewState extends State<HasilOpnameView> {
                   Expanded(
                     child: _StatBox(
                       label: 'Sesuai',
-                      nilai: s.jumlahSesuai,
+                      nilai: s.sesuaiCount,
                       bg: KColors.greenBg,
                       fg: KColors.green,
                     ),
@@ -138,7 +233,7 @@ class _HasilOpnameViewState extends State<HasilOpnameView> {
                   Expanded(
                     child: _StatBox(
                       label: 'Selisih',
-                      nilai: s.jumlahSelisih,
+                      nilai: s.selisihCount,
                       bg: KColors.redBg,
                       fg: KColors.red,
                     ),
@@ -146,7 +241,8 @@ class _HasilOpnameViewState extends State<HasilOpnameView> {
                 ],
               ),
               const SizedBox(height: 26),
-              Text('Detail Selisih', style: ks(20, w: FontWeight.w700, c: KColors.navy)),
+              Text('Detail Selisih',
+                  style: ks(20, w: FontWeight.w700, c: KColors.navy)),
               const SizedBox(height: 8),
               Container(height: 1, color: const Color(0xFFDDD6CC)),
               const SizedBox(height: 16),
@@ -160,7 +256,8 @@ class _HasilOpnameViewState extends State<HasilOpnameView> {
                 child: Row(
                   children: [
                     _tab('Kurang', _kurang, () => setState(() => _kurang = true)),
-                    _tab('Berlebih', !_kurang, () => setState(() => _kurang = false)),
+                    _tab('Berlebih', !_kurang,
+                        () => setState(() => _kurang = false)),
                   ],
                 ),
               ),
@@ -170,7 +267,9 @@ class _HasilOpnameViewState extends State<HasilOpnameView> {
                   padding: const EdgeInsets.symmetric(vertical: 24),
                   child: Center(
                     child: Text(
-                      _kurang ? 'Tidak ada bahan yang kurang' : 'Tidak ada bahan yang berlebih',
+                      _kurang
+                          ? 'Tidak ada bahan yang kurang'
+                          : 'Tidak ada bahan yang berlebih',
                       style: ks(13, c: KColors.muted),
                     ),
                   ),
@@ -184,14 +283,15 @@ class _HasilOpnameViewState extends State<HasilOpnameView> {
                   child: Row(
                     children: [
                       Expanded(
-                        child: Text(e.bahan.nama,
-                            style: ks(14, w: FontWeight.w500, c: KColors.rust)),
+                        child: Text(e.name,
+                            style: ks(14,
+                                w: FontWeight.w500, c: KColors.rust)),
                       ),
                       Text(
-                        fmtSelisih(e.selisih, e.bahan.satuan),
+                        e.formatQty(e.diff, withSign: true),
                         style: ks(14,
                             w: FontWeight.w700,
-                            c: e.selisih < 0 ? KColors.red : KColors.green),
+                            c: e.diff < 0 ? KColors.red : KColors.green),
                       ),
                     ],
                   ),

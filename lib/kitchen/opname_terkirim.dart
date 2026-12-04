@@ -6,8 +6,8 @@ import 'detail_hasil_opname.dart';
 import 'kitchen_model.dart';
 
 class OpnameTerkirimPage extends StatelessWidget {
-  final OpnameSesi sesi;
-  const OpnameTerkirimPage({super.key, required this.sesi});
+  final String sessionId;
+  const OpnameTerkirimPage({super.key, required this.sessionId});
 
   @override
   Widget build(BuildContext context) {
@@ -51,7 +51,9 @@ class OpnameTerkirimPage extends StatelessWidget {
                 label: 'Lihat Detail Hasil Opname',
                 onPressed: () => Navigator.pushReplacement(
                   context,
-                  MaterialPageRoute(builder: (_) => DetailHasilOpnamePage(sesi: sesi)),
+                  MaterialPageRoute(
+                    builder: (_) => DetailHasilOpnamePage(sessionId: sessionId),
+                  ),
                 ),
               ),
               const SizedBox(height: 12),

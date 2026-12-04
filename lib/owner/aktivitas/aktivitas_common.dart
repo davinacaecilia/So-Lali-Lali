@@ -1,6 +1,11 @@
 import 'package:flutter/material.dart';
 
 import '../../kitchen/kitchen_model.dart' show RestockRequest, RestockStatus;
+import '../../models/purchase_order.dart' show PoStatus, PurchaseOrder;
+import '../../models/opname_data.dart';
+import '../../models/transaction_data.dart';
+import '../../models/waste_data.dart';
+import '../../services/transaction_service.dart' show TrxStatus;
 import '../partials/colors.dart';
 
 TextStyle ak(double s, FontWeight w, Color c, {double? h}) =>
@@ -75,6 +80,98 @@ AkItem akDariRequest(RestockRequest r) => AkItem(
       ? 'PO dibuat pada ${akWaktu(r.poDibuat!)}'
       : null,
   ref: r,
+);
+
+// ---- Purchase Order (data asli) ----
+AkStatus akDariPoStatus(PoStatus s) => switch (s) {
+  PoStatus.draft || PoStatus.menunggu => AkStatus.menunggu,
+// Bagi Owner, PO yang sudah di-ACC = selesai (tinggal pengiriman/penerimaan).
+  PoStatus.diproses || PoStatus.diterima => AkStatus.selesai,
+  PoStatus.ditolak => AkStatus.ditolak,
+};
+
+AkItem akDariPo(PurchaseOrder p) => AkItem(
+  p.code,
+  p.supplier,
+  p.summary,
+  akDariPoStatus(p.status),
+  r1: p.status == PoStatus.diterima ? 'Diterima' : null,
+  r2: p.status == PoStatus.diterima && p.receivedAt != null ? akTanggal(p.receivedAt!) : null,
+  ref: p,
+);
+
+AkStatus akDariOpname(OpnameStatus s) => switch (s) {
+  OpnameStatus.draft => AkStatus.diproses,
+  OpnameStatus.menunggu => AkStatus.menunggu,
+  OpnameStatus.selesai => AkStatus.selesai,
+  OpnameStatus.ditolak => AkStatus.ditolak,
+};
+
+AkItem akDariOpnameSession(OpnameSession s) {
+  final isRejectedDraft =
+      s.status == OpnameStatus.draft && s.note != null && s.note!.isNotEmpty;
+  final status = isRejectedDraft ? AkStatus.ditolak : akDariOpname(s.status);
+  final noteBase = 'Dicatat Oleh: ${s.createdByName}';
+  final fullNote = (s.note != null && s.note!.isNotEmpty && s.status != OpnameStatus.selesai)
+      ? '$noteBase · Alasan ditolak: ${s.note}'
+      : noteBase;
+  return AkItem(
+    s.title,
+    s.dateRangeLabel,
+    '${s.countedCount}/${s.totalCount} Bahan',
+    status,
+    note: fullNote,
+    ref: s,
+  );
+}
+
+AkStatus akDariWasteReason(String reason) {
+  switch (reason.toLowerCase()) {
+    case 'tumpah':
+      return AkStatus.tumpah;
+    case 'rusak':
+      return AkStatus.rusak;
+    default:
+      return AkStatus.expired;
+  }
+}
+
+AkItem akDariWaste(WasteItem w) => AkItem(
+  w.ingredientName,
+  akWaktu(w.createdAt),
+  '',
+  akDariWasteReason(w.reason),
+  r2: w.formattedQuantity,
+  ref: w,
+);
+
+String akRupiah(int v, {bool space = true}) {
+  final str = v.abs().toString();
+  final buf = StringBuffer();
+  for (var i = 0; i < str.length; i++) {
+    if (i > 0 && (str.length - i) % 3 == 0) buf.write('.');
+    buf.write(str[i]);
+  }
+  return '${v < 0 ? '-' : ''}Rp${space ? ' ' : ''}$buf';
+}
+
+/// 29 Nov 2026
+String akTanggalPendek(DateTime d) => '${d.day} ${_bln[d.month - 1]} ${d.year}';
+
+AkStatus akDariTrxStatus(String s) => switch (s) {
+  TrxStatus.selesai => AkStatus.selesai,
+  TrxStatus.dibatalkan => AkStatus.dibatalkan,
+  _ => AkStatus.diproses,
+};
+
+AkItem akDariTransaksi(TransactionData t) => AkItem(
+  t.code,
+  akWaktu(t.createdAt),
+  '',
+  akDariTrxStatus(t.status),
+  r1: akRupiah(t.total),
+  r2: '${t.itemCount} Item',
+  ref: t,
 );
 
 const _po = ['PO-0016', 'PT Abdi Jaya', '1 item · Rp 90.000'];

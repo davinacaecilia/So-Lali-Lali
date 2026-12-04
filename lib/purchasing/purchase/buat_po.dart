@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 
 import '../partials/colors.dart';
 import 'pilih_bahan.dart';
+import '../../models/purchase_order.dart' show PoSupplier;
+import '../../services/po_service.dart' show PoService;
 import 'review_po.dart';
 
 enum BuatPoMode { dariRequest, manual }
@@ -10,6 +12,7 @@ enum BuatPoMode { dariRequest, manual }
 // ============================ MODEL ============================
 /// Item yang dikirim dari Detail Request (mode dariRequest).
 class BuatPoItem {
+  final String ingredientId;
   final String name;
   final double qty;
   final String unit;
@@ -17,6 +20,7 @@ class BuatPoItem {
   final String? supplier; // terisi jika sudahPo
 
   const BuatPoItem({
+    this.ingredientId = '',
     required this.name,
     required this.qty,
     required this.unit,
@@ -25,24 +29,22 @@ class BuatPoItem {
   });
 }
 
-// TODO FE: ganti dengan item dari request yang dipilih
-const List<BuatPoItem> _dummyRequestItems = [
-  BuatPoItem(name: 'Biji Kopi Arabika', qty: 2, unit: 'kg'),
-  BuatPoItem(name: 'Susu UHT Full Cream', qty: 2, unit: 'liter'),
-  BuatPoItem(
-    name: 'Gula Pasir',
-    qty: 2,
-    unit: 'kg',
-    sudahPo: true,
-    supplier: 'PT Abdi Jaya',
-  ),
-];
+/// Diisi dari koleksi `suppliers` di Firestore (lihat initState).
+List<PoSupplier> _supplierList = [];
 
-// TODO FE: ganti dengan daftar supplier dari API
-const List<String> _suppliers = ['PT Abdi Jaya', 'PT Jaya Abdi', 'CV Sumber Rasa'];
+/// nama supplier -> id bahan yang disupply (dari suppliers/{id}/items).
+Map<String, Set<String>> _bahanSupplier = {};
+
+/// Supplier yang benar-benar menyuplai bahan ini.
+List<String> _suppliersUntuk(String ingredientId) => [
+  for (final s in _supplierList)
+    if (ingredientId.isEmpty || (_bahanSupplier[s.name]?.contains(ingredientId) ?? false))
+      s.name,
+];
 
 /// State baris item di halaman ini.
 class _Row {
+  final String ingredientId;
   final String name;
   final String unit;
   final bool sudahPo;
@@ -51,6 +53,7 @@ class _Row {
   bool checked;
 
   _Row({
+    this.ingredientId = '',
     required this.name,
     required this.unit,
     required this.qty,
@@ -70,7 +73,7 @@ class BuatPoPage extends StatefulWidget {
   const BuatPoPage.dariRequest({
     super.key,
     required this.requestCode,
-    this.items = _dummyRequestItems,
+    this.items = const [],
   }) : mode = BuatPoMode.dariRequest;
 
   /// Dari tombol "+" di daftar PO.
@@ -91,9 +94,11 @@ class _BuatPoPageState extends State<BuatPoPage> {
   @override
   void initState() {
     super.initState();
+    _muatSupplier();
     _rows = [
       for (final e in widget.items)
         _Row(
+          ingredientId: e.ingredientId,
           name: e.name,
           unit: e.unit,
           qty: e.qty,
@@ -104,6 +109,25 @@ class _BuatPoPageState extends State<BuatPoPage> {
     ];
   }
 
+  Future<void> _muatSupplier() async {
+    try {
+      final v = await PoService.instance.loadSuppliers();
+      final peta = <String, Set<String>>{};
+      await Future.wait([
+        for (final s in v)
+          PoService.instance.loadHarga(s.id).then((h) => peta[s.name] = h.keys.toSet()),
+      ]);
+      if (mounted) {
+        setState(() {
+          _supplierList = v;
+          _bahanSupplier = peta;
+        });
+      }
+    } catch (e) {
+      debugPrint('Gagal memuat supplier: $e');
+    }
+  }
+
   /// Item yang akan masuk PO baru.
   List<_Row> get _selected => _rows
       .where((r) => !r.sudahPo && (_fromRequest ? r.checked : true))
@@ -111,7 +135,7 @@ class _BuatPoPageState extends State<BuatPoPage> {
 
   bool get _valid =>
       _selected.isNotEmpty &&
-      _selected.every((r) => r.supplier != null && r.qty > 0);
+          _selected.every((r) => r.supplier != null && r.qty > 0);
 
   /// supplier -> jumlah item (1 supplier = 1 PO)
   Map<String, int> get _perSupplier {
@@ -129,25 +153,42 @@ class _BuatPoPageState extends State<BuatPoPage> {
       alreadyAdded: _rows.map((r) => r.name).toSet(),
     );
     if (picked == null) return;
-    setState(() => _rows.add(_Row(name: picked.name, unit: picked.unit, qty: 1)));
+    setState(() => _rows.add(_Row(ingredientId: picked.id, name: picked.name, unit: picked.unit, qty: 1)));
   }
 
-  void _next() {
+  bool _menyiapkan = false;
+
+  Future<void> _next() async {
+    if (_menyiapkan) return;
+    setState(() => _menyiapkan = true);
     final groups = <String, List<PoReviewItem>>{};
     for (final r in _selected) {
       groups
           .putIfAbsent(r.supplier!, () => [])
-          .add(PoReviewItem(name: r.name, unit: r.unit, qty: r.qty));
+          .add(PoReviewItem(ingredientId: r.ingredientId, name: r.name, unit: r.unit, qty: r.qty));
     }
+    // Isi harga otomatis dari suppliers/{id}/items (kalau ada).
+    final hasil = <PoReviewGroup>[];
+    for (final e in groups.entries) {
+      final sup = _supplierList.where((s) => s.name == e.key).firstOrNull;
+      if (sup != null) {
+        try {
+          final harga = await PoService.instance.loadHarga(sup.id);
+          for (final it in e.value) {
+            it.price = harga[it.ingredientId] ?? 0;
+          }
+        } catch (err) {
+          debugPrint('Gagal memuat harga ${e.key}: $err');
+        }
+      }
+      hasil.add(PoReviewGroup(supplierId: sup?.id ?? '', supplier: e.key, items: e.value));
+    }
+    if (!mounted) return;
+    setState(() => _menyiapkan = false);
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => ReviewPoPage(
-          groups: [
-            for (final e in groups.entries)
-              PoReviewGroup(supplier: e.key, items: e.value),
-          ],
-        ),
+        builder: (_) => ReviewPoPage(requestCode: widget.requestCode, groups: hasil),
       ),
     );
   }
@@ -448,6 +489,7 @@ class _ItemCard extends StatelessWidget {
           const SizedBox(height: 3),
           _SupplierDropdown(
             value: row.supplier,
+            options: _suppliersUntuk(row.ingredientId),
             enabled: _active,
             onChanged: onSupplier,
           ),
@@ -625,11 +667,13 @@ class _QtyField extends StatelessWidget {
 
 class _SupplierDropdown extends StatelessWidget {
   final String? value;
+  final List<String> options;
   final bool enabled;
   final ValueChanged<String?> onChanged;
 
   const _SupplierDropdown({
     required this.value,
+    required this.options,
     required this.enabled,
     required this.onChanged,
   });
@@ -642,7 +686,7 @@ class _SupplierDropdown extends StatelessWidget {
       fontWeight: FontWeight.w500,
       color: AppColors.brownDark,
     );
-    final options = <String>{..._suppliers, if (value != null) value!}.toList();
+    final items = <String>{...options, if (value != null) value!}.toList();
 
     return Container(
       height: 38,
@@ -663,11 +707,11 @@ class _SupplierDropdown extends StatelessWidget {
           icon: const Icon(Icons.keyboard_arrow_down_rounded,
               color: AppColors.brown),
           hint: Text(
-            'Pilih supplier',
+            items.isEmpty ? 'Belum ada supplier untuk bahan ini' : 'Pilih supplier',
             style: style.copyWith(color: AppColors.subText.withOpacity(0.7)),
           ),
           items: [
-            for (final s in options)
+            for (final s in items)
               DropdownMenuItem(value: s, child: Text(s, style: style)),
           ],
           onChanged: enabled ? onChanged : null,

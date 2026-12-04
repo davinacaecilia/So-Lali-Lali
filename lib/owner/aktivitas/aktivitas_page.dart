@@ -4,12 +4,34 @@ import '../partials/bottom_nav.dart';
 import '../partials/colors.dart';
 import '../partials/header.dart';
 import '../../kitchen/kitchen_model.dart' show KitchenStore, RestockRequest, RestockStatus;
+import '../../models/opname_data.dart';
+import '../../models/purchase_order.dart' show PoStatus, PurchaseOrder;
+import '../../models/transaction_data.dart';
+import '../../models/waste_data.dart';
+import '../../services/opname_service.dart';
+import '../../services/po_service.dart';
+import '../../services/transaction_history_service.dart';
+import '../../services/waste_service.dart';
 import 'aktivitas_common.dart';
 import 'detail_aktivitas.dart';
 import 'detail_terima_waste.dart';
 import 'riwayat_persetujuan.dart';
 
 const _types = ['Purchase Order', 'Request Restock', 'Stock Opname', 'Transaksi', 'Terima', 'Waste'];
+const _bulanNama = [
+  'Januari',
+  'Februari',
+  'Maret',
+  'April',
+  'Mei',
+  'Juni',
+  'Juli',
+  'Agustus',
+  'September',
+  'Oktober',
+  'November',
+  'Desember',
+];
 
 // ============================ DATA (DUMMY) ============================
 List<AkItem> _data(int t) {
@@ -62,7 +84,9 @@ class AktivitasPage extends StatefulWidget {
 class _AktivitasPageState extends State<AktivitasPage> {
   int _t = 0;
   int _terimaChip = 0; // 0 Semua, 1 Diterima Sebagian, 2 Selesai
-  Set<String> _filter = {};
+  AkFilter _filter = const AkFilter();
+  late int _opYear = DateTime.now().year;
+  late int _opMonth = DateTime.now().month;
 
   bool get _hasPending => _t <= 2;
 
@@ -72,21 +96,80 @@ class _AktivitasPageState extends State<AktivitasPage> {
   }
 
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: KitchenStore.instance,
-    builder: (context, _) => _body(context),
+  Widget build(BuildContext context) => StreamBuilder<List<OpnameSession>>(
+    stream: OpnameService.instance.watchAll(),
+    builder: (context, opSnap) => StreamBuilder<List<WasteItem>>(
+      stream: WasteService.instance.watchAll(),
+      builder: (context, wasteSnap) => StreamBuilder<List<TransactionData>>(
+        stream: TransactionHistoryService.instance.watchAll(),
+        builder: (context, trxSnap) => ListenableBuilder(
+          listenable: Listenable.merge([KitchenStore.instance, PoService.instance]),
+          builder: (context, _) => _body(
+            context,
+            opSnap.data ?? const <OpnameSession>[],
+            wasteSnap.data ?? const <WasteItem>[],
+            trxSnap.data ?? const <TransactionData>[],
+          ),
+        ),
+      ),
+    ),
   );
 
-  Widget _body(BuildContext context) {
+  Widget _body(
+      BuildContext context,
+      List<OpnameSession> opnames,
+      List<WasteItem> wastes,
+      List<TransactionData> trxs,
+      ) {
     final semua = KitchenStore.instance.requests;
     // Request yang perlu persetujuan owner (paling atas), sisanya jadi riwayat.
     final pendingReq = semua.where((r) => r.status == RestockStatus.menunggu).toList();
     final riwayatReq = semua.where((r) => r.status != RestockStatus.menunggu).toList();
-    var list = _t == 1 ? riwayatReq.map(akDariRequest).toList() : _data(_t);
-    if (_filter.isNotEmpty) list = list.where((e) => _filter.contains(akLabel(e.status))).toList();
+
+    // PO: draft belum dikirim ke owner, jadi tidak ditampilkan.
+    final semuaPo = PoService.instance.orders.where((o) => o.status != PoStatus.draft).toList();
+    final pendingPo = semuaPo.where((o) => o.status == PoStatus.menunggu).toList();
+    final riwayatPo = semuaPo.where((o) => o.status != PoStatus.menunggu).toList();
+
+    final pendingOp = opnames.where((s) => s.status == OpnameStatus.menunggu).toList();
+    final riwayatOp = opnames
+        .where((s) =>
+    s.status != OpnameStatus.menunggu &&
+        !(s.status == OpnameStatus.draft &&
+            (s.note == null || s.note!.isEmpty)) &&
+        s.startDate.year == _opYear &&
+        s.startDate.month == _opMonth)
+        .toList();
+
+    var list = _t == 0
+        ? riwayatPo.map(akDariPo).toList()
+        : _t == 1
+        ? riwayatReq.map(akDariRequest).toList()
+        : _t == 2
+        ? riwayatOp.map(akDariOpnameSession).toList()
+        : _t == 3
+        ? trxs.map(akDariTransaksi).toList()
+        : _t == 5
+        ? wastes.map(akDariWaste).toList()
+        : _data(_t);
+    if (_filter.status.isNotEmpty) {
+      list = list.where((e) => _filter.status.contains(akLabel(e.status))).toList();
+    }
+    final range = _filter.range;
+    if (range != null) {
+      final mulai = DateTime(range.start.year, range.start.month, range.start.day);
+      final akhir = DateTime(range.end.year, range.end.month, range.end.day + 1);
+      list = list.where((e) {
+        final w = _waktuItem(e);
+        return w == null || (!w.isBefore(mulai) && w.isBefore(akhir));
+      }).toList();
+    }
     if (_t == 4 && _terimaChip > 0) {
       list = list.where((e) => e.status == (_terimaChip == 1 ? AkStatus.sebagian : AkStatus.selesai)).toList();
     }
+
+    final nowYear = DateTime.now().year;
+    final opYears = [for (var y = nowYear; y >= nowYear - 2; y--) '$y'];
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -105,7 +188,7 @@ class _AktivitasPageState extends State<AktivitasPage> {
                     items: _types,
                     onChanged: (v) => setState(() {
                       _t = _types.indexOf(v);
-                      _filter = {};
+                      _filter = const AkFilter();
                       _terimaChip = 0;
                     }),
                   ),
@@ -124,17 +207,29 @@ class _AktivitasPageState extends State<AktivitasPage> {
                         border: Border.all(color: AppColors.fieldBorder),
                       ),
                       child: Icon(Icons.tune_rounded,
-                          color: _filter.isEmpty ? AppColors.brown : AppColors.orangeAccent),
+                          color: _filter.kosong ? AppColors.brown : AppColors.orangeAccent),
                     ),
                   ),
                 ],
               ]),
               if (_t == 2) ...[
                 const SizedBox(height: 10),
-                Row(children: const [
-                  Expanded(child: _Drop(value: '2026', items: ['2026', '2025'])),
-                  SizedBox(width: 10),
-                  Expanded(child: _Drop(value: 'November', items: ['November', 'Oktober', 'September'])),
+                Row(children: [
+                  Expanded(
+                    child: _Drop(
+                      value: '$_opYear',
+                      items: opYears,
+                      onChanged: (v) => setState(() => _opYear = int.parse(v)),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: _Drop(
+                      value: _bulanNama[_opMonth - 1],
+                      items: _bulanNama,
+                      onChanged: (v) => setState(() => _opMonth = _bulanNama.indexOf(v) + 1),
+                    ),
+                  ),
                 ]),
               ],
               if (_t == 4) ...[
@@ -165,17 +260,34 @@ class _AktivitasPageState extends State<AktivitasPage> {
                 ]),
               ],
               const SizedBox(height: 16),
-              if (_hasPending && !(_t == 1 && pendingReq.isEmpty))
-                _Pending(type: _t, reqs: _t == 1 ? pendingReq : null),
-              Text('Hari Ini', style: ak(17, FontWeight.w700, AppColors.textDark)),
-              const SizedBox(height: 10),
+              if (_hasPending &&
+                  !(_t == 0 && pendingPo.isEmpty) &&
+                  !(_t == 1 && pendingReq.isEmpty) &&
+                  !(_t == 2 && pendingOp.isEmpty))
+                _Pending(
+                  type: _t,
+                  pos: _t == 0 ? pendingPo : null,
+                  reqs: _t == 1 ? pendingReq : null,
+                  opnames: _t == 2 ? pendingOp : null,
+                ),
+              if (!(_t == 3 && list.isNotEmpty)) ...[
+                Text(_t == 2 ? 'Riwayat Opname' : 'Hari Ini',
+                    style: ak(17, FontWeight.w700, AppColors.textDark)),
+                const SizedBox(height: 10),
+              ],
               if (list.isEmpty)
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 30),
                   child: Center(child: Text('Belum ada aktivitas', style: ak(14, FontWeight.w400, AppColors.mutedText))),
                 ),
-              for (final it in list) ...[
-                _Card(type: _t, item: it),
+              for (var i = 0; i < list.length; i++) ...[
+                // Transaksi dikelompokkan per hari ("Hari Ini", "28 Nov 2026", ...).
+                if (_t == 3 && (i == 0 || _hariLabel(list[i]) != _hariLabel(list[i - 1]))) ...[
+                  if (i > 0) const SizedBox(height: 12),
+                  Text(_hariLabel(list[i]), style: ak(17, FontWeight.w700, AppColors.textDark)),
+                  const SizedBox(height: 10),
+                ],
+                _Card(type: _t, item: list[i]),
                 const SizedBox(height: 10),
               ],
             ],
@@ -185,6 +297,22 @@ class _AktivitasPageState extends State<AktivitasPage> {
       bottomNavigationBar: const OwnerBottomNav(currentIndex: 4),
     );
   }
+}
+
+DateTime? _waktuItem(AkItem it) {
+  final r = it.ref;
+  if (r is RestockRequest) return r.waktu;
+  if (r is PurchaseOrder) return r.createdAt;
+  if (r is TransactionData) return r.createdAt;
+  if (r is WasteItem) return r.createdAt;
+  return null;
+}
+
+String _hariLabel(AkItem it) {
+  final d = (it.ref as TransactionData).createdAt;
+  final n = DateTime.now();
+  final hariIni = d.year == n.year && d.month == n.month && d.day == n.day;
+  return hariIni ? 'Hari Ini' : akTanggalPendek(d);
 }
 
 // ============================ KOMPONEN ============================
@@ -221,36 +349,51 @@ void _bukaDetail(BuildContext c, int t, AkItem it) {
   final Widget p;
   switch (t) {
     case 0:
-      p = DetailPoPage(status: it.status);
+      p = DetailPoPage(status: it.status, po: it.ref as PurchaseOrder?);
       break;
     case 1:
       p = DetailRequestPage(status: it.status, request: it.ref as RestockRequest?);
       break;
     case 2:
-      p = DetailOpnamePage(menunggu: it.status == AkStatus.menunggu);
+      p = DetailOpnamePage(
+        sessionId: (it.ref as OpnameSession?)?.id,
+        menunggu: it.status == AkStatus.menunggu,
+      );
       break;
     case 3:
-      p = DetailTransaksiPage(status: it.status);
+      p = DetailTransaksiPage(trx: it.ref as TransactionData);
       break;
     case 4:
       p = DetailTerimaOwnerPage(sebagian: it.status == AkStatus.sebagian);
       break;
     default:
-      p = InformasiWastePage(status: it.status);
+      p = InformasiWastePage(
+        status: it.status,
+        waste: it.ref as WasteItem?,
+      );
   }
   Navigator.push(c, MaterialPageRoute(builder: (_) => p));
 }
 
 class _Pending extends StatelessWidget {
   final int type;
+  final List<PurchaseOrder>? pos; // diisi untuk tab Purchase Order
   final List<RestockRequest>? reqs; // diisi untuk tab Request Restock
-  const _Pending({required this.type, this.reqs});
+  final List<OpnameSession>? opnames; // diisi untuk tab Stock Opname
+  const _Pending({required this.type, this.pos, this.reqs, this.opnames});
 
   @override
   Widget build(BuildContext context) {
-    final real = reqs;
-    final list = real != null
-        ? real.take(3).map(akDariRequest).toList()
+    final realPo = pos;
+    final realReq = reqs;
+    final realOp = opnames;
+    final int? realCount = realPo?.length ?? realReq?.length ?? realOp?.length;
+    final list = realPo != null
+        ? realPo.take(3).map(akDariPo).toList()
+        : realReq != null
+        ? realReq.take(3).map(akDariRequest).toList()
+        : realOp != null
+        ? realOp.take(3).map(akDariOpnameSession).toList()
         : akPending(type).take(3).toList();
     return Container(
       margin: const EdgeInsets.only(bottom: 18),
@@ -259,7 +402,7 @@ class _Pending extends StatelessWidget {
       child: Column(children: [
         Row(children: [
           Expanded(child: Text('Menunggu Persetujuan', style: ak(14.5, FontWeight.w700, AppColors.deepBrown))),
-          if (real == null || real.length > 3)
+          if (realCount == null || realCount > 3)
             InkWell(
               onTap: () => Navigator.push(
                   context, MaterialPageRoute(builder: (_) => RiwayatPersetujuanPage(type: type))),
@@ -267,7 +410,7 @@ class _Pending extends StatelessWidget {
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                 decoration: BoxDecoration(color: AppColors.accent, borderRadius: BorderRadius.circular(6)),
-                child: Text('Lihat semua (${real?.length ?? 5}) >', style: ak(11.5, FontWeight.w700, AppColors.deepBrown)),
+                child: Text('Lihat semua (${realCount ?? 5}) >', style: ak(11.5, FontWeight.w700, AppColors.deepBrown)),
               ),
             ),
         ]),
@@ -282,12 +425,20 @@ class _Pending extends StatelessWidget {
               child: AkApproveRow(
                 type: type,
                 item: list[i],
-                onSetuju: real == null
-                    ? null
-                    : () async => KitchenStore.instance.setujuiRequest(real[i]),
-                onTolak: real == null
-                    ? null
-                    : (alasan) async => KitchenStore.instance.tolakRequest(real[i], alasan),
+                onSetuju: realPo != null
+                    ? () async => PoService.instance.putuskan(realPo[i], setuju: true)
+                    : realReq != null
+                    ? () async => KitchenStore.instance.setujuiRequest(realReq[i])
+                    : realOp != null
+                    ? () async => OpnameService.instance.approveOpname(realOp[i].id)
+                    : null,
+                onTolak: realPo != null
+                    ? (alasan) async => PoService.instance.putuskan(realPo[i], setuju: false, alasan: alasan)
+                    : realReq != null
+                    ? (alasan) async => KitchenStore.instance.tolakRequest(realReq[i], alasan)
+                    : realOp != null
+                    ? (alasan) async => OpnameService.instance.rejectOpname(realOp[i].id, note: alasan)
+                    : null,
               ),
             ),
           ),
@@ -315,12 +466,37 @@ class _Card extends StatelessWidget {
         child: Column(children: [
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             if (waste) ...[
-              Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(color: AppColors.iconBox, borderRadius: BorderRadius.circular(10)),
-                child: const Icon(Icons.inventory_2_outlined, color: AppColors.warningStatusText),
-              ),
+              if (item.ref is WasteItem &&
+                  (item.ref as WasteItem).photoUrl != null &&
+                  (item.ref as WasteItem).photoUrl!.isNotEmpty)
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(10),
+                  child: Image.network(
+                    (item.ref as WasteItem).photoUrl!,
+                    width: 48,
+                    height: 48,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => Container(
+                      width: 48,
+                      height: 48,
+                      decoration: BoxDecoration(
+                          color: AppColors.iconBox,
+                          borderRadius: BorderRadius.circular(10)),
+                      child: const Icon(Icons.inventory_2_outlined,
+                          color: AppColors.warningStatusText),
+                    ),
+                  ),
+                )
+              else
+                Container(
+                  width: 48,
+                  height: 48,
+                  decoration: BoxDecoration(
+                      color: AppColors.iconBox,
+                      borderRadius: BorderRadius.circular(10)),
+                  child: const Icon(Icons.inventory_2_outlined,
+                      color: AppColors.warningStatusText),
+                ),
               const SizedBox(width: 12),
             ],
             Expanded(
@@ -380,7 +556,15 @@ class AkApproveRow extends StatelessWidget {
     return Row(children: [
       Expanded(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(item.code, style: ak(15, FontWeight.w700, AppColors.warmSubtitle)),
+          Row(children: [
+            Flexible(
+              child: Text(item.code,
+                  overflow: TextOverflow.ellipsis,
+                  style: ak(15, FontWeight.w700, AppColors.warmSubtitle)),
+            ),
+            const SizedBox(width: 6),
+            AkBadge(item.status),
+          ]),
           Text(item.l1, style: ak(13.5, FontWeight.w600, AppColors.textDark)),
           Text(item.l2, style: ak(12, FontWeight.w400, AppColors.neutralText)),
         ]),
@@ -425,10 +609,19 @@ class _Circle extends StatelessWidget {
   );
 }
 
+class AkFilter {
+  final Set<String> status;
+  final DateTimeRange? range;
+  final int cat;
+  const AkFilter({this.status = const {}, this.range, this.cat = 0});
+
+  bool get kosong => status.isEmpty && range == null && cat == 0;
+}
+
 // ============================ SHEET FILTER AKTIVITAS ============================
-Future<Set<String>?> showFilterAktivitas(BuildContext context,
-    {required int type, required Set<String> selected}) {
-  return showModalBottomSheet<Set<String>>(
+Future<AkFilter?> showFilterAktivitas(BuildContext context,
+    {required int type, required AkFilter selected}) {
+  return showModalBottomSheet<AkFilter>(
     context: context,
     isScrollControlled: true,
     backgroundColor: Colors.white,
@@ -439,7 +632,7 @@ Future<Set<String>?> showFilterAktivitas(BuildContext context,
 
 class _FilterSheet extends StatefulWidget {
   final int type;
-  final Set<String> selected;
+  final AkFilter selected;
   const _FilterSheet({required this.type, required this.selected});
 
   @override
@@ -447,9 +640,9 @@ class _FilterSheet extends StatefulWidget {
 }
 
 class _FilterSheetState extends State<_FilterSheet> {
-  late final Set<String> _sel = {...widget.selected};
-  DateTimeRange? _range;
-  int _cat = 0;
+  late final Set<String> _sel = {...widget.selected.status};
+  late DateTimeRange? _range = widget.selected.range;
+  late int _cat = widget.selected.cat;
 
   bool get _waste => widget.type == 5;
   List<String> get _opts => _waste
@@ -610,7 +803,8 @@ class _FilterSheetState extends State<_FilterSheet> {
                 height: 52,
                 child: ElevatedButton.icon(
                   // TODO FE: terapkan juga filter tanggal & kategori
-                  onPressed: () => Navigator.pop(context, _sel),
+                  onPressed: () => Navigator.pop(
+                      context, AkFilter(status: {..._sel}, range: _range, cat: _cat)),
                   icon: const Icon(Icons.check, size: 18, color: Colors.white),
                   label: Text('Terapkan Filter', style: ak(15, FontWeight.w700, Colors.white)),
                   style: ElevatedButton.styleFrom(

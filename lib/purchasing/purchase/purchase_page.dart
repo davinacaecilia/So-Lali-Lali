@@ -3,56 +3,11 @@ import 'package:flutter/material.dart';
 import '../partials/colors.dart';
 import '../partials/header.dart';
 import '../partials/navbar.dart';
+import '../../kitchen/kitchen_model.dart' show KitchenStore, RestockRequest, RestockStatus;
 import 'buat_po.dart';
 import 'detail_po.dart';
-
-// ============================ MODEL (DUMMY) ============================
-class _PurchaseOrder {
-  final String code;
-  final String supplier;
-  final String summary;
-  final PoStatus status;
-
-  const _PurchaseOrder({
-    required this.code,
-    required this.supplier,
-    required this.summary,
-    required this.status,
-  });
-}
-
-const List<_PurchaseOrder> _dummyPo = [
-  _PurchaseOrder(
-    code: 'PO-0016',
-    supplier: 'PT Abdi Jaya',
-    summary: '1 item · Rp 90.000',
-    status: PoStatus.draft,
-  ),
-  _PurchaseOrder(
-    code: 'PO-0016',
-    supplier: 'PT Abdi Jaya',
-    summary: '1 item · Rp 90.000',
-    status: PoStatus.menunggu,
-  ),
-  _PurchaseOrder(
-    code: 'PO-0016',
-    supplier: 'PT Abdi Jaya',
-    summary: '1 item · Rp 90.000',
-    status: PoStatus.diproses,
-  ),
-  _PurchaseOrder(
-    code: 'PO-0016',
-    supplier: 'PT Abdi Jaya',
-    summary: '1 item · Rp 90.000',
-    status: PoStatus.ditolak,
-  ),
-  _PurchaseOrder(
-    code: 'PO-0016',
-    supplier: 'PT Abdi Jaya',
-    summary: '1 item · Rp 90.000',
-    status: PoStatus.diterima,
-  ),
-];
+import '../../models/purchase_order.dart';
+import '../../services/po_service.dart';
 
 // Filter chip: null = Semua
 const List<MapEntry<String, PoStatus?>> _filters = [
@@ -72,13 +27,30 @@ class PurchasePage extends StatefulWidget {
 
 class _PurchasePageState extends State<PurchasePage> {
   int _selectedFilter = 0;
+  String _query = '';
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: Listenable.merge([PoService.instance, KitchenStore.instance]),
+    builder: (context, _) => _body(context),
+  );
+
+  Widget _body(BuildContext context) {
     final PoStatus? filter = _filters[_selectedFilter].value;
-    final List<_PurchaseOrder> items = filter == null
-        ? _dummyPo
-        : _dummyPo.where((e) => e.status == filter).toList();
+    final q = _query.toLowerCase();
+    final List<PurchaseOrder> items = PoService.instance.orders
+        .where((e) => filter == null || e.status == filter)
+        .where((e) => e.code.toLowerCase().contains(q))
+        .toList();
+    // Request yang sudah di-ACC owner dan masih perlu dibuatkan PO (paling atas).
+    final requests = filter == null
+        ? KitchenStore.instance.requests
+    // disetujui Owner & masih ada item tanpa PO aktif (PO ditolak = item kembali "belum PO")
+        .where((r) => PoService.instance.statusEfektif(r) == RestockStatus.diproses)
+        .where((r) => PoService.instance.butuhPo(r))
+        .where((r) => r.kode.toLowerCase().contains(q))
+        .toList()
+        : <RestockRequest>[];
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -92,13 +64,42 @@ class _PurchasePageState extends State<PurchasePage> {
                   padding: const EdgeInsets.fromLTRB(25, 24, 25, 100),
                   child: Column(
                     children: [
-                      const _SearchField(hint: 'Cari nomor PO'),
+                      _SearchField(
+                        hint: 'Cari nomor PO',
+                        onChanged: (v) => setState(() => _query = v),
+                      ),
                       const SizedBox(height: 12),
                       _FilterChips(
                         selected: _selectedFilter,
                         onChanged: (i) => setState(() => _selectedFilter = i),
                       ),
                       const SizedBox(height: 14),
+                      if (requests.isNotEmpty) ...[
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            'Request Menunggu PO (${requests.length})',
+                            style: const TextStyle(
+                              fontFamily: kFont,
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.brownDark,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        for (final r in requests) ...[
+                          _RequestCard(request: r),
+                          const SizedBox(height: 10),
+                        ],
+                        const SizedBox(height: 6),
+                      ],
+                      if (items.isEmpty && requests.isEmpty)
+                        const Padding(
+                          padding: EdgeInsets.only(top: 40),
+                          child: Text('Belum ada Purchase Order',
+                              style: TextStyle(fontFamily: kFont, fontSize: 13, color: AppColors.subText)),
+                        ),
                       for (final po in items) ...[
                         _PoCard(po: po),
                         const SizedBox(height: 14),
@@ -128,11 +129,81 @@ class _PurchasePageState extends State<PurchasePage> {
   }
 }
 
+// ============================ KARTU REQUEST ============================
+class _RequestCard extends StatelessWidget {
+  final RestockRequest request;
+
+  const _RequestCard({required this.request});
+
+  @override
+  Widget build(BuildContext context) {
+    final store = PoService.instance;
+    final sudah = request.items
+        .where((it) => store.supplierUntuk(request.kode, it.bahan.nama) != null)
+        .length;
+    return Material(
+      color: AppColors.cardWarnBg,
+      borderRadius: BorderRadius.circular(8),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(8),
+        onTap: () => Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => BuatPoPage.dariRequest(
+              requestCode: request.kode,
+              items: [
+                for (final it in request.items)
+                  BuatPoItem(
+                    ingredientId: it.bahan.id,
+                    name: it.bahan.nama,
+                    qty: it.jumlah,
+                    unit: it.bahan.satuan,
+                    sudahPo: store.supplierUntuk(request.kode, it.bahan.nama) != null,
+                    supplier: store.supplierUntuk(request.kode, it.bahan.nama),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.fromLTRB(16, 12, 15, 12),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: AppColors.cardWarnBorder, width: 1),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(request.kode,
+                        style: const TextStyle(
+                            fontFamily: kFont, fontSize: 16, fontWeight: FontWeight.w600, color: AppColors.brown)),
+                    Text('${request.items.length} item · $sudah sudah dibuatkan PO',
+                        style: const TextStyle(fontFamily: kFont, fontSize: 12, color: AppColors.subText)),
+                  ],
+                ),
+              ),
+              const Text('Buat PO',
+                  style: TextStyle(
+                      fontFamily: kFont, fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.orange)),
+              const Icon(Icons.chevron_right, color: AppColors.orange),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 // ============================ SEARCH ============================
 class _SearchField extends StatelessWidget {
   final String hint;
+  final ValueChanged<String>? onChanged;
 
-  const _SearchField({required this.hint});
+  const _SearchField({required this.hint, this.onChanged});
 
   @override
   Widget build(BuildContext context) {
@@ -150,6 +221,7 @@ class _SearchField extends StatelessWidget {
           const SizedBox(width: 8),
           Expanded(
             child: TextField(
+              onChanged: onChanged,
               style: const TextStyle(
                 fontFamily: kFont,
                 fontSize: 14,
@@ -218,7 +290,7 @@ class _FilterChips extends StatelessWidget {
 
 // ============================ KARTU PO ============================
 class _PoCard extends StatelessWidget {
-  final _PurchaseOrder po;
+  final PurchaseOrder po;
 
   const _PoCard({required this.po});
 
@@ -232,11 +304,7 @@ class _PoCard extends StatelessWidget {
           Navigator.push(
             context,
             MaterialPageRoute(
-              builder: (_) => DetailPoPage(
-                code: po.code,
-                supplier: po.supplier,
-                status: po.status,
-              ),
+              builder: (_) => DetailPoPage(po: po),
             ),
           );
         },

@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../kasir/kasir_theme.dart';
+import '../kasir/kasir_widgets.dart';
+import '../models/opname_data.dart' as model;
+import '../services/ingredient_service.dart' show ServiceException;
+import '../services/opname_service.dart';
 import 'detail_hasil_opname.dart';
 import 'input_opname.dart';
 import 'kitchen_model.dart';
@@ -17,6 +21,7 @@ class OpnamePage extends StatefulWidget {
 class _OpnamePageState extends State<OpnamePage> {
   late int _tahun = DateTime.now().year;
   late int _bulan = DateTime.now().month;
+  bool _creating = false;
 
   Future<void> _pilihTahun() async {
     final now = DateTime.now();
@@ -39,87 +44,142 @@ class _OpnamePageState extends State<OpnamePage> {
     if (res != null) setState(() => _bulan = res);
   }
 
+  Future<void> _buatSesi() async {
+    if (_creating) return;
+    setState(() => _creating = true);
+    try {
+      final id = await OpnameService.instance.createSession();
+      if (!mounted) return;
+      Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => InputOpnamePage(sessionId: id)),
+      );
+    } on ServiceException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message)),
+      );
+    } finally {
+      if (mounted) setState(() => _creating = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final store = KitchenStore.instance;
-    return ListenableBuilder(
-      listenable: store,
-      builder: (context, _) {
-        final list =
-            store.opname
-                .where((s) => s.mulai.year == _tahun && s.mulai.month == _bulan)
-                .toList()
-              ..sort((a, b) => b.mulai.compareTo(a.mulai));
-
-        return Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(25, 23, 25, 14),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: KDropdownField(
-                      text: '$_tahun',
-                      height: 48,
-                      onTap: _pilihTahun,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: KDropdownField(
-                      text: namaBulan[_bulan - 1],
-                      height: 48,
-                      onTap: _pilihBulan,
-                    ),
-                  ),
-                ],
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(25, 23, 25, 14),
+          child: Row(
+            children: [
+              Expanded(
+                child: KDropdownField(
+                  text: '$_tahun',
+                  height: 48,
+                  onTap: _pilihTahun,
+                ),
               ),
-            ),
-            Expanded(
-              child: list.isEmpty
-                  ? Center(
-                      child: Text(
-                        'Belum ada sesi opname di bulan ini',
-                        style: ks(14, c: KColors.muted),
-                      ),
-                    )
-                  : ListView.builder(
-                      padding: const EdgeInsets.only(bottom: 16),
-                      itemCount: list.length,
-                      itemBuilder: (context, i) =>
-                          _SesiCard(sesi: list[i], total: store.bahan.length),
+              const SizedBox(width: 12),
+              Expanded(
+                child: KDropdownField(
+                  text: namaBulan[_bulan - 1],
+                  height: 48,
+                  onTap: _pilihBulan,
+                ),
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: StreamBuilder<List<model.OpnameSession>>(
+            stream: OpnameService.instance.watchAll(),
+            builder: (context, snapshot) {
+              if (snapshot.connectionState == ConnectionState.waiting &&
+                  !snapshot.hasData) {
+                return const Center(
+                  child: CircularProgressIndicator(color: KColors.amber),
+                );
+              }
+
+              if (snapshot.hasError) {
+                return Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(25),
+                    child: Text(
+                      'Gagal memuat data opname.\n${snapshot.error}',
+                      textAlign: TextAlign.center,
+                      style: ks(13, c: KColors.muted),
                     ),
-            ),
-          ],
-        );
-      },
+                  ),
+                );
+              }
+
+              final all = snapshot.data ?? const <model.OpnameSession>[];
+              final list = all
+                  .where((s) =>
+                      s.startDate.year == _tahun &&
+                      s.startDate.month == _bulan)
+                  .toList();
+
+              if (list.isEmpty) {
+                return Center(
+                  child: Text(
+                    'Belum ada sesi opname di bulan ini',
+                    style: ks(14, c: KColors.muted),
+                  ),
+                );
+              }
+
+              return ListView.builder(
+                padding: const EdgeInsets.only(bottom: 16),
+                itemCount: list.length,
+                itemBuilder: (context, i) => _SesiCard(session: list[i]),
+              );
+            },
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(25, 8, 25, 16),
+          child: KButton(
+            label: _creating ? 'Membuat Sesi...' : '+ Mulai Opname',
+            onPressed: _creating ? null : _buatSesi,
+          ),
+        ),
+      ],
     );
   }
 }
 
 class _SesiCard extends StatelessWidget {
-  final OpnameSesi sesi;
-  final int total;
-  const _SesiCard({required this.sesi, required this.total});
+  final model.OpnameSession session;
+  const _SesiCard({required this.session});
 
   void _buka(BuildContext context) {
-    final Widget page = sesi.status == OpnameStatus.berjalan
-        ? InputOpnamePage(sesi: sesi)
-        : DetailHasilOpnamePage(sesi: sesi);
+    final Widget page = session.status == model.OpnameStatus.draft
+        ? InputOpnamePage(sessionId: session.id)
+        : DetailHasilOpnamePage(sessionId: session.id);
     Navigator.push(context, MaterialPageRoute(builder: (_) => page));
   }
 
   @override
   Widget build(BuildContext context) {
-    final berjalan = sesi.status == OpnameStatus.berjalan;
-    final menunggu = sesi.status == OpnameStatus.menunggu;
-    final (bulatBg, bulatFg, bulatIcon) = menunggu
-        ? (
-            statusColors('Rusak').$1,
-            statusColors('Rusak').$2,
-            Icons.access_time_rounded,
-          )
-        : (const Color(0xFF1E8E4E), Colors.white, Icons.check);
+    final draft = session.status == model.OpnameStatus.draft;
+    final hasRejectNote =
+        draft && session.note != null && session.note!.isNotEmpty;
+    final (bulatBg, bulatFg, bulatIcon) = switch (session.status) {
+      model.OpnameStatus.menunggu => (
+          statusColors('Rusak').$1,
+          statusColors('Rusak').$2,
+          Icons.access_time_rounded,
+        ),
+      model.OpnameStatus.ditolak => (
+          KColors.redBg,
+          KColors.red,
+          Icons.close_rounded,
+        ),
+      _ => (const Color(0xFF1E8E4E), Colors.white, Icons.check),
+    };
+
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 25, vertical: 6),
       child: Material(
@@ -137,7 +197,7 @@ class _SesiCard extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
                 child: Row(
                   children: [
-                    berjalan
+                    draft
                         ? Container(
                             width: 62,
                             height: 62,
@@ -176,16 +236,16 @@ class _SesiCard extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Opname Mingguan',
+                            session.title,
                             style: ks(16, w: FontWeight.w700),
                           ),
                           Text(
-                            sesi.periodeTeks,
+                            session.dateRangeLabel,
                             style: ks(12, c: KColors.inkSoft),
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            '${sesi.terisi}/$total Bahan',
+                            '${session.countedCount}/${session.totalCount} Bahan',
                             style: ks(
                               12,
                               w: FontWeight.w700,
@@ -203,7 +263,7 @@ class _SesiCard extends StatelessWidget {
                   ],
                 ),
               ),
-              if (!berjalan && sesi.dicatatOleh != null)
+              if (!draft || hasRejectNote)
                 Container(
                   width: double.infinity,
                   margin: const EdgeInsets.fromLTRB(14, 0, 14, 14),
@@ -212,18 +272,38 @@ class _SesiCard extends StatelessWidget {
                     vertical: 5,
                   ),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFFFE6C8),
+                    color: (hasRejectNote ||
+                            session.status == model.OpnameStatus.ditolak)
+                        ? KColors.redBg
+                        : const Color(0xFFFFE6C8),
                     borderRadius: BorderRadius.circular(4),
                   ),
                   child: Text.rich(
                     TextSpan(
-                      style: ks(11, c: const Color(0xFF8A5A00)),
+                      style: ks(
+                        11,
+                        c: (hasRejectNote ||
+                                session.status == model.OpnameStatus.ditolak)
+                            ? KColors.red
+                            : const Color(0xFF8A5A00),
+                      ),
                       children: [
-                        const TextSpan(
-                          text: 'Dicatat Oleh: ',
-                          style: TextStyle(fontWeight: FontWeight.w800),
-                        ),
-                        TextSpan(text: sesi.dicatatOleh),
+                        if (!hasRejectNote) ...[
+                          const TextSpan(
+                            text: 'Dicatat Oleh: ',
+                            style: TextStyle(fontWeight: FontWeight.w800),
+                          ),
+                          TextSpan(text: session.createdByName),
+                        ],
+                        if ((hasRejectNote ||
+                                session.status == model.OpnameStatus.ditolak) &&
+                            session.statusNote != null)
+                          TextSpan(
+                            text: hasRejectNote
+                                ? session.statusNote!
+                                : ' · ${session.statusNote}',
+                            style: const TextStyle(fontWeight: FontWeight.w600),
+                          ),
                       ],
                     ),
                   ),
