@@ -206,7 +206,11 @@ class _FilterSheetState extends State<_FilterSheet> {
   Widget _chip(String label, bool value, Color bg, Color fg) {
     final on = _ket.contains(value);
     return GestureDetector(
-      onTap: () => setState(() => on ? _ket.remove(value) : _ket.add(value)),
+      onTap: () => setState(() {
+        final wasOn = on;
+        _ket.clear();
+        if (!wasOn) _ket.add(value);
+      }),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         decoration: BoxDecoration(
