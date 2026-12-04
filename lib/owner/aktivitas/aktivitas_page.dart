@@ -5,10 +5,10 @@ import '../partials/colors.dart';
 import '../partials/header.dart';
 import '../../kitchen/kitchen_model.dart' show KitchenStore, RestockRequest, RestockStatus;
 import '../../models/opname_data.dart';
-import '../../models/purchase_order.dart' show PoStatus, PurchaseOrder;
+import '../../models/transaction_data.dart';
 import '../../models/waste_data.dart';
 import '../../services/opname_service.dart';
-import '../../services/po_service.dart';
+import '../../services/transaction_history_service.dart';
 import '../../services/waste_service.dart';
 import 'aktivitas_common.dart';
 import 'detail_aktivitas.dart';
@@ -82,7 +82,7 @@ class AktivitasPage extends StatefulWidget {
 class _AktivitasPageState extends State<AktivitasPage> {
   int _t = 0;
   int _terimaChip = 0; // 0 Semua, 1 Diterima Sebagian, 2 Selesai
-  Set<String> _filter = {};
+  AkFilter _filter = const AkFilter();
   late int _opYear = DateTime.now().year;
   late int _opMonth = DateTime.now().month;
 
@@ -100,20 +100,27 @@ class _AktivitasPageState extends State<AktivitasPage> {
       stream: WasteService.instance.watchAll(),
       builder: (context, wasteSnap) => ListenableBuilder(
         listenable: Listenable.merge([KitchenStore.instance, PoService.instance]),
+      builder: (context, wasteSnap) => StreamBuilder<List<TransactionData>>(
+        stream: TransactionHistoryService.instance.watchAll(),
+        builder: (context, trxSnap) => ListenableBuilder(
+        listenable: KitchenStore.instance,
         builder: (context, _) => _body(
           context,
           opSnap.data ?? const <OpnameSession>[],
           wasteSnap.data ?? const <WasteItem>[],
+          trxSnap.data ?? const <TransactionData>[],
         ),
       ),
     ),
-  );
+  ),
+);
 
   Widget _body(
-      BuildContext context,
-      List<OpnameSession> opnames,
-      List<WasteItem> wastes,
-      ) {
+    BuildContext context,
+    List<OpnameSession> opnames,
+    List<WasteItem> wastes,
+    List<TransactionData> trxs,
+  ) {
     final semua = KitchenStore.instance.requests;
     // Request yang perlu persetujuan owner (paling atas), sisanya jadi riwayat.
     final pendingReq = semua.where((r) => r.status == RestockStatus.menunggu).toList();
@@ -144,6 +151,24 @@ class _AktivitasPageState extends State<AktivitasPage> {
         ? wastes.map(akDariWaste).toList()
         : _data(_t);
     if (_filter.isNotEmpty) list = list.where((e) => _filter.contains(akLabel(e.status))).toList();
+            ? riwayatOp.map(akDariOpnameSession).toList()
+            : _t == 3
+              ? trxs.map(akDariTransaksi).toList()
+                  : _t == 5
+                ? wastes.map(akDariWaste).toList()
+                : _data(_t);
+    if (_filter.status.isNotEmpty) {
+        list = list.where((e) => _filter.status.contains(akLabel(e.status))).toList();
+      }
+      final range = _filter.range;
+      if (range != null) {
+        final mulai = DateTime(range.start.year, range.start.month, range.start.day);
+        final akhir = DateTime(range.end.year, range.end.month, range.end.day + 1);
+        list = list.where((e) {
+          final w = _waktuItem(e);
+    return w == null || (!w.isBefore(mulai) && w.isBefore(akhir));
+  }).toList();
+}
     if (_t == 4 && _terimaChip > 0) {
       list = list.where((e) => e.status == (_terimaChip == 1 ? AkStatus.sebagian : AkStatus.selesai)).toList();
     }
@@ -168,7 +193,7 @@ class _AktivitasPageState extends State<AktivitasPage> {
                     items: _types,
                     onChanged: (v) => setState(() {
                       _t = _types.indexOf(v);
-                      _filter = {};
+                      _filter = const AkFilter();
                       _terimaChip = 0;
                     }),
                   ),
@@ -187,7 +212,7 @@ class _AktivitasPageState extends State<AktivitasPage> {
                         border: Border.all(color: AppColors.fieldBorder),
                       ),
                       child: Icon(Icons.tune_rounded,
-                          color: _filter.isEmpty ? AppColors.brown : AppColors.orangeAccent),
+                          color: _filter.kosong ? AppColors.brown : AppColors.orangeAccent),
                     ),
                   ),
                 ],
@@ -250,16 +275,24 @@ class _AktivitasPageState extends State<AktivitasPage> {
                   reqs: _t == 1 ? pendingReq : null,
                   opnames: _t == 2 ? pendingOp : null,
                 ),
+              if (!(_t == 3 && list.isNotEmpty)) ...[
               Text(_t == 2 ? 'Riwayat Opname' : 'Hari Ini',
                   style: ak(17, FontWeight.w700, AppColors.textDark)),
               const SizedBox(height: 10),
+              ],
               if (list.isEmpty)
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 30),
                   child: Center(child: Text('Belum ada aktivitas', style: ak(14, FontWeight.w400, AppColors.mutedText))),
                 ),
-              for (final it in list) ...[
-                _Card(type: _t, item: it),
+              for (var i = 0; i < list.length; i++) ...[
+                // Transaksi dikelompokkan per hari ("Hari Ini", "28 Nov 2026", ...).
+                if (_t == 3 && (i == 0 || _hariLabel(list[i]) != _hariLabel(list[i - 1]))) ...[
+                  if (i > 0) const SizedBox(height: 12),
+                  Text(_hariLabel(list[i]), style: ak(17, FontWeight.w700, AppColors.textDark)),
+                  const SizedBox(height: 10),
+                ],
+                _Card(type: _t, item: list[i]),
                 const SizedBox(height: 10),
               ],
             ],
@@ -269,6 +302,21 @@ class _AktivitasPageState extends State<AktivitasPage> {
       bottomNavigationBar: const OwnerBottomNav(currentIndex: 4),
     );
   }
+}
+
+DateTime? _waktuItem(AkItem it) {
+  final r = it.ref;
+  if (r is RestockRequest) return r.waktu;
+  if (r is TransactionData) return r.createdAt;
+  if (r is WasteItem) return r.createdAt;
+  return null;
+}
+
+String _hariLabel(AkItem it) {
+  final d = (it.ref as TransactionData).createdAt;
+  final n = DateTime.now();
+  final hariIni = d.year == n.year && d.month == n.month && d.day == n.day;
+  return hariIni ? 'Hari Ini' : akTanggalPendek(d);
 }
 
 // ============================ KOMPONEN ============================
@@ -317,7 +365,7 @@ void _bukaDetail(BuildContext c, int t, AkItem it) {
       );
       break;
     case 3:
-      p = DetailTransaksiPage(status: it.status);
+      p = DetailTransaksiPage(trx: it.ref as TransactionData);
       break;
     case 4:
       p = DetailTerimaOwnerPage(sebagian: it.status == AkStatus.sebagian);
@@ -565,10 +613,19 @@ class _Circle extends StatelessWidget {
   );
 }
 
+class AkFilter {
+  final Set<String> status;
+  final DateTimeRange? range;
+  final int cat;
+  const AkFilter({this.status = const {}, this.range, this.cat = 0});
+
+  bool get kosong => status.isEmpty && range == null && cat == 0;
+}
+
 // ============================ SHEET FILTER AKTIVITAS ============================
-Future<Set<String>?> showFilterAktivitas(BuildContext context,
-    {required int type, required Set<String> selected}) {
-  return showModalBottomSheet<Set<String>>(
+Future<AkFilter?> showFilterAktivitas(BuildContext context,
+    {required int type, required AkFilter selected}) {
+  return showModalBottomSheet<AkFilter>(
     context: context,
     isScrollControlled: true,
     backgroundColor: Colors.white,
@@ -578,8 +635,8 @@ Future<Set<String>?> showFilterAktivitas(BuildContext context,
 }
 
 class _FilterSheet extends StatefulWidget {
-  final int type;
-  final Set<String> selected;
+  final int type; 
+  final AkFilter selected;
   const _FilterSheet({required this.type, required this.selected});
 
   @override
@@ -587,9 +644,9 @@ class _FilterSheet extends StatefulWidget {
 }
 
 class _FilterSheetState extends State<_FilterSheet> {
-  late final Set<String> _sel = {...widget.selected};
-  DateTimeRange? _range;
-  int _cat = 0;
+  late final Set<String> _sel = {...widget.selected.status};
+  late DateTimeRange? _range = widget.selected.range;
+  late int _cat = widget.selected.cat;
 
   bool get _waste => widget.type == 5;
   List<String> get _opts => _waste
@@ -750,7 +807,8 @@ class _FilterSheetState extends State<_FilterSheet> {
                 height: 52,
                 child: ElevatedButton.icon(
                   // TODO FE: terapkan juga filter tanggal & kategori
-                  onPressed: () => Navigator.pop(context, _sel),
+                  onPressed: () => Navigator.pop(
+    context, AkFilter(status: {..._sel}, range: _range, cat: _cat)),
                   icon: const Icon(Icons.check, size: 18, color: Colors.white),
                   label: Text('Terapkan Filter', style: ak(15, FontWeight.w700, Colors.white)),
                   style: ElevatedButton.styleFrom(
