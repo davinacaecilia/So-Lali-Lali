@@ -5,7 +5,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 
-import '../kitchen/kitchen_model.dart' show KitchenStore;
+import '../kitchen/kitchen_model.dart' show KitchenStore, RestockRequest, RestockStatus;
 import '../../models/purchase_order.dart';
 
 /// Data PO dari Firestore (koleksi `purchase_orders`, doc id = kode PO)
@@ -17,6 +17,7 @@ class PoService extends ChangeNotifier {
   final List<PurchaseOrder> _orders = [];
   StreamSubscription? _sub;
   Object? error;
+  bool siap = false; // true setelah snapshot pertama masuk
 
   final _db = FirebaseFirestore.instance;
   CollectionReference<Map<String, dynamic>> get _col => _db.collection('purchase_orders');
@@ -26,10 +27,30 @@ class PoService extends ChangeNotifier {
     return _orders;
   }
 
+  StreamSubscription? _authSub;
+  Timer? _ulang;
+  String? _uid;
+
   void _mulai() {
-    if (_sub != null || Firebase.apps.isEmpty) return;
+    if (Firebase.apps.isEmpty) return;
+    // Mulai ulang listener tiap akun berganti (login/logout/ganti role).
+    _authSub ??= FirebaseAuth.instance.authStateChanges().listen((u) {
+      if (u?.uid == _uid) return;
+      _sub?.cancel();
+      _sub = null;
+      _ulang?.cancel();
+      _uid = null;
+      siap = false;
+      _orders.clear();
+      notifyListeners();
+      _mulai();
+    });
+    final user = FirebaseAuth.instance.currentUser;
+    if (_sub != null || user == null || (_ulang?.isActive ?? false)) return;
+    _uid = user.uid;
     _sub = _col.snapshots().listen((s) {
       error = null;
+      siap = true;
       _orders
         ..clear()
         ..addAll(s.docs.map(_dariDoc))
@@ -38,12 +59,17 @@ class PoService extends ChangeNotifier {
     }, onError: (Object e) {
       error = e;
       debugPrint('Gagal baca purchase_orders: $e');
+      // Listener yang error otomatis mati; coba lagi.
+      _sub?.cancel();
+      _sub = null;
+      _ulang?.cancel();
+      _ulang = Timer(const Duration(seconds: 3), _mulai);
       notifyListeners();
     });
   }
 
-  PurchaseOrder _dariDoc(QueryDocumentSnapshot<Map<String, dynamic>> doc) {
-    final d = doc.data();
+  PurchaseOrder _dariDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
+    final d = doc.data() ?? {};
     DateTime? t(String k) => (d[k] as Timestamp?)?.toDate();
     return PurchaseOrder(
       code: (d['code'] as String?) ?? doc.id,
@@ -63,6 +89,21 @@ class PoService extends ChangeNotifier {
                 ingredientId: (e['ingredientId'] ?? '') as String),
       ],
     );
+  }
+
+  /// Request masih perlu dibuatkan PO (ada item tanpa PO aktif; PO ditolak tidak dihitung).
+  bool butuhPo(RestockRequest r) =>
+      r.items.any((it) => supplierUntuk(r.kode, it.bahan.nama) == null);
+
+  /// Status request untuk tampilan Purchasing. `selesai` hanya berlaku bila semua item
+  /// punya PO yang disetujui Owner; kalau tidak (mis. PO ditolak), dianggap masih diproses.
+  RestockStatus statusEfektif(RestockRequest r) {
+    if (r.status != RestockStatus.selesai || !siap) return r.status;
+    final aman = r.items.every((it) => orders.any((o) =>
+    o.requestCode == r.kode &&
+        (o.status == PoStatus.diproses || o.status == PoStatus.diterima) &&
+        o.items.any((i) => i.name == it.bahan.nama)));
+    return aman ? RestockStatus.selesai : RestockStatus.diproses;
   }
 
   /// Nama supplier kalau item pada request ini sudah masuk PO (selain yang ditolak).
@@ -198,6 +239,13 @@ class PoService extends ChangeNotifier {
   Future<void> _ubah(PurchaseOrder po, Map<String, dynamic> data) async {
     try {
       await _col.doc(po.code).update(data);
+      // Perbarui daftar lokal langsung, tidak menunggu snapshot.
+      final baru = _dariDoc(await _col.doc(po.code).get());
+      final i = _orders.indexWhere((o) => o.code == po.code);
+      if (i >= 0) {
+        _orders[i] = baru;
+        notifyListeners();
+      }
     } on FirebaseException catch (e) {
       throw e.code == 'permission-denied'
           ? 'Anda tidak berhak melakukan aksi ini.'
