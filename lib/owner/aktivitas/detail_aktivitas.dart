@@ -2,8 +2,12 @@ import 'package:flutter/material.dart';
 
 import '../../kitchen/kitchen_model.dart' show KitchenStore, RestockRequest, fmtQty;
 import '../../models/opname_data.dart';
+import '../../models/purchase_order.dart' show PoStatus, PurchaseOrder;
+import '../../services/po_service.dart';
+import '../../models/transaction_data.dart';
 import '../../services/opname_service.dart';
 import '../../widgets/opname_detail_body.dart';
+import '../../services/transaction_history_service.dart';
 import '../partials/colors.dart';
 import 'aktivitas_common.dart';
 import 'detail_terima_waste.dart';
@@ -91,28 +95,57 @@ Widget _scaffold(String title, Widget body, {List<Widget> bottom = const []}) =>
 );
 
 // ============================ DETAIL PURCHASE ORDER ============================
+String _rp(int v) {
+  final t = v.toString();
+  final b = StringBuffer();
+  for (int i = 0; i < t.length; i++) {
+    if (i > 0 && (t.length - i) % 3 == 0) b.write('.');
+    b.write(t[i]);
+  }
+  return 'Rp $b';
+}
+
 class DetailPoPage extends StatelessWidget {
-  final AkStatus status;
-  const DetailPoPage({super.key, required this.status});
+  final AkStatus status; // dipakai kalau po == null (data contoh)
+  final PurchaseOrder? po;
+  const DetailPoPage({super.key, required this.status, this.po});
 
   @override
-  Widget build(BuildContext context) {
-    final s = status;
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: PoService.instance,
+    builder: (context, _) => _body(context),
+  );
+
+  Widget _body(BuildContext context) {
+    // Ambil versi terbaru (daftar PO diganti tiap snapshot Firestore).
+    final p = po == null
+        ? null
+        : PoService.instance.orders.firstWhere((x) => x.code == po!.code, orElse: () => po!);
+    final s = p != null ? akDariPoStatus(p.status) : status;
+    final kode = p?.code ?? 'PO-0016';
+    final diterima = p != null ? p.status == PoStatus.diterima : s == AkStatus.selesai;
+    final dikirim = p != null ? p.status == PoStatus.diproses : s == AkStatus.diproses;
+    final items = p != null
+        ? [for (final l in p.items) (l.name, '${fmtQty(l.qty)}${l.unit}', _rp(l.price), _rp(l.subtotal))]
+        : [for (int i = 0; i < 2; i++) ('Biji Kopi Arabika', '2kg', 'Rp 120.000', 'Rp 240.000')];
+    final total = p != null ? _rp(p.total) : 'Rp 240.000';
+
     return _scaffold(
       'Detail Purchase Order',
       Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        _Head(Icons.paid_outlined, 'PO-0016',
-            AkBadge(s, label: s == AkStatus.selesai ? 'Diterima' : null)),
+        _Head(Icons.paid_outlined, kode,
+            AkBadge(s, label: diterima ? 'Diterima' : null)),
         const SizedBox(height: 12),
-        const AkKV('Tanggal & Waktu', '29 Nov 2026, 19:41'),
-        const AkKV('Diajukan Oleh', 'Purchasing 1'),
-        if (s == AkStatus.selesai) const _Strip('PO diterima tanggal 29 Nov 2026, 19:42'),
-        if (s == AkStatus.ditolak) const _Reason('Masih Banyak Stok.'),
+        AkKV('Tanggal & Waktu', p != null ? akWaktu(p.createdAt) : '29 Nov 2026, 19:41'),
+        AkKV('Diajukan Oleh', p?.requestedBy ?? 'Purchasing 1'),
+        if (diterima)
+          _Strip('PO diterima tanggal ${p?.receivedAt != null ? akWaktu(p!.receivedAt!) : '29 Nov 2026, 19:42'}'),
+        if (s == AkStatus.ditolak) _Reason(p?.rejectReason ?? '-'),
         if (s == AkStatus.menunggu)
           const Padding(
               padding: EdgeInsets.only(top: 12),
               child: AkInfo('Permintaan Purchase Order sedang direview oleh Owner')),
-        if (s == AkStatus.diproses)
+        if (dikirim)
           const Padding(
               padding: EdgeInsets.only(top: 12),
               child: AkInfo('Permintaan Purchase Order sudah dikonfirmasi oleh Owner dan dalam proses pengiriman')),
@@ -121,19 +154,19 @@ class DetailPoPage extends StatelessWidget {
           padding: const EdgeInsets.all(14),
           decoration: akCard(),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('PT Abdi Jaya', style: ak(15, FontWeight.w700, AppColors.warmSubtitle)),
+            Text(p?.supplier ?? 'PT Abdi Jaya', style: ak(15, FontWeight.w700, AppColors.warmSubtitle)),
             const SizedBox(height: 10),
-            for (int i = 0; i < 2; i++) ...[
-              Text('Biji Kopi Arabika', style: ak(12.5, FontWeight.w600, AppColors.warmLabel)),
+            for (final it in items) ...[
+              Text(it.$1, style: ak(12.5, FontWeight.w600, AppColors.warmLabel)),
               const SizedBox(height: 6),
               Row(children: [
-                _box('2kg'),
+                _box(it.$2),
                 Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 8),
                     child: Text('x', style: ak(12.5, FontWeight.w500, AppColors.neutralText))),
-                _box('Rp 120.000'),
+                _box(it.$3),
                 const Spacer(),
-                Text('Rp 240.000', style: ak(14, FontWeight.w700, AppColors.textDark)),
+                Text(it.$4, style: ak(14, FontWeight.w700, AppColors.textDark)),
               ]),
               const SizedBox(height: 12),
             ],
@@ -141,27 +174,33 @@ class DetailPoPage extends StatelessWidget {
             const SizedBox(height: 10),
             Row(children: [
               Expanded(child: Text('Total PO', style: ak(13, FontWeight.w500, AppColors.neutralText))),
-              Text('Rp 240.000', style: ak(15, FontWeight.w700, AppColors.textDark)),
+              Text(total, style: ak(15, FontWeight.w700, AppColors.textDark)),
             ]),
           ]),
         ),
       ]),
       bottom: [
-        if (s == AkStatus.selesai)
+        if (diterima)
           AkButton('Lihat Detail Terima', () => Navigator.push(context,
               MaterialPageRoute(builder: (_) => const DetailTerimaOwnerPage(sebagian: false)))),
         if (s == AkStatus.menunggu) ...[
           AkButton('Setujui Purchase Order', () async {
             final ok = await akSetuju(context,
-                prefix: 'Setujui ', highlight: 'PO-0016', done: 'PO berhasil disetujui');
+                prefix: 'Setujui ',
+                highlight: kode,
+                done: 'PO berhasil disetujui',
+                kirim: p == null ? null : () async => PoService.instance.putuskan(p, setuju: true));
             if (ok && context.mounted) Navigator.pop(context);
           }),
           AkButton('Tolak Purchase Order', () async {
             final ok = await akTolak(context,
                 prefix: 'Tolak ',
-                highlight: 'PO-0016',
+                highlight: kode,
                 sub: 'PO yang sudah ditolak tidak dapat diubah kembali',
-                done: 'PO berhasil ditolak');
+                done: 'PO berhasil ditolak',
+                kirim: p == null
+                    ? null
+                    : (alasan) async => PoService.instance.putuskan(p, setuju: false, alasan: alasan));
             if (ok && context.mounted) Navigator.pop(context);
           }, danger: true),
         ],
@@ -251,8 +290,18 @@ class DetailRequestPage extends StatelessWidget {
       ]),
       bottom: [
         if (s == AkStatus.selesai || s == AkStatus.diproses)
-          AkButton('Lihat Detail Purchase Order', () => Navigator.push(context,
-              MaterialPageRoute(builder: (_) => DetailPoPage(status: s)))),
+          AkButton('Lihat Detail Purchase Order', () {
+            final po = PoService.instance.orders
+                .where((o) => o.requestCode == kode && o.status != PoStatus.ditolak)
+                .firstOrNull;
+            if (po == null) {
+              ScaffoldMessenger.of(context)
+                  .showSnackBar(const SnackBar(content: Text('PO untuk request ini belum ditemukan')));
+              return;
+            }
+            Navigator.push(context,
+                MaterialPageRoute(builder: (_) => DetailPoPage(status: akDariPoStatus(po.status), po: po)));
+          }),
         if (s == AkStatus.menunggu) ...[
           AkButton('Setujui Request Restock', () async {
             final ok = await akSetuju(context,
@@ -388,11 +437,17 @@ class _DetailOpnamePageState extends State<DetailOpnamePage> {
 
 // ============================ DETAIL TRANSAKSI ============================
 class DetailTransaksiPage extends StatelessWidget {
-  final AkStatus status;
-  const DetailTransaksiPage({super.key, required this.status});
+  final TransactionData trx;
+  const DetailTransaksiPage({super.key, required this.trx});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => StreamBuilder<TransactionData?>(
+    stream: TransactionHistoryService.instance.watchOne(trx.id),
+    initialData: trx,
+    builder: (context, snap) => _body(context, snap.data ?? trx),
+  );
+
+  Widget _body(BuildContext context, TransactionData t) {
     return Scaffold(
       backgroundColor: AppColors.background,
       body: Column(children: [
@@ -401,23 +456,24 @@ class DetailTransaksiPage extends StatelessWidget {
           child: SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(25, 20, 25, 16),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              _Head(Icons.assignment_outlined, 'TRX-241129-002', AkBadge(status)),
+              _Head(Icons.assignment_outlined, t.code, AkBadge(akDariTrxStatus(t.status))),
               const SizedBox(height: 12),
-              const AkKV('Tanggal & Waktu', '29 Nov 2026, 19:41'),
-              const AkKV('Kasir', 'Kasir 1'),
-              const AkKV('Metode Pembayaran', 'Cash'),
+              AkKV('Tanggal & Waktu', akWaktu(t.createdAt)),
+              AkKV('Kasir', t.cashierName),
+              AkKV('Metode Pembayaran', t.paymentMethod),
               const SizedBox(height: 20),
               akTitle('Detail Pesanan'),
-              for (int i = 0; i < 4; i++)
+              for (final it in t.items)
                 Container(
                   padding: const EdgeInsets.symmetric(vertical: 11),
                   decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.navDivider))),
                   child: Row(children: [
-                    Expanded(child: Text('Kopi Latte', style: ak(13.5, FontWeight.w600, AppColors.warmLabel))),
-                    Text('2 x Rp25.000', style: ak(12.5, FontWeight.w400, AppColors.neutralText)),
+                    Expanded(child: Text(it.name, style: ak(13.5, FontWeight.w600, AppColors.warmLabel))),
+                    Text('${it.qty} x ${akRupiah(it.price, space: false)}',
+                        style: ak(12.5, FontWeight.w400, AppColors.neutralText)),
                     SizedBox(
                       width: 92,
-                      child: Text('Rp 20.000',
+                      child: Text(akRupiah(it.subtotal),
                           textAlign: TextAlign.right, style: ak(13.5, FontWeight.w700, AppColors.textDark)),
                     ),
                   ]),
@@ -433,8 +489,8 @@ class DetailTransaksiPage extends StatelessWidget {
           ),
           padding: EdgeInsets.fromLTRB(25, 22, 25, MediaQuery.of(context).padding.bottom + 22),
           child: Row(children: [
-            Expanded(child: Text('Total (10 Item)', style: ak(17, FontWeight.w700, AppColors.warmSubtitle))),
-            Text('Rp 100.000', style: ak(27, FontWeight.w800, AppColors.sectionTitle)),
+            Expanded(child: Text('Total (${t.itemCount} Item)', style: ak(17, FontWeight.w700, AppColors.warmSubtitle))),
+            Text(akRupiah(t.total), style: ak(27, FontWeight.w800, AppColors.sectionTitle)),
           ]),
         ),
       ]),

@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../partials/colors.dart';
 import '../partials/header.dart';
 import '../partials/navbar.dart';
-import '../../kitchen/kitchen_model.dart' show KitchenStore, RestockRequest;
+import '../../kitchen/kitchen_model.dart' show KitchenStore, RestockRequest, RestockStatus;
 import 'buat_po.dart';
 import 'detail_po.dart';
 import '../../models/purchase_order.dart';
@@ -44,7 +44,10 @@ class _PurchasePageState extends State<PurchasePage> {
         .toList();
     // Request yang sudah di-ACC owner dan masih perlu dibuatkan PO (paling atas).
     final requests = filter == null
-        ? KitchenStore.instance.requestUntukPO
+        ? KitchenStore.instance.requests
+    // disetujui Owner & masih ada item tanpa PO aktif (PO ditolak = item kembali "belum PO")
+        .where((r) => PoService.instance.statusEfektif(r) == RestockStatus.diproses)
+        .where((r) => PoService.instance.butuhPo(r))
         .where((r) => r.kode.toLowerCase().contains(q))
         .toList()
         : <RestockRequest>[];

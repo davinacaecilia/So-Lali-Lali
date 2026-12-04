@@ -1,5 +1,10 @@
-import 'package:flutter/material.dart';
+import 'dart:io';
 
+import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+
+import '../../models/receipt_data.dart';
+import '../../services/receipt_service.dart';
 import '../partials/colors.dart';
 import 'detail_nota.dart';
 import 'terima_common.dart';
@@ -15,14 +20,84 @@ class KonfirmasiTerimaPage extends StatefulWidget {
 }
 
 class _KonfirmasiTerimaPageState extends State<KonfirmasiTerimaPage> {
-  bool _hasPhoto = false;
+  File? _photo;
   bool _susulan = false;
+  bool _kirim = false;
 
-  bool _kurang(TerimaItem i) => (i.received ?? 0) < i.ordered;
+  bool get _hasPhoto => _photo != null;
+
+  // Kurang bila (sudah diterima + sesi ini) belum mencapai jumlah PO.
+  bool _kurang(TerimaItem i) => i.already + (i.received ?? 0) + 1e-6 < i.ordered;
+
+  Future<void> _ambilFoto() async {
+    final sumber = await showModalBottomSheet<ImageSource>(
+      context: context,
+      backgroundColor: Colors.white,
+      builder: (_) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          ListTile(
+            leading: const Icon(Icons.photo_camera_outlined),
+            title: const Text('Ambil foto'),
+            onTap: () => Navigator.pop(context, ImageSource.camera),
+          ),
+          ListTile(
+            leading: const Icon(Icons.photo_library_outlined),
+            title: const Text('Pilih dari galeri'),
+            onTap: () => Navigator.pop(context, ImageSource.gallery),
+          ),
+        ]),
+      ),
+    );
+    if (sumber == null) return;
+    try {
+      final x = await ImagePicker().pickImage(source: sumber, imageQuality: 80, maxWidth: 1600);
+      if (x != null && mounted) setState(() => _photo = File(x.path));
+    } catch (e) {
+      debugPrint('pickImage error: $e');
+    }
+  }
+
+  Future<void> _konfirmasi() async {
+    if (_kirim || _photo == null) return;
+    setState(() => _kirim = true);
+    final messenger = ScaffoldMessenger.of(context);
+    final po = widget.po;
+    try {
+      await ReceiptService.instance.terima(
+        po: po.po,
+        lines: [
+          for (final it in po.items)
+            if ((it.received ?? 0) > 0)
+              ReceiptLine(
+                ingredientId: it.ingredientId,
+                name: it.name,
+                unit: it.unit,
+                ordered: it.ordered,
+                received: it.received!,
+                expiry: it.expiry ?? DateTime.now().add(const Duration(days: 180)),
+                note: it.note,
+              ),
+        ],
+        photo: _photo!,
+        susulan: _susulan,
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _kirim = false);
+      messenger.showSnackBar(SnackBar(content: Text('$e'.replaceFirst('ServiceException: ', ''))));
+      return;
+    }
+    if (!mounted) return;
+    Navigator.pushReplacement(
+      context,
+      MaterialPageRoute(
+          builder: (_) => KonfirmasiBerhasilPage(items: po.items, poCode: po.code)),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
-    final items = widget.po.items;
+    final items = widget.po.items.where((e) => !e.complete).toList();
     final hasShortage = items.any(_kurang);
 
     return Scaffold(
@@ -42,8 +117,7 @@ class _KonfirmasiTerimaPageState extends State<KonfirmasiTerimaPage> {
                   ]),
                   const SizedBox(height: 6),
                   InkWell(
-                    // TODO FE: buka kamera / galeri (image_picker)
-                    onTap: () => setState(() => _hasPhoto = !_hasPhoto),
+                    onTap: _ambilFoto,
                     child: Container(
                       width: double.infinity,
                       height: 130,
@@ -82,7 +156,7 @@ class _KonfirmasiTerimaPageState extends State<KonfirmasiTerimaPage> {
                           ]),
                         ),
                         Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                          Text('${it.received ?? 0} / ${it.ordered} kg',
+                          Text('${fmtQ(it.received ?? 0)} / ${fmtQ(it.remaining)} ${it.unit}',
                               style: ts(12, FontWeight.w600, AppColors.brownDark)),
                           const SizedBox(height: 2),
                           _kurang(it)
@@ -117,12 +191,7 @@ class _KonfirmasiTerimaPageState extends State<KonfirmasiTerimaPage> {
             padding: EdgeInsets.fromLTRB(25, 8, 25, MediaQuery.of(context).padding.bottom + 16),
             child: TButton(
               'Konfirmasi Penerimaan',
-              // TODO FE: kirim ke API
-              onTap: !_hasPhoto
-                  ? null
-                  : () => Navigator.pushReplacement(
-                      context,
-                      MaterialPageRoute(builder: (_) => KonfirmasiBerhasilPage(items: items))),
+              onTap: (!_hasPhoto || _kirim) ? null : _konfirmasi,
             ),
           ),
         ],
@@ -134,7 +203,8 @@ class _KonfirmasiTerimaPageState extends State<KonfirmasiTerimaPage> {
 // ============================ BERHASIL ============================
 class KonfirmasiBerhasilPage extends StatelessWidget {
   final List<TerimaItem> items;
-  const KonfirmasiBerhasilPage({super.key, required this.items});
+  final String poCode;
+  const KonfirmasiBerhasilPage({super.key, required this.items, required this.poCode});
 
   @override
   Widget build(BuildContext context) {
@@ -174,7 +244,7 @@ class KonfirmasiBerhasilPage extends StatelessWidget {
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         Text('Stok yang Bertambah', style: ts(12, FontWeight.w600, AppColors.brownDark)),
                         const SizedBox(height: 8),
-                        for (final it in items.where((e) => e.checked))
+                        for (final it in items.where((e) => (e.received ?? 0) > 0))
                           Padding(
                             padding: const EdgeInsets.symmetric(vertical: 4),
                             child: Row(children: [
@@ -185,7 +255,7 @@ class KonfirmasiBerhasilPage extends StatelessWidget {
                                       style: ts(10, FontWeight.w400, AppColors.subText)),
                                 ]),
                               ),
-                              Text('+${it.received} kg',
+                              Text('+${fmtQ(it.received ?? 0)} ${it.unit}',
                                   style: ts(12, FontWeight.w600, AppColors.disetujuiText)),
                             ]),
                           ),
@@ -196,7 +266,7 @@ class KonfirmasiBerhasilPage extends StatelessWidget {
               ),
               TButton('Lihat Detail Penerimaan',
                   onTap: () => Navigator.push(
-                      context, MaterialPageRoute(builder: (_) => const DetailNotaPage()))),
+                      context, MaterialPageRoute(builder: (_) => DetailNotaPage(poCode: poCode)))),
               const SizedBox(height: 10),
               TButton('Kembali ke Daftar Penerimaan',
                   outlined: true,

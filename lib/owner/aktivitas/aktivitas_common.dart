@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 
 import '../../kitchen/kitchen_model.dart' show RestockRequest, RestockStatus;
+import '../../models/purchase_order.dart' show PoStatus, PurchaseOrder;
 import '../../models/opname_data.dart';
+import '../../models/transaction_data.dart';
 import '../../models/waste_data.dart';
+import '../../services/transaction_service.dart' show TrxStatus;
 import '../partials/colors.dart';
 
 TextStyle ak(double s, FontWeight w, Color c, {double? h}) =>
@@ -79,6 +82,24 @@ AkItem akDariRequest(RestockRequest r) => AkItem(
   ref: r,
 );
 
+// ---- Purchase Order (data asli) ----
+AkStatus akDariPoStatus(PoStatus s) => switch (s) {
+  PoStatus.draft || PoStatus.menunggu => AkStatus.menunggu,
+// Bagi Owner, PO yang sudah di-ACC = selesai (tinggal pengiriman/penerimaan).
+  PoStatus.diproses || PoStatus.diterima => AkStatus.selesai,
+  PoStatus.ditolak => AkStatus.ditolak,
+};
+
+AkItem akDariPo(PurchaseOrder p) => AkItem(
+  p.code,
+  p.supplier,
+  p.summary,
+  akDariPoStatus(p.status),
+  r1: p.status == PoStatus.diterima ? 'Diterima' : null,
+  r2: p.status == PoStatus.diterima && p.receivedAt != null ? akTanggal(p.receivedAt!) : null,
+  ref: p,
+);
+
 AkStatus akDariOpname(OpnameStatus s) => switch (s) {
   OpnameStatus.draft => AkStatus.diproses,
   OpnameStatus.menunggu => AkStatus.menunggu,
@@ -122,6 +143,35 @@ AkItem akDariWaste(WasteItem w) => AkItem(
   akDariWasteReason(w.reason),
   r2: w.formattedQuantity,
   ref: w,
+);
+
+String akRupiah(int v, {bool space = true}) {
+  final str = v.abs().toString();
+  final buf = StringBuffer();
+  for (var i = 0; i < str.length; i++) {
+    if (i > 0 && (str.length - i) % 3 == 0) buf.write('.');
+    buf.write(str[i]);
+  }
+  return '${v < 0 ? '-' : ''}Rp${space ? ' ' : ''}$buf';
+}
+
+/// 29 Nov 2026
+String akTanggalPendek(DateTime d) => '${d.day} ${_bln[d.month - 1]} ${d.year}';
+
+AkStatus akDariTrxStatus(String s) => switch (s) {
+  TrxStatus.selesai => AkStatus.selesai,
+  TrxStatus.dibatalkan => AkStatus.dibatalkan,
+  _ => AkStatus.diproses,
+};
+
+AkItem akDariTransaksi(TransactionData t) => AkItem(
+  t.code,
+  akWaktu(t.createdAt),
+  '',
+  akDariTrxStatus(t.status),
+  r1: akRupiah(t.total),
+  r2: '${t.itemCount} Item',
+  ref: t,
 );
 
 const _po = ['PO-0016', 'PT Abdi Jaya', '1 item · Rp 90.000'];

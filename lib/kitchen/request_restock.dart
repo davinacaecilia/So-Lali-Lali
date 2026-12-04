@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../kasir/kasir_theme.dart';
 import '../kasir/kasir_widgets.dart';
-import 'detail_request.dart';
+import 'riwayat_restock.dart';
 import 'kitchen_model.dart';
 import 'kitchen_widgets.dart';
 import 'pilih_bahan.dart';
@@ -61,21 +61,16 @@ class _RequestRestockPageState extends State<RequestRestockPage> {
     setState(() => _mengirim = true);
     final messenger = ScaffoldMessenger.of(context);
     try {
-      final kode = await KitchenStore.instance.addRequest(_items, _tanggal!);
+      await KitchenStore.instance.addRequest(_items, _tanggal!);
       if (!mounted) return;
       messenger
         ..hideCurrentSnackBar()
         ..showSnackBar(const SnackBar(content: Text('Request restock berhasil diajukan')));
-      // stream Firestore mengisi daftar; ambil request yang baru dibuat
-      final req = KitchenStore.instance.requests.where((r) => r.kode == kode).firstOrNull;
-      if (req != null) {
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(builder: (_) => DetailRequestPage(request: req)),
-        );
-      } else {
-        Navigator.pop(context);
-      }
+      // Ke riwayat request; daftarnya ikut update otomatis dari Firestore.
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (_) => const RiwayatRestockPage()),
+      );
     } catch (e) {
       if (!mounted) return;
       setState(() => _mengirim = false);

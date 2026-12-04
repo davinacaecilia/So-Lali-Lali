@@ -435,8 +435,26 @@ class KitchenStore extends ChangeNotifier {
   CollectionReference<Map<String, dynamic>> get _colRequest =>
       FirebaseFirestore.instance.collection('restock_requests');
 
+  StreamSubscription? _authSub;
+  Timer? _ulangRequest;
+  String? _uidRequest;
+
   void _mulaiSinkronRequest() {
-    if (_subRequest != null || Firebase.apps.isEmpty) return;
+    if (Firebase.apps.isEmpty) return;
+    // Mulai ulang listener tiap akun berganti (login/logout/ganti role).
+    _authSub ??= FirebaseAuth.instance.authStateChanges().listen((u) {
+      if (u?.uid == _uidRequest) return;
+      _subRequest?.cancel();
+      _subRequest = null;
+      _ulangRequest?.cancel();
+      _uidRequest = null;
+      _requests.clear();
+      notifyListeners();
+      _mulaiSinkronRequest();
+    });
+    final user = FirebaseAuth.instance.currentUser;
+    if (_subRequest != null || user == null || (_ulangRequest?.isActive ?? false)) return;
+    _uidRequest = user.uid;
     _subRequest = _colRequest.snapshots().listen((s) {
       errorRequest = null;
       _requests
@@ -447,6 +465,11 @@ class KitchenStore extends ChangeNotifier {
     }, onError: (Object e) {
       errorRequest = e;
       debugPrint('Gagal baca restock_requests: $e');
+      // Listener yang error otomatis mati; coba lagi (mis. profil user belum siap).
+      _subRequest?.cancel();
+      _subRequest = null;
+      _ulangRequest?.cancel();
+      _ulangRequest = Timer(const Duration(seconds: 3), _mulaiSinkronRequest);
       notifyListeners();
     });
   }
@@ -587,11 +610,23 @@ class KitchenStore extends ChangeNotifier {
   /// Purchasing: tandai request sudah dibuatkan PO
   /// (sebagian item = diproses, semua item = selesai).
   Future<void> tandaiPoRequest(RestockRequest r, {required bool selesai}) async {
-    await _ubahRequest(r, {
-      'status': selesai ? 'selesai' : 'diproses',
-      if (r.tglPurchasing == null) 'processedAt': FieldValue.serverTimestamp(),
-      if (selesai) 'poCreatedAt': FieldValue.serverTimestamp(),
-    });
+    // Rules: disetujui -> diproses -> selesai (satu langkah per update).
+    final id = r.id.isNotEmpty ? r.id : r.kode;
+    final status = (await _colRequest.doc(id).get()).data()?['status'];
+    if (status == 'disetujui') {
+      await _ubahRequest(r, {
+        'status': 'diproses',
+        'processedAt': FieldValue.serverTimestamp(),
+      });
+    } else if (status != 'diproses') {
+      return; // sudah selesai / belum disetujui
+    }
+    if (selesai) {
+      await _ubahRequest(r, {
+        'status': 'selesai',
+        'poCreatedAt': FieldValue.serverTimestamp(),
+      });
+    }
   }
 
   /// Request yang sudah di-ACC owner, jadi bahan halaman PO.
