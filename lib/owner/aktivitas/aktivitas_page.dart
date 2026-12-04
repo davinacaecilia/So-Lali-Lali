@@ -134,11 +134,11 @@ class _AktivitasPageState extends State<AktivitasPage> {
     final pendingOp = opnames.where((s) => s.status == OpnameStatus.menunggu).toList();
     final riwayatOp = opnames
         .where((s) =>
-    s.status != OpnameStatus.menunggu &&
-        !(s.status == OpnameStatus.draft &&
-            (s.note == null || s.note!.isEmpty)) &&
-        s.startDate.year == _opYear &&
-        s.startDate.month == _opMonth)
+            s.status != OpnameStatus.menunggu &&
+            !(s.status == OpnameStatus.draft &&
+                (s.note == null || s.note!.isEmpty)) &&
+            ((s.startDate.year == _opYear && s.startDate.month == _opMonth) ||
+                (s.endDate.year == _opYear && s.endDate.month == _opMonth)))
         .toList();
 
     var list = _t == 0

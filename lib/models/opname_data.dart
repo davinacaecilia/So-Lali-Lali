@@ -111,6 +111,7 @@ class OpnameSession {
   final String? reviewedByName;
   final DateTime? reviewedAt;
   final String? note;
+  final String? photoUrl;
 
   const OpnameSession({
     required this.id,
@@ -126,6 +127,7 @@ class OpnameSession {
     this.reviewedByName,
     this.reviewedAt,
     this.note,
+    this.photoUrl,
   });
 
   int get totalCount => items.length;
@@ -134,6 +136,16 @@ class OpnameSession {
       items.where((e) => e.isCounted && e.diff == 0).length;
   int get selisihCount =>
       items.where((e) => e.isCounted && e.diff != 0).length;
+
+  static const _hariIndo = [
+    'Senin',
+    'Selasa',
+    'Rabu',
+    'Kamis',
+    'Jumat',
+    'Sabtu',
+    'Minggu',
+  ];
 
   static const _bulanSingkat = [
     'Jan',
@@ -159,9 +171,11 @@ class OpnameSession {
   String get submittedTimeLabel {
     final dt = submittedAt;
     if (dt == null) return '';
+    final hari = _hariIndo[dt.weekday - 1];
+    final tgl = '${dt.day} ${_bulanSingkat[dt.month - 1]}';
     final hh = dt.hour.toString().padLeft(2, '0');
     final mm = dt.minute.toString().padLeft(2, '0');
-    return '$hh:$mm WIB';
+    return '$hari, $tgl · $hh:$mm WIB';
   }
 
   String? get statusNote {
@@ -201,6 +215,7 @@ class OpnameSession {
       reviewedByName: d['reviewedByName'] as String?,
       reviewedAt: (d['reviewedAt'] as Timestamp?)?.toDate(),
       note: d['note'] as String?,
+      photoUrl: d['photoUrl'] as String?,
     );
   }
 }

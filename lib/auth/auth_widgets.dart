@@ -311,6 +311,8 @@ void showProfileLogoutSheet(
 }) {
   final user = FirebaseAuth.instance.currentUser;
   final email = user?.email ?? '-';
+  final hasPasswordProvider =
+      user?.providerData.any((p) => p.providerId == 'password') ?? false;
 
   showModalBottomSheet(
     context: context,
@@ -364,41 +366,144 @@ void showProfileLogoutSheet(
             ),
           ),
           const SizedBox(height: 20),
-          SizedBox(
-            width: double.infinity,
-            height: 48,
-            child: OutlinedButton.icon(
-              onPressed: () {
-                Navigator.pop(sheetCtx);
-                showDialog(
-                  context: context,
-                  builder: (_) => _ChangePasswordDialog(parentContext: context),
-                );
-              },
-              style: OutlinedButton.styleFrom(
-                foregroundColor: authNavy,
-                side: const BorderSide(color: authNavy),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
+          if (hasPasswordProvider) ...[
+            SizedBox(
+              width: double.infinity,
+              height: 48,
+              child: OutlinedButton.icon(
+                onPressed: () {
+                  Navigator.pop(sheetCtx);
+                  showDialog(
+                    context: context,
+                    builder: (_) =>
+                        _ChangePasswordDialog(parentContext: context),
+                  );
+                },
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: authNavy,
+                  side: const BorderSide(color: authNavy),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
                 ),
-              ),
-              icon: const Icon(Icons.lock_reset_rounded, size: 20),
-              label: Text(
-                'Ubah Password',
-                style: GoogleFonts.plusJakartaSans(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
+                icon: const Icon(Icons.lock_reset_rounded, size: 20),
+                label: Text(
+                  'Ubah Password',
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
             ),
-          ),
-          const SizedBox(height: 10),
+            const SizedBox(height: 10),
+          ],
           SizedBox(
             width: double.infinity,
             height: 48,
             child: ElevatedButton.icon(
               onPressed: () async {
                 Navigator.pop(sheetCtx);
+                final confirmed = await showDialog<bool>(
+                  context: context,
+                  builder: (dialogCtx) => Dialog(
+                    backgroundColor: Colors.white,
+                    surfaceTintColor: Colors.transparent,
+                    insetPadding: const EdgeInsets.symmetric(horizontal: 32),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.all(20),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            width: 56,
+                            height: 56,
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFFFEBEE),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: const Icon(
+                              Icons.logout_rounded,
+                              color: Color(0xFFC62828),
+                              size: 28,
+                            ),
+                          ),
+                          const SizedBox(height: 14),
+                          Text(
+                            'Keluar dari Akun?',
+                            textAlign: TextAlign.center,
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 17,
+                              fontWeight: FontWeight.w700,
+                              color: authNavy,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            'Anda perlu masuk kembali untuk mengakses aplikasi.',
+                            textAlign: TextAlign.center,
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 13,
+                              color: const Color(0xFF7B6F63),
+                              height: 1.4,
+                            ),
+                          ),
+                          const SizedBox(height: 20),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: OutlinedButton(
+                                  onPressed: () =>
+                                      Navigator.pop(dialogCtx, false),
+                                  style: OutlinedButton.styleFrom(
+                                    foregroundColor: authNavy,
+                                    side: const BorderSide(
+                                      color: Color(0xFFD6CEC2),
+                                    ),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                  ),
+                                  child: Text(
+                                    'Batal',
+                                    style: GoogleFonts.plusJakartaSans(
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: ElevatedButton(
+                                  onPressed: () =>
+                                      Navigator.pop(dialogCtx, true),
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: const Color(0xFFC62828),
+                                    foregroundColor: Colors.white,
+                                    elevation: 0,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                  ),
+                                  child: Text(
+                                    'Ya, Keluar',
+                                    style: GoogleFonts.plusJakartaSans(
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                );
+                if (confirmed != true || !context.mounted) return;
                 await AuthService.instance.logout();
                 if (!context.mounted) return;
                 Navigator.pushNamedAndRemoveUntil(

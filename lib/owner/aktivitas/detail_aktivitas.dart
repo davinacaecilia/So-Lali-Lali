@@ -6,6 +6,7 @@ import '../../models/purchase_order.dart' show PoStatus, PurchaseOrder;
 import '../../services/po_service.dart';
 import '../../models/transaction_data.dart';
 import '../../services/opname_service.dart';
+import '../../widgets/opname_detail_body.dart';
 import '../../services/transaction_history_service.dart';
 import '../partials/colors.dart';
 import 'aktivitas_common.dart';
@@ -336,32 +337,6 @@ class DetailOpnamePage extends StatefulWidget {
 }
 
 class _DetailOpnamePageState extends State<DetailOpnamePage> {
-  bool _kurang = true;
-
-  Widget _stat(String l, String v, Color bg, Color fg) => Expanded(
-    child: Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(8)),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(l, style: ak(13, FontWeight.w600, fg)),
-        Text(v, style: ak(28, FontWeight.w700, fg)),
-      ]),
-    ),
-  );
-
-  Widget _seg(String t, bool on, VoidCallback f) => Expanded(
-    child: GestureDetector(
-      onTap: f,
-      child: Container(
-        height: 36,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-            color: on ? AppColors.barDark : Colors.transparent, borderRadius: BorderRadius.circular(6)),
-        child: Text(t, style: ak(13.5, FontWeight.w600, on ? Colors.white : AppColors.barDark)),
-      ),
-    ),
-  );
-
   @override
   Widget build(BuildContext context) {
     final id = widget.sessionId;
@@ -417,135 +392,43 @@ class _DetailOpnamePageState extends State<DetailOpnamePage> {
         }
 
         final nama = '${session.title} (${session.dateRangeLabel})';
-        final kurang =
-        session.items.where((e) => e.isCounted && e.diff < 0).toList();
-        final berlebih =
-        session.items.where((e) => e.isCounted && e.diff > 0).toList();
-        final list = _kurang ? kurang : berlebih;
         final isMenunggu = session.status == OpnameStatus.menunggu;
 
-        return _scaffold(
-          'Detail Hasil Opname',
-          Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: akCard(color: AppColors.cardBg),
-              child: Row(children: [
-                Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                      color: AppColors.iconBox,
-                      borderRadius: BorderRadius.circular(10)),
-                  child: const Icon(Icons.assignment_outlined,
-                      color: AppColors.warningStatusText),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(session.title,
-                            style: ak(15, FontWeight.w700, AppColors.textDark)),
-                        Text(session.dateRangeLabel,
-                            style:
-                            ak(12, FontWeight.w400, AppColors.neutralText)),
-                        Text(
-                            '${session.countedCount}/${session.totalCount} Bahan · ${session.createdByName}',
-                            style: ak(12, FontWeight.w600, AppColors.accent)),
-                      ]),
-                ),
-              ]),
-            ),
-            if (session.status == OpnameStatus.ditolak &&
-                session.note != null &&
-                session.note!.isNotEmpty)
-              _Reason(session.note!),
-            const SizedBox(height: 14),
-            Row(children: [
-              _stat('Sesuai', '${session.sesuaiCount}', AppColors.safeTagBg,
-                  AppColors.green),
-              const SizedBox(width: 12),
-              _stat('Selisih', '${session.selisihCount}',
-                  AppColors.exhaustedStatusBg, AppColors.red),
-            ]),
-            const SizedBox(height: 20),
-            Text('Detail Selisih',
-                style: ak(16, FontWeight.w700, AppColors.sectionText)),
-            const SizedBox(height: 10),
-            Container(
-              padding: const EdgeInsets.all(3),
-              decoration: BoxDecoration(
-                  color: AppColors.infoBg,
-                  borderRadius: BorderRadius.circular(8)),
-              child: Row(children: [
-                _seg('Kurang (${kurang.length})', _kurang,
-                        () => setState(() => _kurang = true)),
-                _seg('Berlebih (${berlebih.length})', !_kurang,
-                        () => setState(() => _kurang = false)),
-              ]),
-            ),
-            const SizedBox(height: 6),
-            if (list.isEmpty)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 20),
-                child: Center(
-                  child: Text(
-                    _kurang
-                        ? 'Tidak ada bahan yang kurang'
-                        : 'Tidak ada bahan yang berlebih',
-                    style: ak(13, FontWeight.w400, AppColors.mutedText),
-                  ),
-                ),
-              ),
-            for (final item in list)
-              Container(
-                padding: const EdgeInsets.symmetric(vertical: 11),
-                decoration: const BoxDecoration(
-                    border: Border(
-                        bottom: BorderSide(color: AppColors.navDivider))),
-                child: Row(children: [
-                  Expanded(
-                      child: Text(item.name,
-                          style: ak(13.5, FontWeight.w500, AppColors.textDark))),
-                  Text(
-                    item.formatQty(item.diff, withSign: true),
-                    style: ak(
-                        13.5,
-                        FontWeight.w700,
-                        item.diff < 0 ? AppColors.red : AppColors.green),
-                  ),
+        return Scaffold(
+          backgroundColor: AppColors.background,
+          body: Column(
+            children: [
+              const AkTopBar('Detail Hasil Opname'),
+              Expanded(child: OpnameDetailBody(session: session)),
+              if (isMenunggu)
+                AkBottom([
+                  AkButton('Setujui Hasil Opname', () async {
+                    final ok = await akSetuju(
+                      context,
+                      prefix: 'Setujui Hasil ',
+                      highlight: nama,
+                      done: 'Hasil opname disetujui & stok diperbarui',
+                      kirim: () =>
+                          OpnameService.instance.approveOpname(session.id),
+                    );
+                    if (ok && context.mounted) Navigator.pop(context);
+                  }),
+                  AkButton('Tolak Hasil Opname', () async {
+                    final ok = await akTolak(
+                      context,
+                      prefix: 'Tolak Hasil ',
+                      highlight: nama,
+                      sub:
+                          'Stok bahan tidak akan diubah dan hasil opname ditandai ditolak',
+                      done: 'Hasil opname ditolak',
+                      kirim: (alasan) => OpnameService.instance
+                          .rejectOpname(session.id, note: alasan),
+                    );
+                    if (ok && context.mounted) Navigator.pop(context);
+                  }, danger: true),
                 ]),
-              ),
-          ]),
-          bottom: isMenunggu
-              ? [
-            AkButton('Setujui Hasil Opname', () async {
-              final ok = await akSetuju(
-                context,
-                prefix: 'Setujui Hasil ',
-                highlight: nama,
-                done: 'Hasil opname disetujui & stok diperbarui',
-                kirim: () =>
-                    OpnameService.instance.approveOpname(session.id),
-              );
-              if (ok && context.mounted) Navigator.pop(context);
-            }),
-            AkButton('Tolak Hasil Opname', () async {
-              final ok = await akTolak(
-                context,
-                prefix: 'Tolak Hasil ',
-                highlight: nama,
-                sub:
-                'Stok bahan tidak akan diubah dan hasil opname ditandai ditolak',
-                done: 'Hasil opname ditolak',
-                kirim: (alasan) => OpnameService.instance
-                    .rejectOpname(session.id, note: alasan),
-              );
-              if (ok && context.mounted) Navigator.pop(context);
-            }, danger: true),
-          ]
-              : const [],
+            ],
+          ),
         );
       },
     );

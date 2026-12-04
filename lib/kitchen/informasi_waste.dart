@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../kasir/kasir_model.dart'; // formatWaktu
 import '../kasir/kasir_theme.dart';
 import '../kasir/kasir_widgets.dart';
+import '../widgets/opname_photo.dart';
 import 'kitchen_model.dart';
 import 'kitchen_widgets.dart';
 
@@ -22,15 +23,44 @@ class InformasiWastePage extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(25, 19, 25, 30),
               children: [
                 if (waste.photoUrl != null && waste.photoUrl!.isNotEmpty)
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(8),
-                    child: Image.network(
-                      waste.photoUrl!,
-                      height: 168,
-                      width: double.infinity,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) =>
-                          KImage(waste.bahan.gambar, height: 168, radius: 8),
+                  GestureDetector(
+                    onTap: () => showOpnamePhotoPreview(
+                      context,
+                      photoUrl: waste.photoUrl,
+                      title: 'Foto Bukti Waste',
+                    ),
+                    child: Stack(
+                      children: [
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(8),
+                          child: Image.network(
+                            waste.photoUrl!,
+                            height: 168,
+                            width: double.infinity,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) => KImage(
+                                waste.bahan.gambar,
+                                height: 168,
+                                radius: 8),
+                          ),
+                        ),
+                        Positioned(
+                          right: 8,
+                          bottom: 8,
+                          child: Container(
+                            padding: const EdgeInsets.all(5),
+                            decoration: BoxDecoration(
+                              color: Colors.black54,
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: const Icon(
+                              Icons.zoom_out_map_rounded,
+                              color: Colors.white,
+                              size: 16,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   )
                 else

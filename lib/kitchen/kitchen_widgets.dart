@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../auth/auth_widgets.dart';
 import '../kasir/kasir_theme.dart';
 import '../kasir/kasir_widgets.dart';
+import '../widgets/notification_bell.dart';
 import 'kitchen_model.dart';
 
 const _barShadow = [
@@ -55,27 +56,15 @@ class KitchenHeader extends StatelessWidget {
                   ],
                 ),
               ),
-              GestureDetector(
-                onTap: () => ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Belum ada notifikasi')),
-                ),
-                child: Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    shape: BoxShape.circle,
-                    border: Border.all(color: KColors.border),
-                    boxShadow: const [
-                      BoxShadow(color: Color(0x22000000), blurRadius: 4),
-                    ],
-                  ),
-                  child: const Icon(
-                    Icons.notifications_none,
-                    color: KColors.brown,
-                    size: 24,
-                  ),
-                ),
+              NotificationBellButton(
+                role: NotificationRole.kitchen,
+                size: 44,
+                borderColor: KColors.border,
+                iconColor: KColors.brown,
+                iconSize: 24,
+                boxShadow: const [
+                  BoxShadow(color: Color(0x22000000), blurRadius: 4),
+                ],
               ),
               const SizedBox(width: 8),
               GestureDetector(
