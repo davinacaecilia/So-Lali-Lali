@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../../kitchen/kitchen_model.dart' show KitchenStore, RestockRequest, fmtQty;
 import '../../models/opname_data.dart';
+import '../../models/transaction_data.dart';
 import '../../services/opname_service.dart';
+import '../../services/transaction_history_service.dart';
 import '../partials/colors.dart';
 import 'aktivitas_common.dart';
 import 'detail_terima_waste.dart';
@@ -505,11 +507,17 @@ class _DetailOpnamePageState extends State<DetailOpnamePage> {
 
 // ============================ DETAIL TRANSAKSI ============================
 class DetailTransaksiPage extends StatelessWidget {
-  final AkStatus status;
-  const DetailTransaksiPage({super.key, required this.status});
+  final TransactionData trx;
+  const DetailTransaksiPage({super.key, required this.trx});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => StreamBuilder<TransactionData?>(
+    stream: TransactionHistoryService.instance.watchOne(trx.id),
+    initialData: trx,
+    builder: (context, snap) => _body(context, snap.data ?? trx),
+  );
+
+  Widget _body(BuildContext context, TransactionData t) {
     return Scaffold(
       backgroundColor: AppColors.background,
       body: Column(children: [
@@ -518,23 +526,24 @@ class DetailTransaksiPage extends StatelessWidget {
           child: SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(25, 20, 25, 16),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              _Head(Icons.assignment_outlined, 'TRX-241129-002', AkBadge(status)),
+              _Head(Icons.assignment_outlined, t.code, AkBadge(akDariTrxStatus(t.status))),
               const SizedBox(height: 12),
-              const AkKV('Tanggal & Waktu', '29 Nov 2026, 19:41'),
-              const AkKV('Kasir', 'Kasir 1'),
-              const AkKV('Metode Pembayaran', 'Cash'),
+              AkKV('Tanggal & Waktu', akWaktu(t.createdAt)),
+              AkKV('Kasir', t.cashierName),
+              AkKV('Metode Pembayaran', t.paymentMethod),
               const SizedBox(height: 20),
               akTitle('Detail Pesanan'),
-              for (int i = 0; i < 4; i++)
+              for (final it in t.items)
                 Container(
                   padding: const EdgeInsets.symmetric(vertical: 11),
                   decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.navDivider))),
                   child: Row(children: [
-                    Expanded(child: Text('Kopi Latte', style: ak(13.5, FontWeight.w600, AppColors.warmLabel))),
-                    Text('2 x Rp25.000', style: ak(12.5, FontWeight.w400, AppColors.neutralText)),
+                    Expanded(child: Text(it.name, style: ak(13.5, FontWeight.w600, AppColors.warmLabel))),
+                    Text('${it.qty} x ${akRupiah(it.price, space: false)}',
+                        style: ak(12.5, FontWeight.w400, AppColors.neutralText)),
                     SizedBox(
                       width: 92,
-                      child: Text('Rp 20.000',
+                      child: Text(akRupiah(it.subtotal),
                           textAlign: TextAlign.right, style: ak(13.5, FontWeight.w700, AppColors.textDark)),
                     ),
                   ]),
@@ -550,8 +559,8 @@ class DetailTransaksiPage extends StatelessWidget {
           ),
           padding: EdgeInsets.fromLTRB(25, 22, 25, MediaQuery.of(context).padding.bottom + 22),
           child: Row(children: [
-            Expanded(child: Text('Total (10 Item)', style: ak(17, FontWeight.w700, AppColors.warmSubtitle))),
-            Text('Rp 100.000', style: ak(27, FontWeight.w800, AppColors.sectionTitle)),
+            Expanded(child: Text('Total (${t.itemCount} Item)', style: ak(17, FontWeight.w700, AppColors.warmSubtitle))),
+            Text(akRupiah(t.total), style: ak(27, FontWeight.w800, AppColors.sectionTitle)),
           ]),
         ),
       ]),
