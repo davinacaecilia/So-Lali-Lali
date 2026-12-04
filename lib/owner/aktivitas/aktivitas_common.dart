@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../kitchen/kitchen_model.dart' show RestockRequest, RestockStatus;
+import '../../models/purchase_order.dart' show PoStatus, PurchaseOrder;
 import '../../models/opname_data.dart';
 import '../../models/waste_data.dart';
 import '../partials/colors.dart';
@@ -77,6 +78,24 @@ AkItem akDariRequest(RestockRequest r) => AkItem(
       ? 'PO dibuat pada ${akWaktu(r.poDibuat!)}'
       : null,
   ref: r,
+);
+
+// ---- Purchase Order (data asli) ----
+AkStatus akDariPoStatus(PoStatus s) => switch (s) {
+  PoStatus.draft || PoStatus.menunggu => AkStatus.menunggu,
+// Bagi Owner, PO yang sudah di-ACC = selesai (tinggal pengiriman/penerimaan).
+  PoStatus.diproses || PoStatus.diterima => AkStatus.selesai,
+  PoStatus.ditolak => AkStatus.ditolak,
+};
+
+AkItem akDariPo(PurchaseOrder p) => AkItem(
+  p.code,
+  p.supplier,
+  p.summary,
+  akDariPoStatus(p.status),
+  r1: p.status == PoStatus.diterima ? 'Diterima' : null,
+  r2: p.status == PoStatus.diterima && p.receivedAt != null ? akTanggal(p.receivedAt!) : null,
+  ref: p,
 );
 
 AkStatus akDariOpname(OpnameStatus s) => switch (s) {

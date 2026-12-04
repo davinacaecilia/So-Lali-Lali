@@ -104,13 +104,20 @@ class PoService extends ChangeNotifier {
     if (Firebase.apps.isEmpty) throw 'Firebase belum diinisialisasi';
     if (user == null) throw 'Belum login';
 
+    // Nama diambil dari users/{uid} (wajib ada di rules).
+    final me = await _db.collection('users').doc(user.uid).get();
+    final nama = (me.data()?['name'] as String?) ?? '';
+
+    // Kode PO-yymmdd-001, nomor urut per hari (hitung dari server, bukan list lokal).
     final now = DateTime.now();
-    final tgl = '${(now.year % 100).toString().padLeft(2, '0')}'
-        '${now.month.toString().padLeft(2, '0')}${now.day.toString().padLeft(2, '0')}';
-    var seq = orders
-        .where((o) => o.createdAt.year == now.year && o.createdAt.month == now.month && o.createdAt.day == now.day)
-        .length +
-        1;
+    final awalHari = DateTime(now.year, now.month, now.day);
+    String dua(int n) => n.toString().padLeft(2, '0');
+    final tgl = '${dua(now.year % 100)}${dua(now.month)}${dua(now.day)}';
+    final hariIni = await _col
+        .where('createdAt', isGreaterThanOrEqualTo: Timestamp.fromDate(awalHari))
+        .count()
+        .get();
+    var seq = (hariIni.count ?? 0) + 1;
 
     final batch = _db.batch();
     final baru = <String>{};
@@ -122,9 +129,9 @@ class PoService extends ChangeNotifier {
         'supplierName': g.supplierName,
         'status': 'menunggu',
         'requestedBy': user.uid,
-        'requestedByName': user.displayName ?? 'Purchasing',
+        'requestedByName': nama,
         'requestCode': requestCode,
-        'createdAt': Timestamp.fromDate(now),
+        'createdAt': FieldValue.serverTimestamp(),
         'items': [
           for (final i in g.items)
             {'ingredientId': i.ingredientId, 'name': i.name, 'unit': i.unit, 'qty': i.qty, 'price': i.price},
@@ -133,18 +140,68 @@ class PoService extends ChangeNotifier {
       });
       baru.addAll(g.items.map((i) => i.name));
     }
-    await batch.commit();
+    try {
+      await batch.commit();
+    } on FirebaseException catch (e) {
+      throw e.code == 'permission-denied'
+          ? 'Hanya Purchasing yang dapat membuat PO.'
+          : 'Gagal menyimpan PO: ${e.message ?? e.code}';
+    }
 
     if (requestCode != null) {
       final r = KitchenStore.instance.requests.where((x) => x.kode == requestCode).firstOrNull;
       if (r != null) {
-        final semua = r.items.every((it) =>
-        baru.contains(it.bahan.nama) || supplierUntuk(requestCode, it.bahan.nama) != null);
-        await KitchenStore.instance.tandaiPoRequest(r, selesai: semua);
+        // Request tetap "diproses" sampai Owner menyetujui PO-nya (lihat putuskan).
+        await KitchenStore.instance.tandaiPoRequest(r, selesai: false);
       }
     }
   }
 
-  /// Draft -> Menunggu review owner.
-  Future<void> ajukanDraft(PurchaseOrder po) => _col.doc(po.code).update({'status': 'menunggu'});
+  /// Draft -> Menunggu review owner (Purchasing).
+  Future<void> ajukanDraft(PurchaseOrder po) => _ubah(po, {'status': 'menunggu'});
+
+  /// Owner: setujui (-> diproses) atau tolak (-> ditolak, wajib alasan) PO yang menunggu.
+  Future<void> putuskan(PurchaseOrder po, {required bool setuju, String? alasan}) async {
+    if (po.status != PoStatus.menunggu) return;
+    await _ubah(po, {
+      'status': setuju ? 'diproses' : 'ditolak',
+      'decidedBy': FirebaseAuth.instance.currentUser?.uid,
+      'decidedAt': FieldValue.serverTimestamp(),
+      if (!setuju && alasan != null && alasan.trim().isNotEmpty) 'rejectReason': alasan.trim(),
+    });
+    if (setuju && po.requestCode != null) await _selesaikanRequest(po);
+  }
+
+  /// Request jadi `selesai` bila semua itemnya sudah punya PO yang disetujui Owner.
+  Future<void> _selesaikanRequest(PurchaseOrder disetujui) async {
+    final r = KitchenStore.instance.requests
+        .where((x) => x.kode == disetujui.requestCode)
+        .firstOrNull;
+    if (r == null) return;
+    bool aman(String nama) =>
+        disetujui.items.any((i) => i.name == nama) ||
+            orders.any((o) =>
+            o.requestCode == r.kode &&
+                (o.status == PoStatus.diproses || o.status == PoStatus.diterima) &&
+                o.items.any((i) => i.name == nama));
+    if (r.items.every((it) => aman(it.bahan.nama))) {
+      await KitchenStore.instance.tandaiPoRequest(r, selesai: true);
+    }
+  }
+
+  /// Purchasing: barang diterima (diproses -> diterima).
+  Future<void> terima(PurchaseOrder po) {
+    if (po.status != PoStatus.diproses) return Future.value();
+    return _ubah(po, {'status': 'diterima', 'receivedAt': FieldValue.serverTimestamp()});
+  }
+
+  Future<void> _ubah(PurchaseOrder po, Map<String, dynamic> data) async {
+    try {
+      await _col.doc(po.code).update(data);
+    } on FirebaseException catch (e) {
+      throw e.code == 'permission-denied'
+          ? 'Anda tidak berhak melakukan aksi ini.'
+          : 'Gagal menyimpan: ${e.message ?? e.code}';
+    }
+  }
 }

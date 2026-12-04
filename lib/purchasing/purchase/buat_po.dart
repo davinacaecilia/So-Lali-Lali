@@ -29,22 +29,18 @@ class BuatPoItem {
   });
 }
 
-// TODO FE: ganti dengan item dari request yang dipilih
-const List<BuatPoItem> _dummyRequestItems = [
-  BuatPoItem(name: 'Biji Kopi Arabika', qty: 2, unit: 'kg'),
-  BuatPoItem(name: 'Susu UHT Full Cream', qty: 2, unit: 'liter'),
-  BuatPoItem(
-    name: 'Gula Pasir',
-    qty: 2,
-    unit: 'kg',
-    sudahPo: true,
-    supplier: 'PT Abdi Jaya',
-  ),
-];
-
 /// Diisi dari koleksi `suppliers` di Firestore (lihat initState).
 List<PoSupplier> _supplierList = [];
-List<String> get _suppliers => [for (final s in _supplierList) s.name];
+
+/// nama supplier -> id bahan yang disupply (dari suppliers/{id}/items).
+Map<String, Set<String>> _bahanSupplier = {};
+
+/// Supplier yang benar-benar menyuplai bahan ini.
+List<String> _suppliersUntuk(String ingredientId) => [
+  for (final s in _supplierList)
+    if (ingredientId.isEmpty || (_bahanSupplier[s.name]?.contains(ingredientId) ?? false))
+      s.name,
+];
 
 /// State baris item di halaman ini.
 class _Row {
@@ -77,7 +73,7 @@ class BuatPoPage extends StatefulWidget {
   const BuatPoPage.dariRequest({
     super.key,
     required this.requestCode,
-    this.items = _dummyRequestItems,
+    this.items = const [],
   }) : mode = BuatPoMode.dariRequest;
 
   /// Dari tombol "+" di daftar PO.
@@ -98,9 +94,7 @@ class _BuatPoPageState extends State<BuatPoPage> {
   @override
   void initState() {
     super.initState();
-    PoService.instance.loadSuppliers().then((v) {
-      if (mounted) setState(() => _supplierList = v);
-    }).catchError((e) => debugPrint('Gagal memuat supplier: $e'));
+    _muatSupplier();
     _rows = [
       for (final e in widget.items)
         _Row(
@@ -113,6 +107,25 @@ class _BuatPoPageState extends State<BuatPoPage> {
           checked: !e.sudahPo, // default: semua item "Belum PO" tercentang
         ),
     ];
+  }
+
+  Future<void> _muatSupplier() async {
+    try {
+      final v = await PoService.instance.loadSuppliers();
+      final peta = <String, Set<String>>{};
+      await Future.wait([
+        for (final s in v)
+          PoService.instance.loadHarga(s.id).then((h) => peta[s.name] = h.keys.toSet()),
+      ]);
+      if (mounted) {
+        setState(() {
+          _supplierList = v;
+          _bahanSupplier = peta;
+        });
+      }
+    } catch (e) {
+      debugPrint('Gagal memuat supplier: $e');
+    }
   }
 
   /// Item yang akan masuk PO baru.
@@ -476,6 +489,7 @@ class _ItemCard extends StatelessWidget {
           const SizedBox(height: 3),
           _SupplierDropdown(
             value: row.supplier,
+            options: _suppliersUntuk(row.ingredientId),
             enabled: _active,
             onChanged: onSupplier,
           ),
@@ -653,11 +667,13 @@ class _QtyField extends StatelessWidget {
 
 class _SupplierDropdown extends StatelessWidget {
   final String? value;
+  final List<String> options;
   final bool enabled;
   final ValueChanged<String?> onChanged;
 
   const _SupplierDropdown({
     required this.value,
+    required this.options,
     required this.enabled,
     required this.onChanged,
   });
@@ -670,7 +686,7 @@ class _SupplierDropdown extends StatelessWidget {
       fontWeight: FontWeight.w500,
       color: AppColors.brownDark,
     );
-    final options = <String>{..._suppliers, if (value != null) value!}.toList();
+    final items = <String>{...options, if (value != null) value!}.toList();
 
     return Container(
       height: 38,
@@ -691,11 +707,11 @@ class _SupplierDropdown extends StatelessWidget {
           icon: const Icon(Icons.keyboard_arrow_down_rounded,
               color: AppColors.brown),
           hint: Text(
-            'Pilih supplier',
+            items.isEmpty ? 'Belum ada supplier untuk bahan ini' : 'Pilih supplier',
             style: style.copyWith(color: AppColors.subText.withOpacity(0.7)),
           ),
           items: [
-            for (final s in options)
+            for (final s in items)
               DropdownMenuItem(value: s, child: Text(s, style: style)),
           ],
           onChanged: enabled ? onChanged : null,

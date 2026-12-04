@@ -5,8 +5,10 @@ import '../partials/colors.dart';
 import '../partials/header.dart';
 import '../../kitchen/kitchen_model.dart' show KitchenStore, RestockRequest, RestockStatus;
 import '../../models/opname_data.dart';
+import '../../models/purchase_order.dart' show PoStatus, PurchaseOrder;
 import '../../models/waste_data.dart';
 import '../../services/opname_service.dart';
+import '../../services/po_service.dart';
 import '../../services/waste_service.dart';
 import 'aktivitas_common.dart';
 import 'detail_aktivitas.dart';
@@ -97,7 +99,7 @@ class _AktivitasPageState extends State<AktivitasPage> {
     builder: (context, opSnap) => StreamBuilder<List<WasteItem>>(
       stream: WasteService.instance.watchAll(),
       builder: (context, wasteSnap) => ListenableBuilder(
-        listenable: KitchenStore.instance,
+        listenable: Listenable.merge([KitchenStore.instance, PoService.instance]),
         builder: (context, _) => _body(
           context,
           opSnap.data ?? const <OpnameSession>[],
@@ -108,32 +110,39 @@ class _AktivitasPageState extends State<AktivitasPage> {
   );
 
   Widget _body(
-    BuildContext context,
-    List<OpnameSession> opnames,
-    List<WasteItem> wastes,
-  ) {
+      BuildContext context,
+      List<OpnameSession> opnames,
+      List<WasteItem> wastes,
+      ) {
     final semua = KitchenStore.instance.requests;
     // Request yang perlu persetujuan owner (paling atas), sisanya jadi riwayat.
     final pendingReq = semua.where((r) => r.status == RestockStatus.menunggu).toList();
     final riwayatReq = semua.where((r) => r.status != RestockStatus.menunggu).toList();
 
+    // PO: draft belum dikirim ke owner, jadi tidak ditampilkan.
+    final semuaPo = PoService.instance.orders.where((o) => o.status != PoStatus.draft).toList();
+    final pendingPo = semuaPo.where((o) => o.status == PoStatus.menunggu).toList();
+    final riwayatPo = semuaPo.where((o) => o.status != PoStatus.menunggu).toList();
+
     final pendingOp = opnames.where((s) => s.status == OpnameStatus.menunggu).toList();
     final riwayatOp = opnames
         .where((s) =>
-            s.status != OpnameStatus.menunggu &&
-            !(s.status == OpnameStatus.draft &&
-                (s.note == null || s.note!.isEmpty)) &&
-            s.startDate.year == _opYear &&
-            s.startDate.month == _opMonth)
+    s.status != OpnameStatus.menunggu &&
+        !(s.status == OpnameStatus.draft &&
+            (s.note == null || s.note!.isEmpty)) &&
+        s.startDate.year == _opYear &&
+        s.startDate.month == _opMonth)
         .toList();
 
-    var list = _t == 1
+    var list = _t == 0
+        ? riwayatPo.map(akDariPo).toList()
+        : _t == 1
         ? riwayatReq.map(akDariRequest).toList()
         : _t == 2
-            ? riwayatOp.map(akDariOpnameSession).toList()
-            : _t == 5
-                ? wastes.map(akDariWaste).toList()
-                : _data(_t);
+        ? riwayatOp.map(akDariOpnameSession).toList()
+        : _t == 5
+        ? wastes.map(akDariWaste).toList()
+        : _data(_t);
     if (_filter.isNotEmpty) list = list.where((e) => _filter.contains(akLabel(e.status))).toList();
     if (_t == 4 && _terimaChip > 0) {
       list = list.where((e) => e.status == (_terimaChip == 1 ? AkStatus.sebagian : AkStatus.selesai)).toList();
@@ -232,10 +241,12 @@ class _AktivitasPageState extends State<AktivitasPage> {
               ],
               const SizedBox(height: 16),
               if (_hasPending &&
+                  !(_t == 0 && pendingPo.isEmpty) &&
                   !(_t == 1 && pendingReq.isEmpty) &&
                   !(_t == 2 && pendingOp.isEmpty))
                 _Pending(
                   type: _t,
+                  pos: _t == 0 ? pendingPo : null,
                   reqs: _t == 1 ? pendingReq : null,
                   opnames: _t == 2 ? pendingOp : null,
                 ),
@@ -294,7 +305,7 @@ void _bukaDetail(BuildContext c, int t, AkItem it) {
   final Widget p;
   switch (t) {
     case 0:
-      p = DetailPoPage(status: it.status);
+      p = DetailPoPage(status: it.status, po: it.ref as PurchaseOrder?);
       break;
     case 1:
       p = DetailRequestPage(status: it.status, request: it.ref as RestockRequest?);
@@ -322,20 +333,24 @@ void _bukaDetail(BuildContext c, int t, AkItem it) {
 
 class _Pending extends StatelessWidget {
   final int type;
+  final List<PurchaseOrder>? pos; // diisi untuk tab Purchase Order
   final List<RestockRequest>? reqs; // diisi untuk tab Request Restock
   final List<OpnameSession>? opnames; // diisi untuk tab Stock Opname
-  const _Pending({required this.type, this.reqs, this.opnames});
+  const _Pending({required this.type, this.pos, this.reqs, this.opnames});
 
   @override
   Widget build(BuildContext context) {
+    final realPo = pos;
     final realReq = reqs;
     final realOp = opnames;
-    final int? realCount = realReq?.length ?? realOp?.length;
-    final list = realReq != null
+    final int? realCount = realPo?.length ?? realReq?.length ?? realOp?.length;
+    final list = realPo != null
+        ? realPo.take(3).map(akDariPo).toList()
+        : realReq != null
         ? realReq.take(3).map(akDariRequest).toList()
         : realOp != null
-            ? realOp.take(3).map(akDariOpnameSession).toList()
-            : akPending(type).take(3).toList();
+        ? realOp.take(3).map(akDariOpnameSession).toList()
+        : akPending(type).take(3).toList();
     return Container(
       margin: const EdgeInsets.only(bottom: 18),
       padding: const EdgeInsets.all(12),
@@ -366,16 +381,20 @@ class _Pending extends StatelessWidget {
               child: AkApproveRow(
                 type: type,
                 item: list[i],
-                onSetuju: realReq != null
+                onSetuju: realPo != null
+                    ? () async => PoService.instance.putuskan(realPo[i], setuju: true)
+                    : realReq != null
                     ? () async => KitchenStore.instance.setujuiRequest(realReq[i])
                     : realOp != null
-                        ? () async => OpnameService.instance.approveOpname(realOp[i].id)
-                        : null,
-                onTolak: realReq != null
+                    ? () async => OpnameService.instance.approveOpname(realOp[i].id)
+                    : null,
+                onTolak: realPo != null
+                    ? (alasan) async => PoService.instance.putuskan(realPo[i], setuju: false, alasan: alasan)
+                    : realReq != null
                     ? (alasan) async => KitchenStore.instance.tolakRequest(realReq[i], alasan)
                     : realOp != null
-                        ? (alasan) async => OpnameService.instance.rejectOpname(realOp[i].id, note: alasan)
-                        : null,
+                    ? (alasan) async => OpnameService.instance.rejectOpname(realOp[i].id, note: alasan)
+                    : null,
               ),
             ),
           ),

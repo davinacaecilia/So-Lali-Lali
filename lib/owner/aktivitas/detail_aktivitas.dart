@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../kitchen/kitchen_model.dart' show KitchenStore, RestockRequest, fmtQty;
 import '../../models/opname_data.dart';
+import '../../models/purchase_order.dart' show PoStatus, PurchaseOrder;
+import '../../services/po_service.dart';
 import '../../services/opname_service.dart';
 import '../partials/colors.dart';
 import 'aktivitas_common.dart';
@@ -90,28 +92,57 @@ Widget _scaffold(String title, Widget body, {List<Widget> bottom = const []}) =>
 );
 
 // ============================ DETAIL PURCHASE ORDER ============================
+String _rp(int v) {
+  final t = v.toString();
+  final b = StringBuffer();
+  for (int i = 0; i < t.length; i++) {
+    if (i > 0 && (t.length - i) % 3 == 0) b.write('.');
+    b.write(t[i]);
+  }
+  return 'Rp $b';
+}
+
 class DetailPoPage extends StatelessWidget {
-  final AkStatus status;
-  const DetailPoPage({super.key, required this.status});
+  final AkStatus status; // dipakai kalau po == null (data contoh)
+  final PurchaseOrder? po;
+  const DetailPoPage({super.key, required this.status, this.po});
 
   @override
-  Widget build(BuildContext context) {
-    final s = status;
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: PoService.instance,
+    builder: (context, _) => _body(context),
+  );
+
+  Widget _body(BuildContext context) {
+    // Ambil versi terbaru (daftar PO diganti tiap snapshot Firestore).
+    final p = po == null
+        ? null
+        : PoService.instance.orders.firstWhere((x) => x.code == po!.code, orElse: () => po!);
+    final s = p != null ? akDariPoStatus(p.status) : status;
+    final kode = p?.code ?? 'PO-0016';
+    final diterima = p != null ? p.status == PoStatus.diterima : s == AkStatus.selesai;
+    final dikirim = p != null ? p.status == PoStatus.diproses : s == AkStatus.diproses;
+    final items = p != null
+        ? [for (final l in p.items) (l.name, '${fmtQty(l.qty)}${l.unit}', _rp(l.price), _rp(l.subtotal))]
+        : [for (int i = 0; i < 2; i++) ('Biji Kopi Arabika', '2kg', 'Rp 120.000', 'Rp 240.000')];
+    final total = p != null ? _rp(p.total) : 'Rp 240.000';
+
     return _scaffold(
       'Detail Purchase Order',
       Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        _Head(Icons.paid_outlined, 'PO-0016',
-            AkBadge(s, label: s == AkStatus.selesai ? 'Diterima' : null)),
+        _Head(Icons.paid_outlined, kode,
+            AkBadge(s, label: diterima ? 'Diterima' : null)),
         const SizedBox(height: 12),
-        const AkKV('Tanggal & Waktu', '29 Nov 2026, 19:41'),
-        const AkKV('Diajukan Oleh', 'Purchasing 1'),
-        if (s == AkStatus.selesai) const _Strip('PO diterima tanggal 29 Nov 2026, 19:42'),
-        if (s == AkStatus.ditolak) const _Reason('Masih Banyak Stok.'),
+        AkKV('Tanggal & Waktu', p != null ? akWaktu(p.createdAt) : '29 Nov 2026, 19:41'),
+        AkKV('Diajukan Oleh', p?.requestedBy ?? 'Purchasing 1'),
+        if (diterima)
+          _Strip('PO diterima tanggal ${p?.receivedAt != null ? akWaktu(p!.receivedAt!) : '29 Nov 2026, 19:42'}'),
+        if (s == AkStatus.ditolak) _Reason(p?.rejectReason ?? '-'),
         if (s == AkStatus.menunggu)
           const Padding(
               padding: EdgeInsets.only(top: 12),
               child: AkInfo('Permintaan Purchase Order sedang direview oleh Owner')),
-        if (s == AkStatus.diproses)
+        if (dikirim)
           const Padding(
               padding: EdgeInsets.only(top: 12),
               child: AkInfo('Permintaan Purchase Order sudah dikonfirmasi oleh Owner dan dalam proses pengiriman')),
@@ -120,19 +151,19 @@ class DetailPoPage extends StatelessWidget {
           padding: const EdgeInsets.all(14),
           decoration: akCard(),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('PT Abdi Jaya', style: ak(15, FontWeight.w700, AppColors.warmSubtitle)),
+            Text(p?.supplier ?? 'PT Abdi Jaya', style: ak(15, FontWeight.w700, AppColors.warmSubtitle)),
             const SizedBox(height: 10),
-            for (int i = 0; i < 2; i++) ...[
-              Text('Biji Kopi Arabika', style: ak(12.5, FontWeight.w600, AppColors.warmLabel)),
+            for (final it in items) ...[
+              Text(it.$1, style: ak(12.5, FontWeight.w600, AppColors.warmLabel)),
               const SizedBox(height: 6),
               Row(children: [
-                _box('2kg'),
+                _box(it.$2),
                 Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 8),
                     child: Text('x', style: ak(12.5, FontWeight.w500, AppColors.neutralText))),
-                _box('Rp 120.000'),
+                _box(it.$3),
                 const Spacer(),
-                Text('Rp 240.000', style: ak(14, FontWeight.w700, AppColors.textDark)),
+                Text(it.$4, style: ak(14, FontWeight.w700, AppColors.textDark)),
               ]),
               const SizedBox(height: 12),
             ],
@@ -140,27 +171,33 @@ class DetailPoPage extends StatelessWidget {
             const SizedBox(height: 10),
             Row(children: [
               Expanded(child: Text('Total PO', style: ak(13, FontWeight.w500, AppColors.neutralText))),
-              Text('Rp 240.000', style: ak(15, FontWeight.w700, AppColors.textDark)),
+              Text(total, style: ak(15, FontWeight.w700, AppColors.textDark)),
             ]),
           ]),
         ),
       ]),
       bottom: [
-        if (s == AkStatus.selesai)
+        if (diterima)
           AkButton('Lihat Detail Terima', () => Navigator.push(context,
               MaterialPageRoute(builder: (_) => const DetailTerimaOwnerPage(sebagian: false)))),
         if (s == AkStatus.menunggu) ...[
           AkButton('Setujui Purchase Order', () async {
             final ok = await akSetuju(context,
-                prefix: 'Setujui ', highlight: 'PO-0016', done: 'PO berhasil disetujui');
+                prefix: 'Setujui ',
+                highlight: kode,
+                done: 'PO berhasil disetujui',
+                kirim: p == null ? null : () async => PoService.instance.putuskan(p, setuju: true));
             if (ok && context.mounted) Navigator.pop(context);
           }),
           AkButton('Tolak Purchase Order', () async {
             final ok = await akTolak(context,
                 prefix: 'Tolak ',
-                highlight: 'PO-0016',
+                highlight: kode,
                 sub: 'PO yang sudah ditolak tidak dapat diubah kembali',
-                done: 'PO berhasil ditolak');
+                done: 'PO berhasil ditolak',
+                kirim: p == null
+                    ? null
+                    : (alasan) async => PoService.instance.putuskan(p, setuju: false, alasan: alasan));
             if (ok && context.mounted) Navigator.pop(context);
           }, danger: true),
         ],
@@ -250,8 +287,18 @@ class DetailRequestPage extends StatelessWidget {
       ]),
       bottom: [
         if (s == AkStatus.selesai || s == AkStatus.diproses)
-          AkButton('Lihat Detail Purchase Order', () => Navigator.push(context,
-              MaterialPageRoute(builder: (_) => DetailPoPage(status: s)))),
+          AkButton('Lihat Detail Purchase Order', () {
+            final po = PoService.instance.orders
+                .where((o) => o.requestCode == kode && o.status != PoStatus.ditolak)
+                .firstOrNull;
+            if (po == null) {
+              ScaffoldMessenger.of(context)
+                  .showSnackBar(const SnackBar(content: Text('PO untuk request ini belum ditemukan')));
+              return;
+            }
+            Navigator.push(context,
+                MaterialPageRoute(builder: (_) => DetailPoPage(status: akDariPoStatus(po.status), po: po)));
+          }),
         if (s == AkStatus.menunggu) ...[
           AkButton('Setujui Request Restock', () async {
             final ok = await akSetuju(context,
@@ -369,9 +416,9 @@ class _DetailOpnamePageState extends State<DetailOpnamePage> {
 
         final nama = '${session.title} (${session.dateRangeLabel})';
         final kurang =
-            session.items.where((e) => e.isCounted && e.diff < 0).toList();
+        session.items.where((e) => e.isCounted && e.diff < 0).toList();
         final berlebih =
-            session.items.where((e) => e.isCounted && e.diff > 0).toList();
+        session.items.where((e) => e.isCounted && e.diff > 0).toList();
         final list = _kurang ? kurang : berlebih;
         final isMenunggu = session.status == OpnameStatus.menunggu;
 
@@ -400,7 +447,7 @@ class _DetailOpnamePageState extends State<DetailOpnamePage> {
                             style: ak(15, FontWeight.w700, AppColors.textDark)),
                         Text(session.dateRangeLabel,
                             style:
-                                ak(12, FontWeight.w400, AppColors.neutralText)),
+                            ak(12, FontWeight.w400, AppColors.neutralText)),
                         Text(
                             '${session.countedCount}/${session.totalCount} Bahan · ${session.createdByName}',
                             style: ak(12, FontWeight.w600, AppColors.accent)),
@@ -431,9 +478,9 @@ class _DetailOpnamePageState extends State<DetailOpnamePage> {
                   borderRadius: BorderRadius.circular(8)),
               child: Row(children: [
                 _seg('Kurang (${kurang.length})', _kurang,
-                    () => setState(() => _kurang = true)),
+                        () => setState(() => _kurang = true)),
                 _seg('Berlebih (${berlebih.length})', !_kurang,
-                    () => setState(() => _kurang = false)),
+                        () => setState(() => _kurang = false)),
               ]),
             ),
             const SizedBox(height: 6),
@@ -471,31 +518,31 @@ class _DetailOpnamePageState extends State<DetailOpnamePage> {
           ]),
           bottom: isMenunggu
               ? [
-                  AkButton('Setujui Hasil Opname', () async {
-                    final ok = await akSetuju(
-                      context,
-                      prefix: 'Setujui Hasil ',
-                      highlight: nama,
-                      done: 'Hasil opname disetujui & stok diperbarui',
-                      kirim: () =>
-                          OpnameService.instance.approveOpname(session.id),
-                    );
-                    if (ok && context.mounted) Navigator.pop(context);
-                  }),
-                  AkButton('Tolak Hasil Opname', () async {
-                    final ok = await akTolak(
-                      context,
-                      prefix: 'Tolak Hasil ',
-                      highlight: nama,
-                      sub:
-                          'Stok bahan tidak akan diubah dan hasil opname ditandai ditolak',
-                      done: 'Hasil opname ditolak',
-                      kirim: (alasan) => OpnameService.instance
-                          .rejectOpname(session.id, note: alasan),
-                    );
-                    if (ok && context.mounted) Navigator.pop(context);
-                  }, danger: true),
-                ]
+            AkButton('Setujui Hasil Opname', () async {
+              final ok = await akSetuju(
+                context,
+                prefix: 'Setujui Hasil ',
+                highlight: nama,
+                done: 'Hasil opname disetujui & stok diperbarui',
+                kirim: () =>
+                    OpnameService.instance.approveOpname(session.id),
+              );
+              if (ok && context.mounted) Navigator.pop(context);
+            }),
+            AkButton('Tolak Hasil Opname', () async {
+              final ok = await akTolak(
+                context,
+                prefix: 'Tolak Hasil ',
+                highlight: nama,
+                sub:
+                'Stok bahan tidak akan diubah dan hasil opname ditandai ditolak',
+                done: 'Hasil opname ditolak',
+                kirim: (alasan) => OpnameService.instance
+                    .rejectOpname(session.id, note: alasan),
+              );
+              if (ok && context.mounted) Navigator.pop(context);
+            }, danger: true),
+          ]
               : const [],
         );
       },
