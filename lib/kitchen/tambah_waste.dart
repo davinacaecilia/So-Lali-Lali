@@ -187,10 +187,10 @@ class _TambahWastePageState extends State<TambahWastePage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: KP.bg,
       body: Column(
         children: [
-          const KasirTopBar(title: 'Tambah Waste Baru'),
+          const KitchenTopBar(title: 'Tambah Waste Baru'),
           Expanded(
             child: StreamBuilder<List<Ingredient>>(
               stream: IngredientService.instance.watchAll(),
@@ -225,7 +225,7 @@ class _TambahWastePageState extends State<TambahWastePage> {
                         padding: const EdgeInsets.only(top: 6),
                         child: Text(
                           'Melebihi stok batch (${fmtQty(_batchStokDisplay)} ${_bahan!.unit.label})',
-                          style: ks(11, c: KColors.red),
+                          style: ks(12, c: KColors.red),
                         ),
                       ),
                     const SizedBox(height: 14),
@@ -287,7 +287,7 @@ class _TambahWastePageState extends State<TambahWastePage> {
         width: double.infinity,
         decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(14),
           border: Border.all(color: KColors.brown, width: 0.8),
         ),
         child: _fotoFile != null
@@ -308,19 +308,11 @@ class _TambahWastePageState extends State<TambahWastePage> {
                       ),
                       decoration: BoxDecoration(
                         color: Colors.black54,
-                        borderRadius: BorderRadius.circular(6),
+                        borderRadius: BorderRadius.circular(12),
                       ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(Icons.zoom_out_map_rounded,
-                              color: Colors.white, size: 13),
-                          const SizedBox(width: 4),
-                          Text(
-                            'Tap untuk lihat',
-                            style: ks(11, c: Colors.white, w: FontWeight.w600),
-                          ),
-                        ],
+                      child: Text(
+                        'Tap untuk hapus',
+                        style: ks(12, c: Colors.white, w: FontWeight.w600),
                       ),
                     ),
                   ),
@@ -334,7 +326,7 @@ class _TambahWastePageState extends State<TambahWastePage> {
                     height: 48,
                     decoration: BoxDecoration(
                       color: KColors.peach,
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(14),
                     ),
                     child: const Icon(
                       Icons.photo_camera_outlined,
@@ -345,10 +337,10 @@ class _TambahWastePageState extends State<TambahWastePage> {
                   const SizedBox(height: 12),
                   Text(
                     'Ambil foto atau pilih dari galeri',
-                    style: ks(12, w: FontWeight.w700),
+                    style: ks(13, w: FontWeight.w700),
                   ),
                   const SizedBox(height: 2),
-                  Text('Maks. 5 MB', style: ks(12, c: KColors.rust)),
+                  Text('Maks. 5 MB', style: ks(13, c: KColors.rust)),
                 ],
               ),
       ),

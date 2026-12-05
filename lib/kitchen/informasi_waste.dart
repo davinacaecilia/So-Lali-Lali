@@ -14,53 +14,24 @@ class InformasiWastePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: KP.bg,
       body: Column(
         children: [
-          const KasirTopBar(title: 'Informasi Waste'),
+          const KitchenTopBar(title: 'Informasi Waste'),
           Expanded(
             child: ListView(
               padding: const EdgeInsets.fromLTRB(25, 19, 25, 30),
               children: [
                 if (waste.photoUrl != null && waste.photoUrl!.isNotEmpty)
-                  GestureDetector(
-                    onTap: () => showOpnamePhotoPreview(
-                      context,
-                      photoUrl: waste.photoUrl,
-                      title: 'Foto Bukti Waste',
-                    ),
-                    child: Stack(
-                      children: [
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(8),
-                          child: Image.network(
-                            waste.photoUrl!,
-                            height: 168,
-                            width: double.infinity,
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, __, ___) => KImage(
-                                waste.bahan.gambar,
-                                height: 168,
-                                radius: 8),
-                          ),
-                        ),
-                        Positioned(
-                          right: 8,
-                          bottom: 8,
-                          child: Container(
-                            padding: const EdgeInsets.all(5),
-                            decoration: BoxDecoration(
-                              color: Colors.black54,
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            child: const Icon(
-                              Icons.zoom_out_map_rounded,
-                              color: Colors.white,
-                              size: 16,
-                            ),
-                          ),
-                        ),
-                      ],
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(14),
+                    child: Image.network(
+                      waste.photoUrl!,
+                      height: 168,
+                      width: double.infinity,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) =>
+                          KImage(waste.bahan.gambar, height: 168, radius: 8),
                     ),
                   )
                 else
@@ -74,7 +45,7 @@ class InformasiWastePage extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(waste.bahan.nama, style: ks(24, w: FontWeight.w800)),
-                          Text(formatWaktu(waste.waktu), style: ks(11, c: KColors.inkSoft)),
+                          Text(formatWaktu(waste.waktu), style: ks(12, c: KColors.inkSoft)),
                         ],
                       ),
                     ),
@@ -111,9 +82,9 @@ class InformasiWastePage extends StatelessWidget {
         ),
         child: Row(
           children: [
-            Text(label, style: ks(13, c: KColors.rust)),
+            Text(label, style: ks(14, c: KColors.rust)),
             const Spacer(),
-            Text(value, style: ks(13, w: FontWeight.w700)),
+            Text(value, style: ks(14, w: FontWeight.w700)),
           ],
         ),
       );

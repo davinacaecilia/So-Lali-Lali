@@ -37,27 +37,38 @@ class _KitchenScreenState extends State<KitchenScreen> {
       valueListenable: store.tab,
       builder: (context, index, _) {
         return Scaffold(
-          backgroundColor: Colors.white,
-          body: Column(
+          backgroundColor: KP.bg,
+          body: Stack(
             children: [
-              const KitchenHeader(),
-              Expanded(
-                child: IndexedStack(
+              Column(
+                children: [
+                  const KitchenHeader(),
+                  Expanded(
+                    child: IndexedStack(
+                      index: index,
+                      children: const [
+                        DashboardKitchenPage(),
+                        DaftarMenuKitchenPage(),
+                        StokPage(),
+                        WastePage(),
+                        OpnamePage(),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              // Nav ditumpuk di atas isi (tanpa kotak latar), jadi hanya
+              // bar navy + border bentuknya yang terlihat.
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: KitchenBottomNav(
                   index: index,
-                  children: const [
-                    DashboardKitchenPage(),
-                    DaftarMenuKitchenPage(),
-                    StokPage(),
-                    WastePage(),
-                    OpnamePage(),
-                  ],
+                  onTap: (i) => store.tab.value = i,
                 ),
               ),
             ],
-          ),
-          bottomNavigationBar: KitchenBottomNav(
-            index: index,
-            onTap: (i) => store.tab.value = i,
           ),
         );
       },

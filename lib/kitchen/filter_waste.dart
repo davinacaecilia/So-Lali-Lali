@@ -100,9 +100,7 @@ class _SheetState extends State<_Sheet> {
         const FilterSectionLabel('Keterangan Waste'),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 23),
-          child: Wrap(
-            spacing: 6,
-            runSpacing: 6,
+          child: FilterChipRow(
             children: [
               FilterChipOption(
                 label: 'Semua',

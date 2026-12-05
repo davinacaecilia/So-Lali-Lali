@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'kitchen_widgets.dart';
 
 import '../kasir/kasir_theme.dart';
 import '../kasir/kasir_widgets.dart';
@@ -12,7 +13,7 @@ class OpnameTerkirimPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: KP.bg,
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(25, 0, 25, 24),
@@ -45,7 +46,7 @@ class OpnameTerkirimPage extends StatelessWidget {
               const SizedBox(height: 8),
               Text('Hasil Opname akan direview oleh Owner\nsebelum stok diperbaharui',
                   textAlign: TextAlign.center,
-                  style: ks(13, c: KColors.brown, h: 1.4)),
+                  style: ks(14, c: KColors.brown, h: 1.4)),
               const Spacer(flex: 4),
               KButton(
                 label: 'Lihat Detail Hasil Opname',

@@ -44,10 +44,10 @@ class _InputOpnamePageState extends State<InputOpnamePage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: KP.bg,
       body: Column(
         children: [
-          const KasirTopBar(title: 'Input Stock Opname'),
+          const KitchenTopBar(title: 'Input Stock Opname'),
           Expanded(
             child: StreamBuilder<OpnameSession?>(
               stream: OpnameService.instance.watchOne(widget.sessionId),
@@ -55,7 +55,7 @@ class _InputOpnamePageState extends State<InputOpnamePage> {
                 if (snapshot.connectionState == ConnectionState.waiting &&
                     !snapshot.hasData) {
                   return const Center(
-                    child: CircularProgressIndicator(color: KColors.amber),
+                    child: CircularProgressIndicator(color: KP.orange),
                   );
                 }
 
@@ -102,7 +102,7 @@ class _InputOpnamePageState extends State<InputOpnamePage> {
                           Row(
                             children: [
                               Text('Progress Opname',
-                                  style: ks(13, c: KColors.brown)),
+                                  style: ks(14, c: KColors.brown)),
                               const Spacer(),
                               Text(
                                 '$terisi/$total Bahan',
@@ -114,13 +114,13 @@ class _InputOpnamePageState extends State<InputOpnamePage> {
                           ),
                           const SizedBox(height: 4),
                           ClipRRect(
-                            borderRadius: BorderRadius.circular(4),
+                            borderRadius: BorderRadius.circular(12),
                             child: LinearProgressIndicator(
                               value: total == 0 ? 0 : terisi / total,
                               minHeight: 9,
                               backgroundColor: const Color(0xFFF3DFC0),
                               valueColor:
-                                  const AlwaysStoppedAnimation(KColors.amber),
+                                  const AlwaysStoppedAnimation(KP.orange),
                             ),
                           ),
                           const SizedBox(height: 14),
@@ -131,7 +131,7 @@ class _InputOpnamePageState extends State<InputOpnamePage> {
                               padding: const EdgeInsets.all(12),
                               decoration: BoxDecoration(
                                 color: KColors.redBg,
-                                borderRadius: BorderRadius.circular(8),
+                                borderRadius: BorderRadius.circular(14),
                               ),
                               child: Row(
                                 children: [
@@ -141,7 +141,7 @@ class _InputOpnamePageState extends State<InputOpnamePage> {
                                   Expanded(
                                     child: Text(
                                       'Ditolak Owner: ${session.note}',
-                                      style: ks(12,
+                                      style: ks(13,
                                           w: FontWeight.w600, c: KColors.red),
                                     ),
                                   ),
@@ -167,7 +167,7 @@ class _InputOpnamePageState extends State<InputOpnamePage> {
                                 side:
                                     const BorderSide(color: KColors.navyDark),
                                 shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(8)),
+                                    borderRadius: BorderRadius.circular(14)),
                               ),
                               icon: const Icon(Icons.qr_code_scanner,
                                   color: KColors.navyDark),
@@ -179,7 +179,7 @@ class _InputOpnamePageState extends State<InputOpnamePage> {
                             ),
                           ),
                           const SizedBox(height: 12),
-                          KSearchField(
+                          KitchenSearchField(
                             hint: 'Cari nama bahan',
                             onChanged: (v) => setState(() => _query = v),
                           ),
@@ -261,10 +261,10 @@ class _InputOpnamePageState extends State<InputOpnamePage> {
           alignment: Alignment.center,
           decoration: BoxDecoration(
             color: on ? KColors.navyLight : KColors.creamField,
-            borderRadius: BorderRadius.circular(6),
+            borderRadius: BorderRadius.circular(12),
           ),
           child: Text(label,
-              style: ks(13,
+              style: ks(14,
                   w: FontWeight.w600, c: on ? Colors.white : KColors.brown)),
         ),
       ),
@@ -306,7 +306,7 @@ class _BahanRow extends StatelessWidget {
                       ],
                     ],
                   ),
-                  Text(item.category.label, style: ks(11, c: KColors.rust)),
+                  Text(item.category.label, style: ks(12, c: KColors.rust)),
                 ],
               ),
             ),
@@ -316,7 +316,7 @@ class _BahanRow extends StatelessWidget {
               children: [
                 Text(
                   item.isCounted ? 'Stok Fisik' : 'Stok Sistem',
-                  style: ks(11, c: KColors.inkSoft),
+                  style: ks(12, c: KColors.inkSoft),
                 ),
                 Text(
                   item.isCounted

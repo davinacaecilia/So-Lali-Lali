@@ -12,10 +12,10 @@ class InformasiMenuKitchenPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: KP.bg,
       body: Column(
         children: [
-          const KasirTopBar(title: 'Informasi Menu'),
+          const KitchenTopBar(title: 'Informasi Menu'),
           Expanded(
             child: ListView(
               padding: const EdgeInsets.fromLTRB(25, 19, 25, 30),
@@ -30,7 +30,7 @@ class InformasiMenuKitchenPage extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(menu.nama, style: ks(24, w: FontWeight.w800)),
-                          Text(menu.kategori, style: ks(11, c: KColors.inkSoft)),
+                          Text(menu.kategori, style: ks(12, c: KColors.inkSoft)),
                         ],
                       ),
                     ),
@@ -40,12 +40,12 @@ class InformasiMenuKitchenPage extends StatelessWidget {
                       padding: const EdgeInsets.symmetric(vertical: 6),
                       decoration: BoxDecoration(
                         color: menu.tersedia ? KColors.greenBg : KColors.redBg,
-                        borderRadius: BorderRadius.circular(4),
+                        borderRadius: BorderRadius.circular(12),
                       ),
                       child: Text(
                         menu.tersedia ? 'Tersedia' : 'Tidak Tersedia',
                         textAlign: TextAlign.center,
-                        style: ks(12,
+                        style: ks(13,
                             w: FontWeight.w500,
                             c: menu.tersedia ? KColors.green : KColors.red),
                       ),
@@ -53,7 +53,7 @@ class InformasiMenuKitchenPage extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 28),
-                const SectionTitle('Rincian Resep', size: 20, lineColor: KColors.border),
+                const SectionTitle('Rincian Resep', size: 20, lineColor: KP.line),
                 const SizedBox(height: 14),
                 for (final b in menu.resep)
                   Padding(

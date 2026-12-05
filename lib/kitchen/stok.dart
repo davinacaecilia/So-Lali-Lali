@@ -37,45 +37,47 @@ class _StokPageState extends State<StokPage> {
           children: [
             Column(
               children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(25, 23, 25, 10),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: KSearchField(
-                          hint: 'Cari nama bahan',
-                          onChanged: (v) => setState(() => _query = v),
-                        ),
-                      ),
-                      const SizedBox(width: 9),
-                      KFilterButton(onTap: () async {
-                        final res = await showFilterBahanSheet(context, _filter);
-                        if (res != null) setState(() => _filter = res);
-                      }),
-                    ],
-                  ),
+                KitchenSearchRow(
+                  hint: 'Cari nama bahan',
+                  onChanged: (v) => setState(() => _query = v),
+                  onFilter: () async {
+                    final res = await showFilterBahanSheet(context, _filter);
+                    if (res != null) setState(() => _filter = res);
+                  },
                 ),
                 // Banner ke riwayat request restock
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(25, 0, 25, 8),
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
                   child: Material(
-                    color: KColors.navy,
-                    borderRadius: BorderRadius.circular(4),
+                    color: KP.yellow,
+                    borderRadius: BorderRadius.circular(18),
                     child: InkWell(
-                      borderRadius: BorderRadius.circular(4),
+                      borderRadius: BorderRadius.circular(18),
                       onTap: () => Navigator.push(
                         context,
                         MaterialPageRoute(builder: (_) => const RiwayatRestockPage()),
                       ),
                       child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                         child: Row(
                           children: [
+                            Container(
+                              width: 40,
+                              height: 40,
+                              decoration: BoxDecoration(
+                                color: KP.orange,
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: const Icon(Icons.history_rounded,
+                                  color: Colors.white, size: 22),
+                            ),
+                            const SizedBox(width: 12),
                             Expanded(
                               child: Text('Lihat Riwayat Request Restock',
-                                  style: ks(14, w: FontWeight.w700, c: Colors.white)),
+                                  style: ks(KT.secondary, w: FontWeight.w700, c: KP.brown)),
                             ),
-                            const Icon(Icons.chevron_right, color: Colors.white, size: 20),
+                            const Icon(Icons.chevron_right_rounded,
+                                color: KP.brown, size: 24),
                           ],
                         ),
                       ),
@@ -86,8 +88,8 @@ class _StokPageState extends State<StokPage> {
               ],
             ),
             Positioned(
-              right: 25,
-              bottom: 24,
+              right: 20,
+              bottom: KitchenBottomNav.clearance(context) + 12,
               child: KFab(
                 onTap: () => Navigator.push(
                   context,
@@ -109,7 +111,7 @@ Widget _isi(KitchenInventory inv, List<Ingredient> list) {
           children: [
             Text(inv.error!,
                 textAlign: TextAlign.center,
-                style: ks(14, c: KColors.muted)),
+                style: ks(KT.secondary, c: KP.inkSoft)),
             TextButton(onPressed: inv.muatUlang, child: const Text('Coba lagi')),
           ],
         ),
@@ -120,10 +122,10 @@ Widget _isi(KitchenInventory inv, List<Ingredient> list) {
     }
     if (list.isEmpty) {
       return Center(
-          child: Text('Bahan tidak ditemukan', style: ks(14, c: KColors.muted)));
+          child: Text('Bahan tidak ditemukan', style: ks(KT.secondary, c: KP.inkSoft)));
     }
     return ListView.builder(
-      padding: const EdgeInsets.only(bottom: 96),
+      padding: const EdgeInsets.only(top: 4, bottom: 170),
       itemCount: list.length,
       itemBuilder: (context, i) => _BahanRow(bahan: list[i]),
     );
@@ -142,9 +144,9 @@ class _BahanFoto extends StatelessWidget {
     }
     return KImage(
       cloudinaryResize(url, width: 160, height: 160),
-      width: 62,
-      height: 62,
-      radius: 8,
+      width: 64,
+      height: 64,
+      radius: 14,
     );
   }
 }
@@ -156,40 +158,56 @@ class _BahanRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final status = stokStatusOf(bahan);
-    return InkWell(
-      onTap: () => Navigator.push(
-        context,
-        MaterialPageRoute(builder: (_) => InformasiBahanPage(bahan: bahan)),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 33, vertical: 12),
-        child: Row(
-          children: [
-            _BahanFoto(bahan: bahan),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(bahan.name,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: ks(16, w: FontWeight.w600, h: 1.25)),
-                  Text(bahan.category.label, style: ks(12, c: KColors.rust)),
-                ],
-              ),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
+      child: Material(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(18),
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => InformasiBahanPage(bahan: bahan)),
+          ),
+          child: Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: KP.line),
+              boxShadow: kCardShadow,
             ),
-            const SizedBox(width: 8),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
+            child: Row(
               children: [
-                StokBadge(status: status),
-                const SizedBox(height: 4),
-                Text(formatQty(bahan.totalStock, bahan.unit),
-                    style: ks(16, w: FontWeight.w700, c: stokColor(status))),
+                _BahanFoto(bahan: bahan),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(bahan.name,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: ks(KT.body, w: FontWeight.w700, c: KP.ink, h: 1.25)),
+                      const SizedBox(height: 2),
+                      Text(bahan.category.label,
+                          style: ks(KT.caption + 1, c: KP.brown)),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    StokBadge(status: status),
+                    const SizedBox(height: 6),
+                    Text(formatQty(bahan.totalStock, bahan.unit),
+                        style: ks(KT.body, w: FontWeight.w800, c: stokColor(status))),
+                  ],
+                ),
               ],
             ),
-          ],
+          ),
         ),
       ),
     );

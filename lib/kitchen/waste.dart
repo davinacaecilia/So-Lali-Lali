@@ -36,17 +36,17 @@ class _WastePageState extends State<WastePage> {
             Column(
               children: [
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(25, 23, 25, 10),
+                  padding: const EdgeInsets.fromLTRB(20, 18, 20, 12),
                   child: Row(
                     children: [
                       Expanded(
-                        child: KSearchField(
+                        child: KitchenSearchField(
                           hint: 'Cari nama bahan',
                           onChanged: (v) => setState(() => _query = v),
                         ),
                       ),
-                      const SizedBox(width: 9),
-                      KFilterButton(onTap: () async {
+                      const SizedBox(width: 10),
+                      KitchenFilterButton(onTap: () async {
                         final res = await showFilterWasteSheet(context, _filter);
                         if (res != null) setState(() => _filter = res);
                       }),
@@ -54,11 +54,11 @@ class _WastePageState extends State<WastePage> {
                   ),
                 ),
                 Container(
-                  margin: const EdgeInsets.fromLTRB(25, 0, 25, 8),
+                  margin: const EdgeInsets.fromLTRB(20, 0, 20, 8),
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
                   decoration: BoxDecoration(
-                    color: KColors.peach,
-                    borderRadius: BorderRadius.circular(12),
+                    color: KP.yellow.withOpacity(0.5),
+                    borderRadius: BorderRadius.circular(18),
                   ),
                   child: Row(
                     children: [
@@ -67,7 +67,7 @@ class _WastePageState extends State<WastePage> {
                       Expanded(
                         child: Text.rich(
                           TextSpan(
-                            style: ks(13, w: FontWeight.w500, c: const Color(0xFF8A5A00), h: 1.4),
+                            style: ks(14, w: FontWeight.w500, c: const Color(0xFF8A5A00), h: 1.4),
                             children: const [
                               TextSpan(
                                 text: 'Barang yang kadaluwarsa',
@@ -87,7 +87,7 @@ class _WastePageState extends State<WastePage> {
                           child: Text('Data waste tidak ditemukan',
                               style: ks(14, c: KColors.muted)))
                       : ListView.builder(
-                          padding: const EdgeInsets.only(bottom: 96),
+                          padding: const EdgeInsets.only(top: 4, bottom: 170),
                           itemCount: list.length,
                           itemBuilder: (context, i) => _WasteRow(waste: list[i]),
                         ),
@@ -95,8 +95,8 @@ class _WastePageState extends State<WastePage> {
               ],
             ),
             Positioned(
-              right: 25,
-              bottom: 24,
+              right: 20,
+              bottom: KitchenBottomNav.clearance(context) + 12,
               child: KFab(
                 onTap: () => Navigator.push(
                   context,
@@ -117,22 +117,34 @@ class _WasteRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: () => Navigator.push(
-        context,
-        MaterialPageRoute(builder: (_) => InformasiWastePage(waste: waste)),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 12),
-        child: Row(
-          children: [
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
+      child: Material(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(18),
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => InformasiWastePage(waste: waste)),
+          ),
+          child: Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: KP.line),
+              boxShadow: kCardShadow,
+            ),
+            child: Row(
+              children: [
             if (waste.photoUrl != null && waste.photoUrl!.isNotEmpty)
               ClipRRect(
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(14),
                 child: Image.network(
                   waste.photoUrl!,
-                  width: 62,
-                  height: 62,
+                  width: 64,
+                  height: 64,
                   fit: BoxFit.cover,
                   errorBuilder: (_, __, ___) => BahanIcon(waste.bahan.ikon),
                 ),
@@ -148,7 +160,7 @@ class _WasteRow extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: ks(16, w: FontWeight.w600)),
-                  Text(formatWaktu(waste.waktu), style: ks(11, c: KColors.inkSoft)),
+                  Text(formatWaktu(waste.waktu), style: ks(12, c: KColors.inkSoft)),
                 ],
               ),
             ),
@@ -159,11 +171,13 @@ class _WasteRow extends StatelessWidget {
                 KPill.status(waste.keterangan, size: 12),
                 const SizedBox(height: 2),
                 Text('${fmtQty(waste.jumlah)} ${waste.bahan.satuan}',
-                    style: ks(16, w: FontWeight.w700, c: KColors.amber)),
+                    style: ks(16, w: FontWeight.w700, c: KP.orange)),
               ],
             ),
           ],
         ),
+      ),
+      ),
       ),
     );
   }

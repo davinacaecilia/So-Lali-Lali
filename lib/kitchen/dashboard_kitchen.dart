@@ -22,26 +22,33 @@ class DashboardKitchenPage extends StatelessWidget {
       builder: (context, _) {
         final aktivitas = store.aktivitas.take(5).toList();
         return ListView(
-          padding: const EdgeInsets.fromLTRB(25, 22, 25, 24),
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 120),
           children: [
+            const _SectionTitle('Aksi Cepat'),
+            const SizedBox(height: 12),
             Row(
               children: [
                 _QuickAction(
                   icon: Icons.photo_camera_outlined,
                   label: 'Catat\nWaste',
+                  color: KP.orange,
                   onTap: () => Navigator.push(
                     context,
                     MaterialPageRoute(builder: (_) => const TambahWastePage()),
                   ),
                 ),
+                const SizedBox(width: 12),
                 _QuickAction(
                   icon: Icons.assignment_outlined,
                   label: 'Opname\nHarian',
+                  color: KP.navy,
                   onTap: () => store.tab.value = 4,
                 ),
+                const SizedBox(width: 12),
                 _QuickAction(
-                  icon: Icons.add,
+                  icon: Icons.add_rounded,
                   label: 'Request\nRestock',
+                  color: KP.brown,
                   onTap: () => Navigator.push(
                     context,
                     MaterialPageRoute(builder: (_) => const RequestRestockPage()),
@@ -49,41 +56,46 @@ class DashboardKitchenPage extends StatelessWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 22),
+            const SizedBox(height: 28),
+            const _SectionTitle('Ringkasan Stok'),
+            const SizedBox(height: 12),
             Row(
               children: [
                 Expanded(
                   child: _StatCard(
                     label: 'Stock Menipis',
                     value: '${inv.jumlahMenipis}',
-                    caption: 'dibawah minimum',
+                    caption: 'di bawah minimum',
+                    icon: Icons.warning_amber_rounded,
+                    accent: KP.orange,
+                    tint: KP.yellow.withOpacity(0.45),
                   ),
                 ),
-                const SizedBox(width: 16),
+                const SizedBox(width: 12),
                 Expanded(
                   child: _StatCard(
                     label: 'Hampir Expired',
                     value: '${inv.jumlahHampirExpired}',
                     caption: 'dalam 7 hari',
+                    icon: Icons.timer_outlined,
+                    accent: KP.brown,
+                    tint: KP.sand,
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 22),
+            const SizedBox(height: 28),
+            const _SectionTitle('Aktivitas Terbaru'),
+            const SizedBox(height: 12),
             Container(
-              padding: const EdgeInsets.fromLTRB(22, 22, 22, 12),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                border: Border.all(color: KColors.border),
-                borderRadius: BorderRadius.circular(12),
-              ),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              decoration: kCardDecoration(),
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Aktivitas Terbaru',
-                      style: ks(16, w: FontWeight.w700, c: KColors.brown)),
-                  const SizedBox(height: 14),
-                  for (final a in aktivitas) _AktivitasRow(item: a),
+                  for (var i = 0; i < aktivitas.length; i++) ...[
+                    if (i > 0) const Divider(height: 1, color: KP.line),
+                    _AktivitasRow(item: aktivitas[i]),
+                  ],
                 ],
               ),
             ),
@@ -94,11 +106,40 @@ class DashboardKitchenPage extends StatelessWidget {
   }
 }
 
+class _SectionTitle extends StatelessWidget {
+  final String text;
+  const _SectionTitle(this.text);
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Container(
+          width: 5,
+          height: 20,
+          decoration: BoxDecoration(
+            color: KP.orange,
+            borderRadius: BorderRadius.circular(3),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Text(text, style: ks(KT.section, w: FontWeight.w800, c: KP.navy)),
+      ],
+    );
+  }
+}
+
 class _QuickAction extends StatelessWidget {
   final IconData icon;
   final String label;
+  final Color color;
   final VoidCallback onTap;
-  const _QuickAction({required this.icon, required this.label, required this.onTap});
+  const _QuickAction({
+    required this.icon,
+    required this.label,
+    required this.color,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -106,21 +147,35 @@ class _QuickAction extends StatelessWidget {
       child: GestureDetector(
         onTap: onTap,
         behavior: HitTestBehavior.opaque,
-        child: Column(
-          children: [
-            Container(
-              width: 68,
-              height: 68,
-              decoration: BoxDecoration(
-                color: KColors.navy,
-                borderRadius: BorderRadius.circular(8),
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(8, 16, 8, 14),
+          decoration: kCardDecoration(),
+          child: Column(
+            children: [
+              Container(
+                width: 56,
+                height: 56,
+                decoration: BoxDecoration(
+                  color: color,
+                  borderRadius: BorderRadius.circular(18),
+                  boxShadow: [
+                    BoxShadow(
+                      color: color.withOpacity(0.35),
+                      blurRadius: 10,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
+                ),
+                child: Icon(icon, color: Colors.white, size: 28),
               ),
-              child: Icon(icon, color: Colors.white, size: 30),
-            ),
-            const SizedBox(height: 8),
-            Text(label,
-                textAlign: TextAlign.center, style: ks(12, w: FontWeight.w700, h: 1.2)),
-          ],
+              const SizedBox(height: 10),
+              Text(
+                label,
+                textAlign: TextAlign.center,
+                style: ks(KT.secondary - 1, w: FontWeight.w700, c: KP.ink, h: 1.25),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -131,25 +186,50 @@ class _StatCard extends StatelessWidget {
   final String label;
   final String value;
   final String caption;
-  const _StatCard({required this.label, required this.value, required this.caption});
+  final IconData icon;
+  final Color accent;
+  final Color tint;
+  const _StatCard({
+    required this.label,
+    required this.value,
+    required this.caption,
+    required this.icon,
+    required this.accent,
+    required this.tint,
+  });
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.fromLTRB(24, 22, 12, 18),
-      decoration: BoxDecoration(
-        color: KColors.creamCard,
-        border: Border.all(color: KColors.border),
-        borderRadius: BorderRadius.circular(12),
-      ),
+      padding: const EdgeInsets.fromLTRB(16, 16, 14, 16),
+      decoration: kCardDecoration(color: tint),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: ks(14, c: KColors.inkSoft)),
+          Row(
+            children: [
+              Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(11),
+                ),
+                child: Icon(icon, color: accent, size: 20),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: ks(KT.secondary, w: FontWeight.w700, c: KP.ink)),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Text(value, style: ks(36, w: FontWeight.w800, c: accent, h: 1.0)),
           const SizedBox(height: 6),
-          Text(value, style: ks(30, w: FontWeight.w800, c: KColors.amber)),
-          const SizedBox(height: 4),
-          Text(caption, style: ks(11, w: FontWeight.w600, c: KColors.red)),
+          Text(caption, style: ks(KT.caption + 1, w: FontWeight.w600, c: KP.inkSoft)),
         ],
       ),
     );
@@ -164,6 +244,12 @@ class _AktivitasRow extends StatelessWidget {
         AktivitasJenis.restock => Icons.inventory_2,
         AktivitasJenis.waste => Icons.delete_outline,
         AktivitasJenis.opname => Icons.assignment_outlined,
+      };
+
+  (Color, Color) get _warna => switch (item.jenis) {
+        AktivitasJenis.restock => (KP.yellow.withOpacity(0.6), KP.brown),
+        AktivitasJenis.waste => (KP.sand, KP.brown),
+        AktivitasJenis.opname => (const Color(0xFFDCE4F2), KP.navy),
       };
 
   void _buka(BuildContext context) {
@@ -186,22 +272,24 @@ class _AktivitasRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final (bg, fg) = _warna;
     return InkWell(
+      borderRadius: BorderRadius.circular(12),
       onTap: item.ref == null ? null : () => _buka(context),
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 6),
+        padding: const EdgeInsets.symmetric(vertical: 12),
         child: Row(
           children: [
             Container(
-              width: 44,
-              height: 44,
+              width: 48,
+              height: 48,
               decoration: BoxDecoration(
-                color: KColors.iconBg,
-                borderRadius: BorderRadius.circular(4),
+                color: bg,
+                borderRadius: BorderRadius.circular(14),
               ),
-              child: Icon(_ikon, color: KColors.brown, size: 24),
+              child: Icon(_ikon, color: fg, size: 24),
             ),
-            const SizedBox(width: 16),
+            const SizedBox(width: 14),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -209,11 +297,12 @@ class _AktivitasRow extends StatelessWidget {
                   Text(item.judul,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: ks(15, w: FontWeight.w700)),
+                      style: ks(KT.body, w: FontWeight.w700, c: KP.ink)),
+                  const SizedBox(height: 2),
                   Text(item.subjudul,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: ks(12, c: KColors.inkSoft)),
+                      style: ks(KT.caption + 1, c: KP.inkSoft)),
                 ],
               ),
             ),
@@ -225,9 +314,10 @@ class _AktivitasRow extends StatelessWidget {
                   KPill.status(item.status!)
                 else if (item.nilai != null)
                   Text(item.nilai!,
-                      style: ks(15, w: FontWeight.w800, c: KColors.navyDark)),
-                const SizedBox(height: 2),
-                Text(formatJamWib(item.waktu), style: ks(12, c: KColors.inkSoft)),
+                      style: ks(KT.body, w: FontWeight.w800, c: KP.navy)),
+                const SizedBox(height: 4),
+                Text(formatJamWib(item.waktu),
+                    style: ks(KT.caption, c: KP.inkSoft)),
               ],
             ),
           ],

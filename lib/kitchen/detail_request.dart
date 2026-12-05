@@ -19,10 +19,10 @@ class DetailRequestPage extends StatelessWidget {
   Widget _body(BuildContext context) {
     final r = request;
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: KP.bg,
       body: Column(
         children: [
-          const KasirTopBar(title: 'Detail Request'),
+          const KitchenTopBar(title: 'Detail Request'),
           Expanded(
             child: ListView(
               padding: const EdgeInsets.fromLTRB(25, 23, 25, 30),
@@ -34,7 +34,7 @@ class DetailRequestPage extends StatelessWidget {
                       height: 43,
                       decoration: BoxDecoration(
                         color: KColors.iconBg,
-                        borderRadius: BorderRadius.circular(4),
+                        borderRadius: BorderRadius.circular(12),
                       ),
                       child: const Icon(Icons.assignment_outlined,
                           color: KColors.brown, size: 24),
@@ -64,7 +64,7 @@ class DetailRequestPage extends StatelessWidget {
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
                       color: KColors.redBg,
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(14),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -83,9 +83,9 @@ class DetailRequestPage extends StatelessWidget {
                           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                           decoration: BoxDecoration(
                             color: Colors.white,
-                            borderRadius: BorderRadius.circular(6),
+                            borderRadius: BorderRadius.circular(12),
                           ),
-                          child: Text(r.alasanTolak!, style: ks(12)),
+                          child: Text(r.alasanTolak!, style: ks(13)),
                         ),
                       ],
                     ),
@@ -93,20 +93,20 @@ class DetailRequestPage extends StatelessWidget {
                 const SizedBox(height: 28),
                 Text('Daftar Produk', style: ks(18, w: FontWeight.w700, c: KColors.navy)),
                 const SizedBox(height: 8),
-                Container(height: 1, color: KColors.border),
+                Container(height: 1, color: KP.line),
                 const SizedBox(height: 12),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                   decoration: BoxDecoration(
                     color: KColors.creamField,
-                    borderRadius: BorderRadius.circular(4),
+                    borderRadius: BorderRadius.circular(12),
                   ),
                   child: Row(
                     children: [
-                      Text('Dibutuhkan Sebelum', style: ks(11, c: KColors.rust)),
+                      Text('Dibutuhkan Sebelum', style: ks(12, c: KColors.rust)),
                       const Spacer(),
                       Text(formatTanggalPanjang(r.dibutuhkanSebelum),
-                          style: ks(13, w: FontWeight.w700)),
+                          style: ks(14, w: FontWeight.w700)),
                     ],
                   ),
                 ),
@@ -128,9 +128,9 @@ class DetailRequestPage extends StatelessWidget {
     padding: const EdgeInsets.symmetric(vertical: 2),
     child: Row(
       children: [
-        Text(label, style: ks(11, w: FontWeight.w700, c: KColors.rust)),
+        Text(label, style: ks(12, w: FontWeight.w700, c: KColors.rust)),
         const Spacer(),
-        Text(value, style: ks(11, c: KColors.inkSoft)),
+        Text(value, style: ks(12, c: KColors.inkSoft)),
       ],
     ),
   );
@@ -240,7 +240,7 @@ class _Timeline extends StatelessWidget {
                 ),
                 if (s.waktu != null)
                   Text(formatWaktuPanjang(s.waktu!),
-                      style: ks(12, c: const Color(0xFFD98E1B))),
+                      style: ks(13, c: const Color(0xFFD98E1B))),
               ],
             ),
           ),

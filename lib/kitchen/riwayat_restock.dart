@@ -23,7 +23,7 @@ class _RiwayatRestockPageState extends State<RiwayatRestockPage> {
   Widget build(BuildContext context) {
     final store = KitchenStore.instance;
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: KP.bg,
       body: ListenableBuilder(
         listenable: store,
         builder: (context, _) {
@@ -33,19 +33,19 @@ class _RiwayatRestockPageState extends State<RiwayatRestockPage> {
               .toList();
           return Column(
             children: [
-              const KasirTopBar(title: 'Riwayat Request Restock'),
+              const KitchenTopBar(title: 'Riwayat Request Restock'),
               Padding(
                 padding: const EdgeInsets.fromLTRB(25, 23, 25, 10),
                 child: Row(
                   children: [
                     Expanded(
-                      child: KSearchField(
+                      child: KitchenSearchField(
                         hint: 'Cari nomor request',
                         onChanged: (v) => setState(() => _query = v),
                       ),
                     ),
                     const SizedBox(width: 9),
-                    KFilterButton(onTap: () async {
+                    KitchenFilterButton(onTap: () async {
                       final res = await showFilterRiwayatRestockSheet(context, _filter);
                       if (res != null) setState(() => _filter = res);
                     }),
@@ -87,7 +87,7 @@ class _Row extends StatelessWidget {
         margin: const EdgeInsets.symmetric(horizontal: 25),
         padding: const EdgeInsets.fromLTRB(12, 12, 0, 12),
         decoration: const BoxDecoration(
-          border: Border(bottom: BorderSide(color: KColors.border)),
+          border: Border(bottom: BorderSide(color: KP.line)),
         ),
         child: Column(
           children: [
@@ -98,7 +98,7 @@ class _Row extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(req.kode, style: ks(16, w: FontWeight.w700)),
-                      Text(formatWaktu(req.waktu), style: ks(11, c: KColors.inkSoft)),
+                      Text(formatWaktu(req.waktu), style: ks(12, c: KColors.inkSoft)),
                     ],
                   ),
                 ),
@@ -107,7 +107,7 @@ class _Row extends StatelessWidget {
                   children: [
                     KPill.status(req.status.label, size: 12),
                     const SizedBox(height: 2),
-                    Text('$jumlahItem Item', style: ks(11, c: KColors.inkSoft)),
+                    Text('$jumlahItem Item', style: ks(12, c: KColors.inkSoft)),
                   ],
                 ),
                 const SizedBox(width: 6),
@@ -122,11 +122,11 @@ class _Row extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                 decoration: BoxDecoration(
                   color: const Color(0xFFFFE6C8),
-                  borderRadius: BorderRadius.circular(4),
+                  borderRadius: BorderRadius.circular(12),
                 ),
                 child: Text(
                   'PO dibuat pada ${formatWaktu(req.poDibuat!)}',
-                  style: ks(11, w: FontWeight.w700, c: const Color(0xFF8A5A00)),
+                  style: ks(12, w: FontWeight.w700, c: const Color(0xFF8A5A00)),
                 ),
               ),
             ],

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'kitchen_widgets.dart';
 
 import '../kasir/kasir_theme.dart';
 import '../kasir/kasir_widgets.dart';
@@ -15,10 +16,10 @@ class DetailHasilOpnamePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: KP.bg,
       body: Column(
         children: [
-          const KasirTopBar(title: 'Detail Hasil Opname'),
+          const KitchenTopBar(title: 'Detail Hasil Opname'),
           Expanded(
             child: StreamBuilder<OpnameSession?>(
               stream: OpnameService.instance.watchOne(sessionId),
@@ -26,7 +27,7 @@ class DetailHasilOpnamePage extends StatelessWidget {
                 if (snapshot.connectionState == ConnectionState.waiting &&
                     !snapshot.hasData) {
                   return const Center(
-                    child: CircularProgressIndicator(color: KColors.amber),
+                    child: CircularProgressIndicator(color: KP.orange),
                   );
                 }
 
