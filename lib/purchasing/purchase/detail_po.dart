@@ -8,7 +8,6 @@ import 'review_po.dart' show formatQty, formatRupiah;
 export '../../models/purchase_order.dart' show PoStatus;
 
 /// Halaman Detail Purchase Order - Staff Purchasing
-/// Hanya tampilan (UI). Data masih dummy, logic & API dikerjakan FE.
 ///
 /// Tampilan mengikuti [PoStatus]:
 /// - diterima : strip "PO diterima tanggal ..."
@@ -20,7 +19,7 @@ export '../../models/purchase_order.dart' show PoStatus;
 /// Status PO sekarang ada di models/purchase_order.dart; di-export ulang
 /// supaya file lain yang mengimpor PoStatus dari sini tetap jalan.
 
-// ============================ MODEL (DUMMY) ============================
+// ============================ MODEL ============================
 class _PoItem {
   final String name;
   final String qty;
@@ -28,11 +27,6 @@ class _PoItem {
   final String subtotal;
   const _PoItem(this.name, this.qty, this.price, this.subtotal);
 }
-
-const List<_PoItem> _dummyItems = [
-  _PoItem('Biji Kopi Arabika', '2 kg', 'Rp 120.000', 'Rp 240.000'),
-  _PoItem('Biji Kopi Arabika', '2 kg', 'Rp 120.000', 'Rp 240.000'),
-];
 
 // ============================ PAGE ============================
 class DetailPoPage extends StatelessWidget {
@@ -48,20 +42,20 @@ class DetailPoPage extends StatelessWidget {
   const DetailPoPage({
     super.key,
     this.po,
-    this.code = 'PO-0016',
-    this.date = '29 Nov 2026, 19:41',
-    this.requestedBy = 'Purchasing 1',
-    this.supplier = 'PT Abdi Jaya',
+    this.code = '',
+    this.date = '',
+    this.requestedBy = '',
+    this.supplier = '',
     this.status = PoStatus.diterima,
     this.rejectReason,
-    this.receivedAt = '29 Nov 2026, 19:42',
+    this.receivedAt = '',
   });
 
   PoStatus get _status => po?.status ?? status;
   bool get _isDraft => _status == PoStatus.draft;
 
   List<_PoItem> get _items => po == null
-      ? _dummyItems
+      ? const <_PoItem>[]
       : [
     for (final l in po!.items)
       _PoItem(l.name, '${formatQty(l.qty)} ${l.unit}', formatRupiah(l.price), formatRupiah(l.subtotal)),

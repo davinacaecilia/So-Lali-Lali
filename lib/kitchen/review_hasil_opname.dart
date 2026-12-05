@@ -1,11 +1,16 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'kitchen_widgets.dart';
 
 import '../kasir/kasir_theme.dart';
 import '../kasir/kasir_widgets.dart';
 import '../models/opname_data.dart';
+import '../services/cloudinary_service.dart';
 import '../services/ingredient_service.dart' show ServiceException;
 import '../services/opname_service.dart';
+import '../widgets/opname_detail_body.dart';
+import '../widgets/opname_photo.dart';
 import 'opname_terkirim.dart';
 
 /// Review Hasil Opname + tombol Kirim (dengan dialog konfirmasi).
@@ -19,15 +24,39 @@ class ReviewHasilOpnamePage extends StatefulWidget {
 
 class _ReviewHasilOpnamePageState extends State<ReviewHasilOpnamePage> {
   bool _submitting = false;
+  File? _fotoFile;
+
+  Future<void> _pilihFoto() async {
+    final file = await pickOpnameProofPhoto(context, iconColor: KColors.rust);
+    if (file != null && mounted) {
+      setState(() => _fotoFile = file);
+    }
+  }
 
   Future<void> _kirim(OpnameSession session) async {
     if (_submitting) return;
+    final hasPhoto = _fotoFile != null ||
+        (session.photoUrl != null && session.photoUrl!.isNotEmpty);
+    if (!hasPhoto) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Lampirkan foto bukti opname terlebih dahulu.'),
+        ),
+      );
+      return;
+    }
+
     final ya = await _showKirimDialog(context, session.dateRangeLabel);
     if (ya != true || !mounted) return;
 
     setState(() => _submitting = true);
     try {
-      await OpnameService.instance.submitOpname(session.id);
+      String? photoUrl = session.photoUrl;
+      if (_fotoFile != null) {
+        photoUrl = await CloudinaryService.instance.uploadImage(_fotoFile!);
+      }
+      await OpnameService.instance
+          .submitOpname(session.id, photoUrl: photoUrl);
       if (!mounted) return;
       Navigator.pushAndRemoveUntil(
         context,
@@ -40,6 +69,11 @@ class _ReviewHasilOpnamePageState extends State<ReviewHasilOpnamePage> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(e.message)),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.toString())),
       );
     } finally {
       if (mounted) setState(() => _submitting = false);
@@ -74,10 +108,22 @@ class _ReviewHasilOpnamePageState extends State<ReviewHasilOpnamePage> {
                   );
                 }
 
+                final isDraft = session.status == OpnameStatus.draft;
+                final hasPhoto = _fotoFile != null ||
+                    (session.photoUrl != null && session.photoUrl!.isNotEmpty);
+
                 return Column(
                   children: [
-                    Expanded(child: HasilOpnameView(session: session)),
-                    if (session.status == OpnameStatus.draft)
+                    Expanded(
+                      child: HasilOpnameView(
+                        session: session,
+                        localPhotoFile: _fotoFile,
+                        editablePhoto: isDraft,
+                        onPickPhoto: _pilihFoto,
+                        onRemovePhoto: () => setState(() => _fotoFile = null),
+                      ),
+                    ),
+                    if (isDraft)
                       Padding(
                         padding: const EdgeInsets.fromLTRB(25, 8, 25, 0),
                         child: SafeArea(
@@ -88,8 +134,13 @@ class _ReviewHasilOpnamePageState extends State<ReviewHasilOpnamePage> {
                               label: _submitting
                                   ? 'Mengirim...'
                                   : 'Kirim Hasil Opname',
-                              onPressed:
-                                  _submitting ? null : () => _kirim(session),
+                              onPressed: (_submitting ||
+                                      session.totalCount == 0 ||
+                                      session.countedCount <
+                                          session.totalCount ||
+                                      !hasPhoto)
+                                  ? null
+                                  : () => _kirim(session),
                             ),
                           ),
                         ),
@@ -109,21 +160,22 @@ class _ReviewHasilOpnamePageState extends State<ReviewHasilOpnamePage> {
 // Isi halaman hasil opname (dipakai juga oleh Detail Hasil Opname)
 // ---------------------------------------------------------------------------
 
-class HasilOpnameView extends StatefulWidget {
+class HasilOpnameView extends StatelessWidget {
   final OpnameSession session;
   final bool banner; // tampilkan "menunggu persetujuan Owner"
+  final File? localPhotoFile;
+  final bool editablePhoto;
+  final VoidCallback? onPickPhoto;
+  final VoidCallback? onRemovePhoto;
   const HasilOpnameView({
     super.key,
     required this.session,
     this.banner = false,
+    this.localPhotoFile,
+    this.editablePhoto = false,
+    this.onPickPhoto,
+    this.onRemovePhoto,
   });
-
-  @override
-  State<HasilOpnameView> createState() => _HasilOpnameViewState();
-}
-
-class _HasilOpnameViewState extends State<HasilOpnameView> {
-  bool _kurang = true; // tab aktif: Kurang / Berlebih
 
   @override
   Widget build(BuildContext context) {

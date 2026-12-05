@@ -1,0 +1,635 @@
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+
+import '../kitchen/input_opname.dart' as kitchen_opname;
+import '../kitchen/kitchen_model.dart' as kitchen_model;
+import '../models/ingredient.dart';
+import '../models/opname_data.dart';
+import '../models/restock_data.dart';
+import '../owner/aktivitas/aktivitas_common.dart';
+import '../owner/aktivitas/detail_aktivitas.dart';
+import '../purchasing/opname/input_opname.dart' as purchasing_opname;
+import '../services/ingredient_service.dart';
+import '../services/opname_service.dart';
+import '../services/restock_service.dart';
+
+enum NotificationRole { owner, purchasing, kitchen }
+
+/// Menyimpan ID notifikasi yang sudah dibaca dalam sesi aplikasi.
+class _NotificationReadStore extends ChangeNotifier {
+  _NotificationReadStore._();
+  static final _NotificationReadStore instance = _NotificationReadStore._();
+
+  final Set<String> _readIds = <String>{};
+
+  bool isRead(String id) => _readIds.contains(id);
+
+  void markRead(String id) {
+    if (_readIds.add(id)) {
+      notifyListeners();
+    }
+  }
+
+  void markAllRead(Iterable<String> ids) {
+    final before = _readIds.length;
+    _readIds.addAll(ids);
+    if (_readIds.length != before) {
+      notifyListeners();
+    }
+  }
+}
+
+class _NotifEntry {
+  final String id;
+  final String title;
+  final String subtitle;
+  final IconData icon;
+  final Color bg;
+  final Color fg;
+  final VoidCallback? onTap;
+
+  const _NotifEntry({
+    required this.id,
+    required this.title,
+    required this.subtitle,
+    required this.icon,
+    required this.bg,
+    required this.fg,
+    this.onTap,
+  });
+}
+
+/// Tombol lonceng notifikasi dengan badge jumlah dan popover yang muncul
+/// tepat di bawah ikon lonceng.
+class NotificationBellButton extends StatefulWidget {
+  final NotificationRole role;
+  final double size;
+  final Color backgroundColor;
+  final Color borderColor;
+  final Color iconColor;
+  final double iconSize;
+  final List<BoxShadow>? boxShadow;
+  final VoidCallback? onTapOverride;
+
+  const NotificationBellButton({
+    super.key,
+    required this.role,
+    this.size = 46,
+    this.backgroundColor = Colors.white,
+    this.borderColor = const Color(0xFFE5DED4),
+    this.iconColor = const Color(0xFF5D3A1A),
+    this.iconSize = 24,
+    this.boxShadow,
+    this.onTapOverride,
+  });
+
+  @override
+  State<NotificationBellButton> createState() => _NotificationBellButtonState();
+}
+
+class _NotificationBellButtonState extends State<NotificationBellButton> {
+  final GlobalKey _bellKey = GlobalKey();
+
+  List<_NotifEntry> _buildEntries(
+    BuildContext context,
+    List<Ingredient> ingredients,
+    List<OpnameSession> opnames,
+    List<RestockRequest> requests,
+  ) {
+    final entries = <_NotifEntry>[];
+
+    // 1. Opname notifications
+    for (final s in opnames) {
+      if (widget.role == NotificationRole.owner &&
+          s.status == OpnameStatus.menunggu) {
+        entries.add(_NotifEntry(
+          id: 'opname_owner_${s.id}_${s.status.name}',
+          title: 'Opname Menunggu Persetujuan',
+          subtitle: '${s.dateRangeLabel} · oleh ${s.createdByName}',
+          icon: Icons.assignment_outlined,
+          bg: const Color(0xFFFEF3C7),
+          fg: const Color(0xFFB45309),
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => DetailOpnamePage(sessionId: s.id),
+            ),
+          ),
+        ));
+      } else if (widget.role != NotificationRole.owner &&
+          s.status == OpnameStatus.draft) {
+        final rejected = s.note != null && s.note!.isNotEmpty;
+        entries.add(_NotifEntry(
+          id: 'opname_draft_${s.id}_${rejected ? 'rejected' : 'draft'}',
+          title: rejected
+              ? 'Opname Ditolak Owner'
+              : 'Opname Mingguan Belum Dikirim',
+          subtitle: rejected
+              ? '${s.dateRangeLabel} · ${s.note}'
+              : '${s.dateRangeLabel} (${s.countedCount}/${s.totalCount} bahan)',
+          icon: rejected
+              ? Icons.cancel_outlined
+              : Icons.assignment_late_outlined,
+          bg: rejected ? const Color(0xFFFEE2E2) : const Color(0xFFFEF3C7),
+          fg: rejected ? const Color(0xFFC62828) : const Color(0xFFB45309),
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => widget.role == NotificationRole.kitchen
+                  ? kitchen_opname.InputOpnamePage(sessionId: s.id)
+                  : purchasing_opname.InputOpnamePage(sessionId: s.id),
+            ),
+          ),
+        ));
+      }
+    }
+
+    // 2. Restock request notifications
+    for (final r in requests) {
+      if (widget.role == NotificationRole.owner &&
+          r.status == RestockStatus.diajukan) {
+        final storeReq = kitchen_model.KitchenStore.instance.requests
+            .where((x) => x.kode == r.code)
+            .firstOrNull;
+        entries.add(_NotifEntry(
+          id: 'restock_owner_${r.id}_${r.status}',
+          title: 'Request Restock Baru',
+          subtitle: '${r.code} · ${r.items.length} bahan (${r.requestedByName})',
+          icon: Icons.inventory_2_outlined,
+          bg: const Color(0xFFDBEAFE),
+          fg: const Color(0xFF1D4ED8),
+          onTap: storeReq == null
+              ? null
+              : () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => DetailRequestPage(
+                        status: AkStatus.menunggu,
+                        request: storeReq,
+                      ),
+                    ),
+                  ),
+        ));
+      } else if (widget.role == NotificationRole.purchasing &&
+          r.status == RestockStatus.disetujui) {
+        entries.add(_NotifEntry(
+          id: 'restock_purchasing_${r.id}_${r.status}',
+          title: 'Request Disetujui Owner',
+          subtitle: '${r.code} · ${r.items.length} bahan siap diproses',
+          icon: Icons.check_circle_outline,
+          bg: const Color(0xFFE6F4EA),
+          fg: const Color(0xFF1E8E4E),
+        ));
+      } else if (widget.role == NotificationRole.kitchen &&
+          r.status == RestockStatus.ditolak) {
+        entries.add(_NotifEntry(
+          id: 'restock_kitchen_${r.id}_${r.status}',
+          title: 'Request Restock Ditolak',
+          subtitle: r.rejectReason != null && r.rejectReason!.isNotEmpty
+              ? '${r.code} · ${r.rejectReason}'
+              : r.code,
+          icon: Icons.cancel_outlined,
+          bg: const Color(0xFFFEE2E2),
+          fg: const Color(0xFFC62828),
+        ));
+      }
+    }
+
+    // 3. Stock & expiry alerts
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    for (final ing in ingredients.where((i) => i.isActive)) {
+      if (ing.totalStock <= 0) {
+        entries.add(_NotifEntry(
+          id: 'stock_empty_${ing.id}',
+          title: 'Stok Habis',
+          subtitle: '${ing.name} (${ing.code})',
+          icon: Icons.error_outline,
+          bg: const Color(0xFFFEE2E2),
+          fg: const Color(0xFFC62828),
+        ));
+      } else if (ing.totalStock <= ing.minStock) {
+        final val = ing.totalStock / ing.unit.factor;
+        final qty = val == val.roundToDouble()
+            ? val.round().toString()
+            : val.toStringAsFixed(1);
+        entries.add(_NotifEntry(
+          id: 'stock_low_${ing.id}',
+          title: 'Stok Menipis',
+          subtitle: '${ing.name} tersisa $qty ${ing.unit.label}',
+          icon: Icons.warning_amber_rounded,
+          bg: const Color(0xFFFEF3C7),
+          fg: const Color(0xFFB45309),
+        ));
+      }
+
+      if (ing.nearestExpiry != null) {
+        final exp = DateTime(
+          ing.nearestExpiry!.year,
+          ing.nearestExpiry!.month,
+          ing.nearestExpiry!.day,
+        );
+        final diffDays = exp.difference(today).inDays;
+        if (diffDays <= 3) {
+          entries.add(_NotifEntry(
+            id: 'expiry_${ing.id}_$diffDays',
+            title: diffDays < 0 ? 'Bahan Kadaluarsa' : 'Mendekati Kadaluarsa',
+            subtitle: diffDays < 0
+                ? '${ing.name} sudah melewati masa simpan'
+                : diffDays == 0
+                    ? '${ing.name} kadaluarsa hari ini'
+                    : '${ing.name} kadaluarsa $diffDays hari lagi',
+            icon: Icons.event_busy_outlined,
+            bg: diffDays <= 0
+                ? const Color(0xFFFEE2E2)
+                : const Color(0xFFFFEDD5),
+            fg: diffDays <= 0
+                ? const Color(0xFFC62828)
+                : const Color(0xFFC2410C),
+          ));
+        }
+      }
+    }
+
+    return entries;
+  }
+
+  void _openPopover(List<_NotifEntry> entries) {
+    final renderBox = _bellKey.currentContext?.findRenderObject() as RenderBox?;
+    if (renderBox == null) return;
+    final overlayBox =
+        Overlay.of(context).context.findRenderObject() as RenderBox;
+    final topRightOffset = renderBox.localToGlobal(
+      Offset(renderBox.size.width, renderBox.size.height),
+      ancestor: overlayBox,
+    );
+    final screenWidth = MediaQuery.of(context).size.width;
+    final rightInset = math.max(16.0, screenWidth - topRightOffset.dx);
+    final topOffset = topRightOffset.dy + 8;
+    final panelWidth = math.min(340.0, screenWidth - 32.0);
+
+    showGeneralDialog(
+      context: context,
+      barrierDismissible: true,
+      barrierLabel: 'Tutup notifikasi',
+      barrierColor: Colors.black26,
+      transitionDuration: const Duration(milliseconds: 160),
+      pageBuilder: (dialogCtx, anim, secondaryAnim) {
+        return Stack(
+          children: [
+            Positioned(
+              top: topOffset,
+              right: rightInset,
+              width: panelWidth,
+              child: Material(
+                color: Colors.white,
+                elevation: 10,
+                shadowColor: Colors.black26,
+                borderRadius: BorderRadius.circular(14),
+                clipBehavior: Clip.antiAlias,
+                child: ListenableBuilder(
+                  listenable: _NotificationReadStore.instance,
+                  builder: (context, _) {
+                    final readStore = _NotificationReadStore.instance;
+                    final unreadCount =
+                        entries.where((e) => !readStore.isRead(e.id)).length;
+                    return ConstrainedBox(
+                      constraints: const BoxConstraints(maxHeight: 380),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.fromLTRB(16, 12, 12, 10),
+                            decoration: const BoxDecoration(
+                              color: Color(0xFFFAF6F0),
+                              border: Border(
+                                bottom: BorderSide(color: Color(0xFFEAE2D6)),
+                              ),
+                            ),
+                            child: Row(
+                              children: [
+                                const Text(
+                                  'Notifikasi',
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w700,
+                                    color: Color(0xFF4A2E14),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 7, vertical: 2),
+                                  decoration: BoxDecoration(
+                                    color: unreadCount == 0
+                                        ? const Color(0xFFE5DED4)
+                                        : const Color(0xFFC62828),
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                  child: Text(
+                                    '$unreadCount',
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                      color: unreadCount == 0
+                                          ? const Color(0xFF6B5B4D)
+                                          : Colors.white,
+                                    ),
+                                  ),
+                                ),
+                                const Spacer(),
+                                if (unreadCount > 0)
+                                  TextButton(
+                                    onPressed: () => readStore.markAllRead(
+                                      entries.map((e) => e.id),
+                                    ),
+                                    style: TextButton.styleFrom(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 8, vertical: 2),
+                                      minimumSize: Size.zero,
+                                      tapTargetSize:
+                                          MaterialTapTargetSize.shrinkWrap,
+                                    ),
+                                    child: const Text(
+                                      'Tandai dibaca',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w600,
+                                        color: Color(0xFF8A5A00),
+                                      ),
+                                    ),
+                                  ),
+                                InkWell(
+                                  onTap: () => Navigator.pop(dialogCtx),
+                                  borderRadius: BorderRadius.circular(12),
+                                  child: const Padding(
+                                    padding: EdgeInsets.all(4),
+                                    child: Icon(
+                                      Icons.close,
+                                      size: 18,
+                                      color: Color(0xFF7A6855),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          if (entries.isEmpty)
+                            const Padding(
+                              padding: EdgeInsets.symmetric(
+                                  vertical: 28, horizontal: 20),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.notifications_none_rounded,
+                                    size: 34,
+                                    color: Color(0xFFA69888),
+                                  ),
+                                  SizedBox(height: 8),
+                                  Text(
+                                    'Semua aman, belum ada notifikasi baru.',
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      fontSize: 12.5,
+                                      color: Color(0xFF7A6855),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            )
+                          else
+                            Flexible(
+                              child: ListView.separated(
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 6),
+                                shrinkWrap: true,
+                                itemCount: entries.length,
+                                separatorBuilder: (_, __) => const Divider(
+                                  height: 1,
+                                  color: Color(0xFFF0E9DF),
+                                ),
+                                itemBuilder: (_, i) {
+                                  final item = entries[i];
+                                  final isRead = readStore.isRead(item.id);
+                                  return InkWell(
+                                    onTap: () {
+                                      readStore.markRead(item.id);
+                                      if (item.onTap != null) {
+                                        Navigator.pop(dialogCtx);
+                                        item.onTap!();
+                                      }
+                                    },
+                                    child: Container(
+                                      color: isRead
+                                          ? Colors.transparent
+                                          : const Color(0xFFFFFBF4),
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 14, vertical: 10),
+                                      child: Row(
+                                        children: [
+                                          Opacity(
+                                            opacity: isRead ? 0.55 : 1.0,
+                                            child: Container(
+                                              width: 34,
+                                              height: 34,
+                                              decoration: BoxDecoration(
+                                                color: item.bg,
+                                                shape: BoxShape.circle,
+                                              ),
+                                              child: Icon(
+                                                item.icon,
+                                                size: 18,
+                                                color: item.fg,
+                                              ),
+                                            ),
+                                          ),
+                                          const SizedBox(width: 10),
+                                          Expanded(
+                                            child: Column(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
+                                              children: [
+                                                Row(
+                                                  children: [
+                                                    Expanded(
+                                                      child: Text(
+                                                        item.title,
+                                                        style: TextStyle(
+                                                          fontSize: 12.5,
+                                                          fontWeight: isRead
+                                                              ? FontWeight.w500
+                                                              : FontWeight.w700,
+                                                          color: isRead
+                                                              ? const Color(
+                                                                  0xFF7A6855)
+                                                              : const Color(
+                                                                  0xFF4A2E14),
+                                                        ),
+                                                      ),
+                                                    ),
+                                                    if (!isRead)
+                                                      Container(
+                                                        width: 7,
+                                                        height: 7,
+                                                        margin: const EdgeInsets
+                                                            .only(left: 6),
+                                                        decoration:
+                                                            const BoxDecoration(
+                                                          color:
+                                                              Color(0xFFC62828),
+                                                          shape:
+                                                              BoxShape.circle,
+                                                        ),
+                                                      ),
+                                                  ],
+                                                ),
+                                                const SizedBox(height: 2),
+                                                Text(
+                                                  item.subtitle,
+                                                  maxLines: 2,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                  style: TextStyle(
+                                                    fontSize: 11.5,
+                                                    color: isRead
+                                                        ? const Color(
+                                                            0xFFA69888)
+                                                        : const Color(
+                                                            0xFF7A6855),
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                          if (item.onTap != null)
+                                            const Icon(
+                                              Icons.chevron_right,
+                                              size: 18,
+                                              color: Color(0xFFA69888),
+                                            ),
+                                        ],
+                                      ),
+                                    ),
+                                  );
+                                },
+                              ),
+                            ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+      transitionBuilder: (context, anim, secondaryAnim, child) {
+        final curved = CurvedAnimation(parent: anim, curve: Curves.easeOutCubic);
+        return FadeTransition(
+          opacity: curved,
+          child: ScaleTransition(
+            scale: Tween<double>(begin: 0.94, end: 1.0).animate(curved),
+            alignment: Alignment.topRight,
+            child: child,
+          ),
+        );
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<List<Ingredient>>(
+      stream: IngredientService.instance.watchAll(),
+      builder: (context, ingSnap) {
+        return StreamBuilder<List<OpnameSession>>(
+          stream: OpnameService.instance.watchAll(),
+          builder: (context, opSnap) {
+            return StreamBuilder<List<RestockRequest>>(
+              stream: RestockService.instance.watchAll(),
+              builder: (context, reqSnap) {
+                final entries = _buildEntries(
+                  context,
+                  ingSnap.data ?? const [],
+                  opSnap.data ?? const [],
+                  reqSnap.data ?? const [],
+                );
+
+                return ListenableBuilder(
+                  listenable: _NotificationReadStore.instance,
+                  builder: (context, _) {
+                    final unreadCount = entries
+                        .where((e) => !_NotificationReadStore.instance.isRead(e.id))
+                        .length;
+                    return InkWell(
+                      key: _bellKey,
+                      onTap: widget.onTapOverride ?? () => _openPopover(entries),
+                      customBorder: const CircleBorder(),
+                      child: Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          Container(
+                            width: widget.size,
+                            height: widget.size,
+                            decoration: BoxDecoration(
+                              color: widget.backgroundColor,
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: widget.borderColor,
+                                width: 1.2,
+                              ),
+                              boxShadow: widget.boxShadow,
+                            ),
+                            child: Icon(
+                              Icons.notifications_none_rounded,
+                              color: widget.iconColor,
+                              size: widget.iconSize,
+                            ),
+                          ),
+                          if (unreadCount > 0)
+                            Positioned(
+                              right: -1,
+                              top: -1,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 5, vertical: 1),
+                                constraints: const BoxConstraints(
+                                  minWidth: 18,
+                                  minHeight: 18,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFC62828),
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(
+                                    color: Colors.white,
+                                    width: 1.5,
+                                  ),
+                                ),
+                                alignment: Alignment.center,
+                                child: Text(
+                                  unreadCount > 9 ? '9+' : '$unreadCount',
+                                  style: const TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w700,
+                                    color: Colors.white,
+                                    height: 1.1,
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    );
+                  },
+                );
+              },
+            );
+          },
+        );
+      },
+    );
+  }
+}

@@ -72,7 +72,7 @@ class _InputOpnamePageState extends State<InputOpnamePage> {
                 final items = session.items;
                 final total = session.totalCount;
                 final terisi = session.countedCount;
-                final bisaReview = terisi > 0;
+                final bisaReview = total > 0 && terisi == total;
 
                 final catKeys = <String>[
                   'all',
@@ -216,27 +216,30 @@ class _InputOpnamePageState extends State<InputOpnamePage> {
                               ),
                             ),
                     ),
-                    if (bisaReview)
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(25, 8, 25, 0),
-                        child: SafeArea(
-                          top: false,
-                          child: Padding(
-                            padding: const EdgeInsets.only(bottom: 16),
-                            child: KButton(
-                              label: 'Review Hasil Opname',
-                              onPressed: () => Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (_) => ReviewHasilOpnamePage(
-                                    sessionId: widget.sessionId,
-                                  ),
-                                ),
-                              ),
-                            ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(25, 8, 25, 0),
+                      child: SafeArea(
+                        top: false,
+                        child: Padding(
+                          padding: const EdgeInsets.only(bottom: 16),
+                          child: KButton(
+                            label: bisaReview
+                                ? 'Review Hasil Opname'
+                                : 'Isi Semua Bahan ($terisi/$total)',
+                            onPressed: bisaReview
+                                ? () => Navigator.push(
+                                      context,
+                                      MaterialPageRoute(
+                                        builder: (_) => ReviewHasilOpnamePage(
+                                          sessionId: widget.sessionId,
+                                        ),
+                                      ),
+                                    )
+                                : null,
                           ),
                         ),
                       ),
+                    ),
                   ],
                 );
               },

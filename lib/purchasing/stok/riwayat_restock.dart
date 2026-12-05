@@ -2,91 +2,95 @@ import 'package:flutter/material.dart';
 
 import '../partials/colors.dart';
 import '../partials/status_badge.dart';
+import '../../kitchen/kitchen_model.dart' show KitchenStore, RestockRequest, RestockStatus;
+import '../../models/purchase_order.dart' show poWaktu;
+import '../../services/po_service.dart' show PoService;
 import 'detail_request.dart';
 
 /// Halaman Riwayat Request Restock - Staff Purchasing
-/// Hanya tampilan (UI). Data masih dummy, logic & API dikerjakan FE.
+/// Data dari Firestore (koleksi `restock_requests`) lewat KitchenStore.
 /// Bottom sheet "Filter Riwayat" ada di file yang sama (bagian bawah).
 
-// ============================ MODEL (DUMMY) ============================
-class _Riwayat {
-  final String code;
-  final String date;
-  final AppStatus status;
-  final int itemCount;
-  final String? note;
-
-  const _Riwayat({
-    required this.code,
-    required this.date,
-    required this.status,
-    required this.itemCount,
-    this.note,
-  });
-}
-
-const List<_Riwayat> _dummyRiwayat = [
-  _Riwayat(
-    code: 'RR-241129–002',
-    date: '29 Nov 2026, 19:41',
-    status: AppStatus.selesai,
-    itemCount: 10,
-    note: 'PO dibuat pada 31 Nov 2026, 24:00',
-  ),
-  _Riwayat(
-    code: 'RR-241129–002',
-    date: '29 Nov 2026, 19:41',
-    status: AppStatus.diproses,
-    itemCount: 10,
-  ),
-  _Riwayat(
-    code: 'RR-241129–002',
-    date: '29 Nov 2026, 19:41',
-    status: AppStatus.menunggu,
-    itemCount: 10,
-  ),
-  _Riwayat(
-    code: 'RR-241129–002',
-    date: '29 Nov 2026, 19:41',
-    status: AppStatus.ditolak,
-    itemCount: 10,
-  ),
-];
+// ============================ MODEL ============================
+AppStatus _appStatus(RestockStatus s) => switch (s) {
+  RestockStatus.menunggu => AppStatus.menunggu,
+  RestockStatus.diproses => AppStatus.diproses,
+  RestockStatus.selesai => AppStatus.selesai,
+  RestockStatus.ditolak => AppStatus.ditolak,
+};
 
 // ============================ PAGE ============================
-class RiwayatRestockPage extends StatelessWidget {
+class RiwayatRestockPage extends StatefulWidget {
   const RiwayatRestockPage({super.key});
+
+  @override
+  State<RiwayatRestockPage> createState() => _RiwayatRestockPageState();
+}
+
+class _RiwayatRestockPageState extends State<RiwayatRestockPage> {
+  String _query = '';
+  RiwayatFilter _filter = const RiwayatFilter();
+
+  bool _cocok(RestockRequest r) {
+    if (_filter.statuses.isNotEmpty && !_filter.statuses.contains(_appStatus(PoService.instance.statusEfektif(r)))) {
+      return false;
+    }
+    final range = _filter.range;
+    if (range != null) {
+      final mulai = DateTime(range.start.year, range.start.month, range.start.day);
+      final akhir = DateTime(range.end.year, range.end.month, range.end.day + 1);
+      if (r.waktu.isBefore(mulai) || !r.waktu.isBefore(akhir)) return false;
+    }
+    return r.kode.toLowerCase().contains(_query.toLowerCase());
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.background,
-      body: Column(
-        children: [
-          const _TopBar(title: 'Riwayat Request Restock'),
-          Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(25, 24, 25, 24),
-              child: Column(
-                children: [
-                  _SearchBar(
-                    hint: 'Cari nomor transaksi',
-                    onFilterTap: () => showFilterRiwayat(context),
+      body: ListenableBuilder(
+        listenable: Listenable.merge([KitchenStore.instance, PoService.instance]),
+        builder: (context, _) {
+          final list = KitchenStore.instance.requests.where(_cocok).toList();
+          return Column(
+            children: [
+              const _TopBar(title: 'Riwayat Request Restock'),
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(25, 24, 25, 24),
+                  child: Column(
+                    children: [
+                      _SearchBar(
+                        hint: 'Cari nomor transaksi',
+                        onChanged: (v) => setState(() => _query = v),
+                        onFilterTap: () async {
+                          final res = await showFilterRiwayat(context, initial: _filter);
+                          if (res != null) setState(() => _filter = res);
+                        },
+                      ),
+                      const SizedBox(height: 12),
+                      if (list.isEmpty)
+                        const Padding(
+                          padding: EdgeInsets.only(top: 40),
+                          child: Text('Request tidak ditemukan',
+                              style: TextStyle(
+                                  fontFamily: kFont, fontSize: 13, color: AppColors.subText)),
+                        ),
+                      for (int i = 0; i < list.length; i++)
+                        _RiwayatRow(
+                          req: list[i],
+                          // warna garis pemisah selang-seling sesuai desain
+                          dividerColor: i.isEven
+                              ? const Color(0xFFC9C9C9)
+                              : AppColors.cardBorder,
+                        ),
+                    ],
                   ),
-                  const SizedBox(height: 12),
-                  for (int i = 0; i < _dummyRiwayat.length; i++)
-                    _RiwayatRow(
-                      item: _dummyRiwayat[i],
-                      // warna garis pemisah selang-seling sesuai desain
-                      dividerColor: i.isEven
-                          ? const Color(0xFFC9C9C9)
-                          : AppColors.cardBorder,
-                    ),
-                ],
+                ),
               ),
-            ),
-          ),
-        ],
+            ],
+          );
+        },
       ),
     );
   }
@@ -94,13 +98,18 @@ class RiwayatRestockPage extends StatelessWidget {
 
 // ============================ ITEM RIWAYAT ============================
 class _RiwayatRow extends StatelessWidget {
-  final _Riwayat item;
+  final RestockRequest req;
   final Color dividerColor;
 
-  const _RiwayatRow({required this.item, required this.dividerColor});
+  const _RiwayatRow({required this.req, required this.dividerColor});
 
   @override
   Widget build(BuildContext context) {
+    final efektif = PoService.instance.statusEfektif(req);
+    final status = _appStatus(efektif);
+    final note = efektif == RestockStatus.selesai && req.poDibuat != null
+        ? 'PO dibuat pada ${poWaktu(req.poDibuat!)}'
+        : null;
     return Container(
       decoration: BoxDecoration(
         border: Border(bottom: BorderSide(color: dividerColor, width: 1)),
@@ -111,9 +120,10 @@ class _RiwayatRow extends StatelessWidget {
             context,
             MaterialPageRoute(
               builder: (_) => DetailRequestPage(
-                code: item.code,
-                date: item.date,
-                status: item.status,
+                code: req.kode,
+                date: poWaktu(req.waktu),
+                requestedBy: req.diajukanOleh,
+                status: status,
               ),
             ),
           );
@@ -135,7 +145,7 @@ class _RiwayatRow extends StatelessWidget {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                item.code,
+                                req.kode,
                                 style: const TextStyle(
                                   fontFamily: kFont,
                                   fontSize: 18,
@@ -145,7 +155,7 @@ class _RiwayatRow extends StatelessWidget {
                                 ),
                               ),
                               Text(
-                                item.date,
+                                poWaktu(req.waktu),
                                 style: const TextStyle(
                                   fontFamily: kFont,
                                   fontSize: 12,
@@ -159,10 +169,10 @@ class _RiwayatRow extends StatelessWidget {
                         Column(
                           crossAxisAlignment: CrossAxisAlignment.end,
                           children: [
-                            StatusBadge(status: item.status),
+                            StatusBadge(status: status),
                             const SizedBox(height: 4),
                             Text(
-                              '${item.itemCount} Item',
+                              '${req.items.length} Item',
                               style: const TextStyle(
                                 fontFamily: kFont,
                                 fontSize: 12,
@@ -174,7 +184,7 @@ class _RiwayatRow extends StatelessWidget {
                         ),
                       ],
                     ),
-                    if (item.note != null) ...[
+                    if (note != null) ...[
                       const SizedBox(height: 6),
                       Container(
                         width: double.infinity,
@@ -185,7 +195,7 @@ class _RiwayatRow extends StatelessWidget {
                           borderRadius: BorderRadius.circular(4),
                         ),
                         child: Text(
-                          item.note!,
+                          note,
                           style: const TextStyle(
                             fontFamily: kFont,
                             fontSize: 12,
@@ -223,9 +233,9 @@ class RiwayatFilter {
 
 /// Tampilkan bottom sheet filter riwayat.
 Future<RiwayatFilter?> showFilterRiwayat(
-  BuildContext context, {
-  RiwayatFilter initial = const RiwayatFilter(),
-}) {
+    BuildContext context, {
+      RiwayatFilter initial = const RiwayatFilter(),
+    }) {
   return showModalBottomSheet<RiwayatFilter>(
     context: context,
     isScrollControlled: true,
@@ -555,9 +565,10 @@ class _TopBar extends StatelessWidget {
 
 class _SearchBar extends StatelessWidget {
   final String hint;
+  final ValueChanged<String>? onChanged;
   final VoidCallback onFilterTap;
 
-  const _SearchBar({required this.hint, required this.onFilterTap});
+  const _SearchBar({required this.hint, required this.onFilterTap, this.onChanged});
 
   @override
   Widget build(BuildContext context) {
@@ -578,6 +589,7 @@ class _SearchBar extends StatelessWidget {
                 const SizedBox(width: 8),
                 Expanded(
                   child: TextField(
+                    onChanged: onChanged,
                     style: const TextStyle(
                       fontFamily: kFont,
                       fontSize: 14,
@@ -740,12 +752,12 @@ class _SheetButton extends StatelessWidget {
           borderRadius: BorderRadius.circular(8),
           boxShadow: background == AppColors.orange
               ? [
-                  BoxShadow(
-                    color: Colors.black.withOpacity(0.18),
-                    blurRadius: 6,
-                    offset: const Offset(0, 3),
-                  ),
-                ]
+            BoxShadow(
+              color: Colors.black.withOpacity(0.18),
+              blurRadius: 6,
+              offset: const Offset(0, 3),
+            ),
+          ]
               : null,
         ),
         alignment: Alignment.center,

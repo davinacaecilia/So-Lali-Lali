@@ -234,12 +234,9 @@ class _FilterSheetState extends State<_FilterSheet> {
     final on = _ket.contains(value);
     return GestureDetector(
       onTap: () => setState(() {
-        if (on) {
-          _ket.remove(value);
-        } else {
-          if (widget.ketersediaanTunggal) _ket.clear();
-          _ket.add(value);
-        }
+        final wasOn = on;
+        _ket.clear();
+        if (!wasOn) _ket.add(value);
       }),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../kasir/kasir_model.dart'; // formatWaktu
 import '../kasir/kasir_theme.dart';
 import '../kasir/kasir_widgets.dart';
+import '../widgets/opname_photo.dart';
 import 'kitchen_model.dart';
 import 'kitchen_widgets.dart';
 

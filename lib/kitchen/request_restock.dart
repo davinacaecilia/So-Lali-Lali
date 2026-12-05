@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../kasir/kasir_theme.dart';
 import '../kasir/kasir_widgets.dart';
-import 'detail_request.dart';
+import 'riwayat_restock.dart';
 import 'kitchen_model.dart';
 import 'kitchen_widgets.dart';
 import 'pilih_bahan.dart';
@@ -59,27 +59,25 @@ class _RequestRestockPageState extends State<RequestRestockPage> {
   Future<void> _ajukan() async {
     if (_mengirim) return;
     setState(() => _mengirim = true);
-    final RestockRequest req;
+    final messenger = ScaffoldMessenger.of(context);
     try {
-      req = await KitchenStore.instance.addRequest(_items, _tanggal!);
+      await KitchenStore.instance.addRequest(_items, _tanggal!);
+      if (!mounted) return;
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(const SnackBar(content: Text('Request restock berhasil diajukan')));
+      // Ke riwayat request; daftarnya ikut update otomatis dari Firestore.
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (_) => const RiwayatRestockPage()),
+      );
     } catch (e) {
       if (!mounted) return;
       setState(() => _mengirim = false);
-      ScaffoldMessenger.of(context)
+      messenger
         ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text('Gagal mengajukan request: $e')));
-      return;
+        ..showSnackBar(SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))));
     }
-    if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        const SnackBar(content: Text('Request restock berhasil diajukan')),
-      );
-    Navigator.pushReplacement(
-      context,
-      MaterialPageRoute(builder: (_) => DetailRequestPage(request: req)),
-    );
   }
 
   @override
@@ -184,7 +182,7 @@ class _RequestRestockPageState extends State<RequestRestockPage> {
                 padding: const EdgeInsets.only(bottom: 16),
                 child: KButton(
                   label: 'Ajukan Request',
-                  onPressed: (_siap && !_mengirim) ? _ajukan : null,
+                  onPressed: _siap ? _ajukan : null,
                 ),
               ),
             ),
