@@ -6,6 +6,7 @@ import '../kasir/kasir_theme.dart';
 import '../kasir/kasir_widgets.dart';
 import 'informasi_menu.dart';
 import 'kitchen_inventory.dart';
+import 'kitchen_widgets.dart';
 
 class DaftarMenuKitchenPage extends StatefulWidget {
   const DaftarMenuKitchenPage({super.key});
@@ -31,28 +32,18 @@ class _DaftarMenuKitchenPageState extends State<DaftarMenuKitchenPage> {
 
         return Column(
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(25, 23, 25, 10),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: KSearchField(
-                      hint: 'Cari nama menu',
-                      onChanged: (v) => setState(() => _query = v),
-                    ),
-                  ),
-                  const SizedBox(width: 9),
-                  KFilterButton(onTap: () async {
-                    final res = await showFilterMenuSheet(
-                      context,
-                      _filter,
-                      menus: inv.menus,
-                      ketersediaanTunggal: true,
-                    );
-                    if (res != null) setState(() => _filter = res);
-                  }),
-                ],
-              ),
+            KitchenSearchRow(
+              hint: 'Cari nama menu',
+              onChanged: (v) => setState(() => _query = v),
+              onFilter: () async {
+                final res = await showFilterMenuSheet(
+                  context,
+                  _filter,
+                  menus: inv.menus,
+                  ketersediaanTunggal: true,
+                );
+                if (res != null) setState(() => _filter = res);
+              },
             ),
             Expanded(child: _isi(inv, menus)),
           ],
@@ -69,7 +60,7 @@ class _DaftarMenuKitchenPageState extends State<DaftarMenuKitchenPage> {
           children: [
             Text(inv.error!,
                 textAlign: TextAlign.center,
-                style: ks(14, c: KColors.muted)),
+                style: ks(KT.secondary, c: KP.inkSoft)),
             TextButton(onPressed: inv.muatUlang, child: const Text('Coba lagi')),
           ],
         ),
@@ -80,10 +71,10 @@ class _DaftarMenuKitchenPageState extends State<DaftarMenuKitchenPage> {
     }
     if (menus.isEmpty) {
       return Center(
-          child: Text('Menu tidak ditemukan', style: ks(14, c: KColors.muted)));
+          child: Text('Menu tidak ditemukan', style: ks(KT.secondary, c: KP.inkSoft)));
     }
     return ListView.builder(
-      padding: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.only(top: 4, bottom: 110),
       itemCount: menus.length,
       itemBuilder: (context, i) => _MenuRow(
         menu: menus[i],
@@ -105,45 +96,64 @@ class _MenuRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final dim = !menu.tersedia;
-    final textColor = dim ? KColors.grey : KColors.ink;
+    final textColor = dim ? KColors.grey : KP.ink;
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 25, vertical: 4),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(12),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(8, 8, 12, 8),
-          child: Row(
-            children: [
-              Opacity(
-                opacity: dim ? 0.6 : 1,
-                child: KImage(menu.gambar, width: 64, height: 64, radius: 6),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
+      child: Material(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(18),
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: KP.line),
+              boxShadow: kCardShadow,
+            ),
+            child: Row(
+              children: [
+                Opacity(
+                  opacity: dim ? 0.6 : 1,
+                  child: KImage(menu.gambar, width: 72, height: 72, radius: 14),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(menu.nama,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: ks(KT.body, w: FontWeight.w700, c: textColor, h: 1.25)),
+                      const SizedBox(height: 4),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: KP.sand.withOpacity(dim ? 0.5 : 1),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(menu.kategori,
+                            style: ks(KT.caption, w: FontWeight.w600,
+                                c: dim ? KColors.grey : KP.brown)),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    Text(menu.nama,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: ks(16, w: FontWeight.w700, c: textColor, h: 1.3)),
-                    Text(menu.kategori,
-                        style: ks(11, c: dim ? KColors.grey : KColors.inkSoft)),
+                    Text('${menu.resep.length} bahan',
+                        style: ks(KT.secondary, w: FontWeight.w700, c: textColor)),
+                    const SizedBox(height: 8),
+                    StatusPill(tersedia: menu.tersedia),
                   ],
                 ),
-              ),
-              const SizedBox(width: 8),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text('${menu.resep.length} bahan',
-                      style: ks(16, w: FontWeight.w700, c: textColor)),
-                  const SizedBox(height: 6),
-                  StatusPill(tersedia: menu.tersedia),
-                ],
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

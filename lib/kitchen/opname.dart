@@ -66,10 +66,13 @@ class _OpnamePageState extends State<OpnamePage> {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
+    final bawah = KitchenBottomNav.clearance(context);
+    return Stack(
+      children: [
+        Column(
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(25, 23, 25, 14),
+          padding: const EdgeInsets.fromLTRB(20, 18, 20, 12),
           child: Row(
             children: [
               Expanded(
@@ -97,7 +100,7 @@ class _OpnamePageState extends State<OpnamePage> {
               if (snapshot.connectionState == ConnectionState.waiting &&
                   !snapshot.hasData) {
                 return const Center(
-                  child: CircularProgressIndicator(color: KColors.amber),
+                  child: CircularProgressIndicator(color: KP.orange),
                 );
               }
 
@@ -108,7 +111,7 @@ class _OpnamePageState extends State<OpnamePage> {
                     child: Text(
                       'Gagal memuat data opname.\n${snapshot.error}',
                       textAlign: TextAlign.center,
-                      style: ks(13, c: KColors.muted),
+                      style: ks(14, c: KColors.muted),
                     ),
                   ),
                 );
@@ -131,19 +134,26 @@ class _OpnamePageState extends State<OpnamePage> {
               }
 
               return ListView.builder(
-                padding: const EdgeInsets.only(bottom: 16),
+                padding: EdgeInsets.only(top: 4, bottom: bawah + 80),
                 itemCount: list.length,
                 itemBuilder: (context, i) => _SesiCard(session: list[i]),
               );
             },
           ),
         ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(25, 8, 25, 16),
+      ],
+        ),
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: bawah + 12,
+          child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 0),
           child: KButton(
             label: _creating ? 'Membuat Sesi...' : '+ Mulai Opname',
             onPressed: _creating ? null : _buatSesi,
           ),
+        ),
         ),
       ],
     );
@@ -181,12 +191,12 @@ class _SesiCard extends StatelessWidget {
     };
 
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 25, vertical: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
       child: Material(
         color: Colors.white,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-          side: const BorderSide(color: KColors.border),
+          borderRadius: BorderRadius.circular(16),
+          side: const BorderSide(color: KP.line),
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -203,7 +213,7 @@ class _SesiCard extends StatelessWidget {
                             height: 62,
                             decoration: BoxDecoration(
                               color: KColors.iconBg,
-                              borderRadius: BorderRadius.circular(4),
+                              borderRadius: BorderRadius.circular(12),
                             ),
                             child: const Icon(
                               Icons.assignment_outlined,
@@ -241,7 +251,7 @@ class _SesiCard extends StatelessWidget {
                           ),
                           Text(
                             session.dateRangeLabel,
-                            style: ks(12, c: KColors.inkSoft),
+                            style: ks(13, c: KColors.inkSoft),
                           ),
                           const SizedBox(height: 2),
                           Text(
@@ -276,7 +286,7 @@ class _SesiCard extends StatelessWidget {
                             session.status == model.OpnameStatus.ditolak)
                         ? KColors.redBg
                         : const Color(0xFFFFE6C8),
-                    borderRadius: BorderRadius.circular(4),
+                    borderRadius: BorderRadius.circular(12),
                   ),
                   child: Text.rich(
                     TextSpan(

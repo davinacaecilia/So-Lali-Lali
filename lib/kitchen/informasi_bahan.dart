@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'kitchen_widgets.dart';
 
 import '../kasir/kasir_theme.dart';
 import '../kasir/kasir_widgets.dart';
@@ -45,10 +46,10 @@ class _InformasiBahanPageState extends State<InformasiBahanPage> {
     AsyncSnapshot<List<Batch>> snap,
   ) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: KP.bg,
       body: Column(
         children: [
-          const KasirTopBar(title: 'Informasi Bahan'),
+          const KitchenTopBar(title: 'Informasi Bahan'),
           Expanded(
             child: ListView(
               padding: const EdgeInsets.fromLTRB(25, 19, 25, 30),
@@ -70,7 +71,7 @@ class _InformasiBahanPageState extends State<InformasiBahanPage> {
                 ),
                 const SizedBox(height: 14),
                 Text(bahan.name, style: ks(24, w: FontWeight.w800, h: 1.2)),
-                Text(bahan.category.label, style: ks(11, c: KColors.inkSoft)),
+                Text(bahan.category.label, style: ks(12, c: KColors.inkSoft)),
                 const SizedBox(height: 14),
                 Container(
                   padding: const EdgeInsets.symmetric(
@@ -79,7 +80,7 @@ class _InformasiBahanPageState extends State<InformasiBahanPage> {
                   ),
                   decoration: BoxDecoration(
                     color: Colors.white,
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(14),
                     boxShadow: const [
                       BoxShadow(
                         color: Color(0x14000000),
@@ -122,8 +123,8 @@ class _InformasiBahanPageState extends State<InformasiBahanPage> {
                         width: 40,
                         height: 40,
                         decoration: BoxDecoration(
-                          color: KColors.amber,
-                          borderRadius: BorderRadius.circular(4),
+                          color: KP.orange,
+                          borderRadius: BorderRadius.circular(12),
                         ),
                         child: const Icon(
                           Icons.add,
@@ -135,7 +136,7 @@ class _InformasiBahanPageState extends State<InformasiBahanPage> {
                   ],
                 ),
                 const SizedBox(height: 6),
-                Container(height: 1, color: KColors.border),
+                Container(height: 1, color: KP.line),
                 const SizedBox(height: 12),
                 Container(
                   width: double.infinity,
@@ -145,7 +146,7 @@ class _InformasiBahanPageState extends State<InformasiBahanPage> {
                   ),
                   decoration: BoxDecoration(
                     color: KColors.creamField,
-                    borderRadius: BorderRadius.circular(4),
+                    borderRadius: BorderRadius.circular(12),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -156,7 +157,7 @@ class _InformasiBahanPageState extends State<InformasiBahanPage> {
                       ),
                       Text(
                         'Diurutkan dari tanggal kadaluwarsa terdekat',
-                        style: ks(11, c: KColors.rust),
+                        style: ks(12, c: KColors.rust),
                       ),
                     ],
                   ),
@@ -207,9 +208,9 @@ class _InformasiBahanPageState extends State<InformasiBahanPage> {
       ),
       child: Row(
         children: [
-          Text(label, style: ks(13, c: KColors.rust)),
+          Text(label, style: ks(14, c: KColors.rust)),
           const Spacer(),
-          Text(value, style: ks(13, w: FontWeight.w700)),
+          Text(value, style: ks(14, w: FontWeight.w700)),
         ],
       ),
     );
@@ -248,7 +249,7 @@ class _StatusLabel extends StatelessWidget {
           const SizedBox(width: 5),
           Text(
             'Stok ${status.label}',
-            style: ks(11, w: FontWeight.w700, c: fg),
+            style: ks(12, w: FontWeight.w700, c: fg),
           ),
         ],
       ),
@@ -278,9 +279,9 @@ class _BatchCard extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 14),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(14),
         border: Border.all(
-          color: adaPeringatan ? KColors.brown : KColors.amber,
+          color: adaPeringatan ? KColors.brown : KP.orange,
           width: 0.8,
         ),
       ),
@@ -346,7 +347,7 @@ class _BatchCard extends StatelessWidget {
     padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
     decoration: BoxDecoration(
       color: KColors.peach,
-      borderRadius: BorderRadius.circular(10),
+      borderRadius: BorderRadius.circular(14),
     ),
     child: Row(
       mainAxisSize: MainAxisSize.min,
@@ -359,7 +360,7 @@ class _BatchCard extends StatelessWidget {
         const SizedBox(width: 3),
         Text(
           text,
-          style: ks(10, w: FontWeight.w700, c: KColors.rustDark),
+          style: ks(12, w: FontWeight.w700, c: KColors.rustDark),
         ),
       ],
     ),
@@ -379,9 +380,9 @@ class _BatchCard extends StatelessWidget {
           children: [
             Text(
               judul,
-              style: ks(12, w: FontWeight.w700, c: KColors.rustDark),
+              style: ks(13, w: FontWeight.w700, c: KColors.rustDark),
             ),
-            Text(isi, style: ks(12, c: KColors.rustDark)),
+            Text(isi, style: ks(13, c: KColors.rustDark)),
           ],
         ),
       ),

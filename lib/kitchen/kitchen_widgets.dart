@@ -1,179 +1,13 @@
 import 'package:flutter/material.dart';
 
-import '../auth/auth_widgets.dart';
 import '../kasir/kasir_theme.dart';
 import '../kasir/kasir_widgets.dart';
+import 'kitchen_chrome.dart';
 import 'kitchen_model.dart';
 
-const _barShadow = [
-  BoxShadow(color: Color(0x1F000000), blurRadius: 6, offset: Offset(0, 2)),
-];
-
-// ---------------------------------------------------------------------------
-// Header (ada tombol lonceng) & bottom nav 5 tab
-// ---------------------------------------------------------------------------
-
-class KitchenHeader extends StatelessWidget {
-  const KitchenHeader({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      decoration: const BoxDecoration(
-        color: KColors.cream,
-        boxShadow: _barShadow,
-      ),
-      child: SafeArea(
-        bottom: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(25, 18, 25, 16),
-          child: Row(
-            children: [
-              const KImage(
-                KImage.logo,
-                width: 58,
-                height: 58,
-                fit: BoxFit.contain,
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'SO LALI LALI',
-                      style: ks(20, w: FontWeight.w800, c: KColors.brown),
-                    ),
-                    Text(
-                      'Staff Kitchen',
-                      style: ks(
-                        15,
-                        w: FontWeight.w500,
-                        c: const Color(0xFFA8794A),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              GestureDetector(
-                onTap: () => ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Belum ada notifikasi')),
-                ),
-                child: Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    shape: BoxShape.circle,
-                    border: Border.all(color: KColors.border),
-                    boxShadow: const [
-                      BoxShadow(color: Color(0x22000000), blurRadius: 4),
-                    ],
-                  ),
-                  child: const Icon(
-                    Icons.notifications_none,
-                    color: KColors.brown,
-                    size: 24,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              GestureDetector(
-                onTap: () => showProfileLogoutSheet(
-                  context,
-                  roleLabel: 'Staff Kitchen',
-                ),
-                child: Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(color: Colors.white, width: 2),
-                    boxShadow: const [
-                      BoxShadow(color: Color(0x33000000), blurRadius: 4),
-                    ],
-                  ),
-                  child: const ClipOval(
-                    child: KImage(KImage.profil, width: 44, height: 44),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class KitchenBottomNav extends StatelessWidget {
-  final int index;
-  final ValueChanged<int> onTap;
-  const KitchenBottomNav({super.key, required this.index, required this.onTap});
-
-  static const _items = [
-    (Icons.home_outlined, Icons.home, 'Beranda'),
-    (Icons.rice_bowl_outlined, Icons.rice_bowl, 'Menu'),
-    (Icons.inventory_2_outlined, Icons.inventory_2, 'Stok'),
-    (Icons.delete_outline, Icons.delete, 'Waste'),
-    (Icons.assignment_outlined, Icons.assignment, 'Opname'),
-  ];
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      decoration: const BoxDecoration(
-        color: KColors.cream,
-        boxShadow: [
-          BoxShadow(
-            color: Color(0x1A000000),
-            blurRadius: 6,
-            offset: Offset(0, -2),
-          ),
-        ],
-      ),
-      child: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 12),
-          child: Row(
-            children: [
-              for (var i = 0; i < _items.length; i++)
-                Expanded(
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () => onTap(i),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Container(
-                          width: 47,
-                          height: 47,
-                          decoration: BoxDecoration(
-                            color: i == index
-                                ? KColors.divider
-                                : Colors.transparent,
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: Icon(
-                            i == index ? _items[i].$2 : _items[i].$1,
-                            color: KColors.brown,
-                            size: 24,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        Text(_items[i].$3, style: ks(12, w: FontWeight.w500)),
-                      ],
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
+// Header, bottom nav, dan top bar sekarang ada di kitchen_chrome.dart.
+// Di-export di sini supaya file lain yang import kitchen_widgets.dart tetap jalan.
+export 'kitchen_chrome.dart';
 
 // ---------------------------------------------------------------------------
 // Pill status
@@ -211,10 +45,10 @@ class KPill extends StatelessWidget {
     required this.bg,
     required this.fg,
     this.minWidth,
-    this.size = 11,
+    this.size = 12,
   });
 
-  factory KPill.status(String label, {double? minWidth, double size = 11}) {
+  factory KPill.status(String label, {double? minWidth, double size = 12}) {
     final c = statusColors(label);
     return KPill(
       label: label,
@@ -229,15 +63,15 @@ class KPill extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       constraints: BoxConstraints(minWidth: minWidth ?? 0),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
         color: bg,
-        borderRadius: BorderRadius.circular(4),
+        borderRadius: BorderRadius.circular(20),
       ),
       child: Text(
         label,
         textAlign: TextAlign.center,
-        style: ks(size, w: FontWeight.w500, c: fg),
+        style: ks(size, w: FontWeight.w700, c: fg),
       ),
     );
   }
@@ -264,19 +98,19 @@ class StokBadge extends StatelessWidget {
       StokStatus.habis => (KColors.redBg, KColors.red, Icons.cancel_outlined),
     };
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
         color: bg,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(20),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 13, color: fg),
+          Icon(icon, size: 15, color: fg),
           const SizedBox(width: 4),
           Text(
             status.label,
-            style: ks(11, w: FontWeight.w600, c: fg),
+            style: ks(12, w: FontWeight.w700, c: fg),
           ),
         ],
       ),
@@ -364,12 +198,12 @@ class FieldLabel extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 6),
       child: Row(
         children: [
-          Text(text, style: ks(13, w: FontWeight.w700)),
+          Text(text, style: ks(KT.secondary, w: FontWeight.w700)),
           const Spacer(),
           if (wajib)
             Text(
               '*Wajib',
-              style: ks(11, w: FontWeight.w500, c: KColors.red),
+              style: ks(12, w: FontWeight.w500, c: KColors.red),
             ),
         ],
       ),
@@ -415,8 +249,8 @@ class KDropdownField extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: isPlaceholder
-                    ? ks(13, c: KColors.brown)
-                    : ks(14, w: FontWeight.w700, c: KColors.brown),
+                    ? ks(14, c: KColors.brown)
+                    : ks(15, w: FontWeight.w700, c: KColors.brown),
               ),
             ),
             const Icon(
@@ -507,17 +341,17 @@ class KFab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: KColors.amber,
-      elevation: 4,
-      shadowColor: const Color(0x55000000),
-      borderRadius: BorderRadius.circular(12),
+      color: KP.orange,
+      elevation: 6,
+      shadowColor: KP.orange.withOpacity(0.5),
+      borderRadius: BorderRadius.circular(18),
       child: InkWell(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(18),
         onTap: onTap,
         child: const SizedBox(
-          width: 54,
-          height: 54,
-          child: Icon(Icons.add, color: Colors.white, size: 26),
+          width: 58,
+          height: 58,
+          child: Icon(Icons.add_rounded, color: Colors.white, size: 30),
         ),
       ),
     );
@@ -532,8 +366,8 @@ class BahanIcon extends StatelessWidget {
   const BahanIcon(
     this.icon, {
     super.key,
-    this.size = 62,
-    this.bg = const Color(0xFFFFE6D2),
+    this.size = 64,
+    this.bg = const Color(0xFFF8E7C4),
   });
 
   @override
@@ -543,7 +377,7 @@ class BahanIcon extends StatelessWidget {
       height: size,
       decoration: BoxDecoration(
         color: bg,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(14),
       ),
       child: Icon(icon, color: KColors.brown, size: size * 0.45),
     );
@@ -684,7 +518,7 @@ class _PilihListState<T> extends State<_PilihList<T>> {
               if (widget.cari)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(23, 14, 23, 6),
-                  child: KSearchField(
+                  child: KitchenSearchField(
                     hint: widget.hintCari,
                     onChanged: (v) => setState(() => _query = v),
                   ),
@@ -766,8 +600,8 @@ class FilterSheetFrame extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(title, style: ks(20, w: FontWeight.w700)),
-                        Text(subtitle, style: ks(12, c: KColors.inkSoft)),
+                        Text(title, style: ks(KT.section + 2, w: FontWeight.w800)),
+                        Text(subtitle, style: ks(KT.caption + 1, c: KColors.inkSoft)),
                       ],
                     ),
                   ),
@@ -794,8 +628,8 @@ class FilterSheetFrame extends StatelessWidget {
                     child: _FilterAction(
                       label: 'Reset',
                       icon: Icons.refresh,
-                      bg: KColors.peach,
-                      fg: KColors.navyLight,
+                      bg: const Color(0xFFFFE3CA),
+                      fg: const Color(0xFF4A5F83),
                       onTap: onReset,
                     ),
                   ),
@@ -805,7 +639,7 @@ class FilterSheetFrame extends StatelessWidget {
                     child: _FilterAction(
                       label: 'Terapkan Filter',
                       icon: Icons.check,
-                      bg: KColors.amber,
+                      bg: KP.orange,
                       fg: Colors.white,
                       onTap: onApply,
                     ),
@@ -871,7 +705,7 @@ class FilterSectionLabel extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(23, 18, 23, 8),
       child: Text(
         text,
-        style: ks(14, w: FontWeight.w700, c: KColors.rustDark),
+        style: ks(KT.secondary + 1, w: FontWeight.w800, c: KP.brown),
       ),
     );
   }
@@ -908,7 +742,7 @@ class FilterRadioTile extends StatelessWidget {
               height: 20,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: selected ? KColors.amber : const Color(0xFFFADEC3),
+                color: selected ? KP.orange : const Color(0xFFFADEC3),
               ),
               child: selected
                   ? Center(
@@ -927,7 +761,7 @@ class FilterRadioTile extends StatelessWidget {
             Expanded(
               child: Text(
                 label,
-                style: ks(16, w: selected ? FontWeight.w700 : FontWeight.w400),
+                style: ks(16, w: selected ? FontWeight.w700 : FontWeight.w500),
               ),
             ),
             Container(
@@ -938,7 +772,7 @@ class FilterRadioTile extends StatelessWidget {
               ),
               child: Text(
                 count,
-                style: ks(11, w: FontWeight.w600, c: KColors.inkSoft),
+                style: ks(12, w: FontWeight.w600, c: KColors.inkSoft),
               ),
             ),
           ],
@@ -975,10 +809,10 @@ class FilterChipOption extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         decoration: BoxDecoration(
-          color: penuh ? KColors.amber : bg,
-          borderRadius: BorderRadius.circular(4),
+          color: penuh ? KP.orange : bg,
+          borderRadius: BorderRadius.circular(20),
           border: Border.all(
             color: selected && !solid ? fg : Colors.transparent,
             width: 1.5,
@@ -997,10 +831,34 @@ class FilterChipOption extends StatelessWidget {
             ],
             Text(
               label,
-              style: ks(12, w: FontWeight.w600, c: penuh ? Colors.white : fg),
+              maxLines: 1,
+              softWrap: false,
+              style: ks(13, w: FontWeight.w600, c: penuh ? Colors.white : fg),
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Baris chip sejajar sama lebar (tanpa scroll / tanpa turun baris).
+class FilterChipRow extends StatelessWidget {
+  final List<Widget> children;
+  const FilterChipRow({super.key, required this.children});
+
+  @override
+  Widget build(BuildContext context) {
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      clipBehavior: Clip.none,
+      child: Row(
+        children: [
+          for (var i = 0; i < children.length; i++) ...[
+            if (i > 0) const SizedBox(width: 6),
+            children[i],
+          ],
+        ],
       ),
     );
   }

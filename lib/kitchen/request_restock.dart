@@ -85,10 +85,10 @@ class _RequestRestockPageState extends State<RequestRestockPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: KP.bg,
       body: Column(
         children: [
-          const KasirTopBar(title: 'Request Restock'),
+          const KitchenTopBar(title: 'Request Restock'),
           Expanded(
             child: ListView(
               padding: const EdgeInsets.fromLTRB(25, 20, 25, 20),
@@ -121,7 +121,7 @@ class _RequestRestockPageState extends State<RequestRestockPage> {
                             width: 60,
                             height: 56,
                             decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(8),
+                              borderRadius: BorderRadius.circular(14),
                               border: Border.all(
                                 color: KColors.brown,
                                 width: 0.8,
@@ -142,16 +142,16 @@ class _RequestRestockPageState extends State<RequestRestockPage> {
                     padding: const EdgeInsets.only(bottom: 10),
                     child: Text(
                       'Belum ada bahan. Tekan "Tambah Bahan".',
-                      style: ks(12, c: KColors.muted),
+                      style: ks(13, c: KColors.muted),
                     ),
                   ),
                 Material(
                   color: KColors.creamField,
                   elevation: 1,
                   shadowColor: const Color(0x33000000),
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(14),
                   child: InkWell(
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(14),
                     onTap: _tambahBahan,
                     child: SizedBox(
                       height: 52,

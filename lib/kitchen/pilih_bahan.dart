@@ -105,7 +105,7 @@ class _PilihBahanSheetState extends State<_PilihBahanSheet> {
         _header(),
         Padding(
           padding: const EdgeInsets.fromLTRB(23, 16, 23, 10),
-          child: KSearchField(
+          child: KitchenSearchField(
             hint: 'Cari nama bahan',
             onChanged: (v) => setState(() => _query = v),
           ),
@@ -117,7 +117,7 @@ class _PilihBahanSheetState extends State<_PilihBahanSheet> {
               if (snap.hasError) {
                 return Padding(
                   padding: const EdgeInsets.all(24),
-                  child: Text('Gagal memuat bahan', style: ks(13, c: KColors.muted)),
+                  child: Text('Gagal memuat bahan', style: ks(14, c: KColors.muted)),
                 );
               }
               if (!snap.hasData) {
@@ -166,7 +166,7 @@ class _PilihBahanSheetState extends State<_PilihBahanSheet> {
                                   ),
                                   Text(
                                     '${b.kategori} · ${b.satuan}',
-                                    style: ks(12, c: KColors.brown),
+                                    style: ks(13, c: KColors.brown),
                                   ),
                                 ],
                               ),
@@ -180,7 +180,7 @@ class _PilihBahanSheetState extends State<_PilihBahanSheet> {
                                 ),
                                 decoration: BoxDecoration(
                                   color: KColors.sand,
-                                  borderRadius: BorderRadius.circular(12),
+                                  borderRadius: BorderRadius.circular(16),
                                 ),
                                 child: Text(
                                   'Sudah dalam daftar',
@@ -236,7 +236,7 @@ class _PilihBahanSheetState extends State<_PilihBahanSheet> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(b.nama, style: ks(15, w: FontWeight.w700)),
-                    Text(b.kategori, style: ks(12, c: KColors.brown)),
+                    Text(b.kategori, style: ks(13, c: KColors.brown)),
                   ],
                 ),
               ),
@@ -248,7 +248,7 @@ class _PilihBahanSheetState extends State<_PilihBahanSheet> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Request Restock', style: ks(13, w: FontWeight.w700)),
+              Text('Request Restock', style: ks(14, w: FontWeight.w700)),
               const SizedBox(height: 8),
               Row(
                 children: [
@@ -277,7 +277,7 @@ class _PilihBahanSheetState extends State<_PilihBahanSheet> {
                   }),
                   child: Text(
                     'Kembali',
-                    style: ks(13, w: FontWeight.w600, c: KColors.navyDark),
+                    style: ks(14, w: FontWeight.w600, c: KColors.navyDark),
                   ),
                 ),
               ),

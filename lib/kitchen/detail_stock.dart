@@ -88,7 +88,7 @@ class _DetailStockSheetState extends State<_DetailStockSheet> {
                 width: double.infinity,
                 decoration: const BoxDecoration(
                   color: KColors.creamField,
-                  border: Border.symmetric(horizontal: BorderSide(color: KColors.border)),
+                  border: Border.symmetric(horizontal: BorderSide(color: KP.line)),
                 ),
                 padding: const EdgeInsets.symmetric(horizontal: 23, vertical: 12),
                 child: Row(
@@ -100,7 +100,7 @@ class _DetailStockSheetState extends State<_DetailStockSheet> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(item.name, style: ks(15, w: FontWeight.w700)),
-                          Text(item.category.label, style: ks(12, c: KColors.brown)),
+                          Text(item.category.label, style: ks(13, c: KColors.brown)),
                         ],
                       ),
                     ),
@@ -121,7 +121,7 @@ class _DetailStockSheetState extends State<_DetailStockSheet> {
                             children: [
                               Padding(
                                 padding: const EdgeInsets.only(bottom: 6),
-                                child: Text('Stok Sistem', style: ks(13, w: FontWeight.w700)),
+                                child: Text('Stok Sistem', style: ks(14, w: FontWeight.w700)),
                               ),
                               Container(
                                 height: 56,
@@ -129,8 +129,8 @@ class _DetailStockSheetState extends State<_DetailStockSheet> {
                                 padding: const EdgeInsets.symmetric(horizontal: 14),
                                 decoration: BoxDecoration(
                                   color: KColors.creamField,
-                                  borderRadius: BorderRadius.circular(8),
-                                  border: Border.all(color: KColors.border),
+                                  borderRadius: BorderRadius.circular(14),
+                                  border: Border.all(color: KP.line),
                                 ),
                                 child: Text.rich(
                                   TextSpan(
@@ -159,7 +159,7 @@ class _DetailStockSheetState extends State<_DetailStockSheet> {
                                 padding: const EdgeInsets.symmetric(horizontal: 14),
                                 decoration: BoxDecoration(
                                   color: Colors.white,
-                                  borderRadius: BorderRadius.circular(8),
+                                  borderRadius: BorderRadius.circular(14),
                                   border: Border.all(color: KColors.brown, width: 0.8),
                                 ),
                                 child: Row(
@@ -181,7 +181,7 @@ class _DetailStockSheetState extends State<_DetailStockSheet> {
                                       ),
                                     ),
                                     Text(item.unit.label,
-                                        style: ks(13, c: KColors.brown)),
+                                        style: ks(14, c: KColors.brown)),
                                   ],
                                 ),
                               ),
@@ -196,7 +196,7 @@ class _DetailStockSheetState extends State<_DetailStockSheet> {
                       padding: const EdgeInsets.symmetric(horizontal: 14),
                       decoration: BoxDecoration(
                         color: selisihBg,
-                        borderRadius: BorderRadius.circular(8),
+                        borderRadius: BorderRadius.circular(14),
                       ),
                       child: Row(
                         children: [
@@ -222,7 +222,7 @@ class _DetailStockSheetState extends State<_DetailStockSheet> {
                       child: TextButton(
                         onPressed: () => Navigator.pop(context),
                         child: Text('Kembali',
-                            style: ks(13, w: FontWeight.w600, c: KColors.navyDark)),
+                            style: ks(14, w: FontWeight.w600, c: KColors.navyDark)),
                       ),
                     ),
                     const SizedBox(height: 8),

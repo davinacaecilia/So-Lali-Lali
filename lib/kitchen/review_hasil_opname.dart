@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'kitchen_widgets.dart';
 
 import '../kasir/kasir_theme.dart';
 import '../kasir/kasir_widgets.dart';
@@ -48,10 +49,10 @@ class _ReviewHasilOpnamePageState extends State<ReviewHasilOpnamePage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: KP.bg,
       body: Column(
         children: [
-          const KasirTopBar(title: 'Review Hasil Opname'),
+          const KitchenTopBar(title: 'Review Hasil Opname'),
           Expanded(
             child: StreamBuilder<OpnameSession?>(
               stream: OpnameService.instance.watchOne(widget.sessionId),
@@ -59,7 +60,7 @@ class _ReviewHasilOpnamePageState extends State<ReviewHasilOpnamePage> {
                 if (snapshot.connectionState == ConnectionState.waiting &&
                     !snapshot.hasData) {
                   return const Center(
-                    child: CircularProgressIndicator(color: KColors.amber),
+                    child: CircularProgressIndicator(color: KP.orange),
                   );
                 }
 
@@ -145,7 +146,7 @@ class _HasilOpnameViewState extends State<HasilOpnameView> {
                 height: 62,
                 decoration: BoxDecoration(
                   color: KColors.iconBg,
-                  borderRadius: BorderRadius.circular(4),
+                  borderRadius: BorderRadius.circular(12),
                 ),
                 child: const Icon(Icons.assignment_outlined,
                     color: KColors.brown, size: 30),
@@ -155,9 +156,9 @@ class _HasilOpnameViewState extends State<HasilOpnameView> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(s.title, style: ks(16, w: FontWeight.w700)),
-                  Text(s.dateRangeLabel, style: ks(12, c: KColors.inkSoft)),
+                  Text(s.dateRangeLabel, style: ks(13, c: KColors.inkSoft)),
                   Text('${s.countedCount}/${s.totalCount} Bahan',
-                      style: ks(12,
+                      style: ks(13,
                           w: FontWeight.w700, c: const Color(0xFF8A5A00))),
                 ],
               ),
@@ -175,7 +176,7 @@ class _HasilOpnameViewState extends State<HasilOpnameView> {
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
                     color: KColors.peach,
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(16),
                   ),
                   child: Row(
                     children: [
@@ -185,7 +186,7 @@ class _HasilOpnameViewState extends State<HasilOpnameView> {
                       Expanded(
                         child: Text(
                           'Hasil Opname sedang menunggu persetujuan dari Owner',
-                          style: ks(13,
+                          style: ks(14,
                               w: FontWeight.w500,
                               c: const Color(0xFF835500),
                               h: 1.4),
@@ -202,7 +203,7 @@ class _HasilOpnameViewState extends State<HasilOpnameView> {
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
                     color: KColors.redBg,
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(16),
                   ),
                   child: Row(
                     children: [
@@ -212,7 +213,7 @@ class _HasilOpnameViewState extends State<HasilOpnameView> {
                       Expanded(
                         child: Text(
                           s.statusNote ?? 'Ditolak Owner',
-                          style: ks(13,
+                          style: ks(14,
                               w: FontWeight.w600, c: KColors.red, h: 1.4),
                         ),
                       ),
@@ -251,7 +252,7 @@ class _HasilOpnameViewState extends State<HasilOpnameView> {
                 padding: const EdgeInsets.all(4),
                 decoration: BoxDecoration(
                   color: const Color(0xFFD3E3FD),
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: BorderRadius.circular(14),
                 ),
                 child: Row(
                   children: [
@@ -270,7 +271,7 @@ class _HasilOpnameViewState extends State<HasilOpnameView> {
                       _kurang
                           ? 'Tidak ada bahan yang kurang'
                           : 'Tidak ada bahan yang berlebih',
-                      style: ks(13, c: KColors.muted),
+                      style: ks(14, c: KColors.muted),
                     ),
                   ),
                 ),
@@ -312,10 +313,10 @@ class _HasilOpnameViewState extends State<HasilOpnameView> {
           alignment: Alignment.center,
           decoration: BoxDecoration(
             color: aktif ? KColors.navyDark : Colors.transparent,
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(14),
           ),
           child: Text(label,
-              style: ks(13,
+              style: ks(14,
                   w: FontWeight.w600, c: aktif ? Colors.white : KColors.inkSoft)),
         ),
       ),
@@ -334,11 +335,11 @@ class _StatBox extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.fromLTRB(24, 16, 12, 16),
-      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(12)),
+      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(16)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: ks(13, w: FontWeight.w700, c: KColors.brownDark)),
+          Text(label, style: ks(14, w: FontWeight.w700, c: KColors.brownDark)),
           const SizedBox(height: 4),
           Text('$nilai', style: ks(28, w: FontWeight.w800, c: fg)),
         ],
@@ -368,7 +369,7 @@ Future<bool?> _showKirimDialog(BuildContext context, String periode) {
               height: 75,
               decoration: BoxDecoration(
                 color: const Color(0xFFFCE3B0),
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(16),
               ),
               child: const Icon(Icons.help_outline, color: Color(0xFFC9801A), size: 38),
             ),
@@ -380,7 +381,7 @@ Future<bool?> _showKirimDialog(BuildContext context, String periode) {
                   const TextSpan(text: 'Kirim Hasil '),
                   TextSpan(
                     text: 'Opname Mingguan ($periode)',
-                    style: const TextStyle(color: KColors.amber),
+                    style: const TextStyle(color: KP.orange),
                   ),
                   const TextSpan(text: '?'),
                 ],
@@ -390,7 +391,7 @@ Future<bool?> _showKirimDialog(BuildContext context, String periode) {
             const SizedBox(height: 14),
             Text('Tindakan ini tidak dapat\ndiulang kembali',
                 textAlign: TextAlign.center,
-                style: ks(13, c: KColors.grey, h: 1.4)),
+                style: ks(14, c: KColors.grey, h: 1.4)),
             const SizedBox(height: 20),
             Row(
               children: [
@@ -401,7 +402,7 @@ Future<bool?> _showKirimDialog(BuildContext context, String periode) {
                       onPressed: () => Navigator.pop(context, false),
                       style: OutlinedButton.styleFrom(
                         side: const BorderSide(color: KColors.brownDark),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                       ),
                       child: Text('Batal',
                           style: ks(14, w: FontWeight.w700, c: KColors.brownDark)),
@@ -415,9 +416,9 @@ Future<bool?> _showKirimDialog(BuildContext context, String periode) {
                     child: ElevatedButton(
                       onPressed: () => Navigator.pop(context, true),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: KColors.amber,
+                        backgroundColor: KP.orange,
                         elevation: 0,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                       ),
                       child: Text('Kirim', style: ks(14, w: FontWeight.w700, c: Colors.white)),
                     ),

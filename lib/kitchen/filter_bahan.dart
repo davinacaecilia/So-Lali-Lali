@@ -91,9 +91,7 @@ class _FilterBahanSheetState extends State<_FilterBahanSheet> {
         const FilterSectionLabel('Status Ketersediaan Stok'),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 23),
-          child: Wrap(
-            spacing: 6,
-            runSpacing: 6,
+          child: FilterChipRow(
             children: [
               FilterChipOption(
                 label: 'Semua',
@@ -129,21 +127,16 @@ class _FilterBahanSheetState extends State<_FilterBahanSheet> {
           ),
         ),
         const FilterSectionLabel('Urutkan Berdasarkan'),
-        SizedBox(
-          height: 38,
-          child: ListView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 23),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 23),
+          child: FilterChipRow(
             children: [
               for (final u in UrutBahan.values)
-                Padding(
-                  padding: const EdgeInsets.only(right: 6),
-                  child: FilterChipOption(
-                    label: _urutLabel[u]!,
-                    solid: true,
-                    selected: _urut == u,
-                    onTap: () => setState(() => _urut = u),
-                  ),
+                FilterChipOption(
+                  label: _urutLabel[u]!,
+                  solid: true,
+                  selected: _urut == u,
+                  onTap: () => setState(() => _urut = u),
                 ),
             ],
           ),
