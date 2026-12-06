@@ -1,3 +1,5 @@
+import '../../kitchen/kitchen_chrome.dart' show KP, KT, KitchenTopBar, KitchenSearchRow, kCardDecoration;
+import '../../kasir/kasir_theme.dart' show ks;
 import 'package:flutter/material.dart';
 
 import '../partials/bottom_nav.dart';
@@ -22,8 +24,8 @@ class ItemPage extends StatefulWidget {
 }
 
 class _ItemPageState extends State<ItemPage> {
-  static const _orange = Color(0xFF2D4068); // biru tua (tab aktif)
-  static const _peach = Color(0xFFCFE2FF);  // biru muda (latar toggle)
+  static const _orange = Color(0xFF2F4366); // biru tua (tab aktif)
+  static const _peach = Color(0xFFFFF1D2);  // biru muda (latar toggle)
 
   int _tab = 0; // 0 = Bahan, 1 = Menu
   int _navIndex = 1; // Item
@@ -31,7 +33,7 @@ class _ItemPageState extends State<ItemPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: KP.bg,
       body: Column(
         children: [
           const DashboardHeader(),
@@ -53,12 +55,39 @@ class _ItemPageState extends State<ItemPage> {
   // Widget tab dibuat ulang tiap berpindah tab, jadi pencarian & filter
   // otomatis kembali ke awal (sama seperti perilaku sebelumnya).
   Widget _buildTabContent() {
-    if (_tab == 0) {
-      return DaftarBahan(openFilter: widget.openFilter);
-    }
-
-    return const DaftarMenu();
-    
+    final isBahan = _tab == 0;
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 280),
+      switchInCurve: Curves.easeOutCubic,
+      switchOutCurve: Curves.easeIn,
+      // Penting: isi tab harus memenuhi ruang & menempel di atas
+      // (bawaan AnimatedSwitcher menaruhnya di tengah).
+      layoutBuilder: (current, previous) => Stack(
+        alignment: Alignment.topCenter,
+        fit: StackFit.expand,
+        children: [...previous, if (current != null) current],
+      ),
+      transitionBuilder: (child, anim) {
+        // Tab baru masuk dari arah geser (Bahan <- kiri, Menu <- kanan).
+        final fromRight = child.key == const ValueKey('menu');
+        return FadeTransition(
+          opacity: anim,
+          child: SlideTransition(
+            position: Tween<Offset>(
+              begin: Offset(fromRight ? 0.12 : -0.12, 0),
+              end: Offset.zero,
+            ).animate(anim),
+            child: child,
+          ),
+        );
+      },
+      child: isBahan
+          ? DaftarBahan(
+              key: const ValueKey('bahan'),
+              openFilter: widget.openFilter,
+            )
+          : const DaftarMenu(key: ValueKey('menu')),
+    );
   }
 
   // ---------- Toggle Bahan / Menu ----------
@@ -70,7 +99,27 @@ class _ItemPageState extends State<ItemPage> {
         color: _peach,
         borderRadius: BorderRadius.circular(12),
       ),
-      child: Row(children: [_tabItem('Bahan', 0), _tabItem('Menu', 1)]),
+      child: Stack(
+        children: [
+          // Pil yang bergeser
+          AnimatedAlign(
+            duration: const Duration(milliseconds: 280),
+            curve: Curves.easeOutCubic,
+            alignment: _tab == 0 ? Alignment.centerLeft : Alignment.centerRight,
+            child: FractionallySizedBox(
+              widthFactor: 0.5,
+              heightFactor: 1,
+              child: Container(
+                decoration: BoxDecoration(
+                  color: _orange,
+                  borderRadius: BorderRadius.circular(9),
+                ),
+              ),
+            ),
+          ),
+          Row(children: [_tabItem('Bahan', 0), _tabItem('Menu', 1)]),
+        ],
+      ),
     );
   }
 
@@ -80,19 +129,15 @@ class _ItemPageState extends State<ItemPage> {
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: () => setState(() => _tab = index),
-        child: Container(
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: selected ? _orange : Colors.transparent,
-            borderRadius: BorderRadius.circular(9),
-          ),
-          child: Text(
-            label,
-            style: TextStyle(
-              fontSize: 14,
-              fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
-              color: selected ? Colors.white : AppColors.textDark,
+        child: Center(
+          child: AnimatedDefaultTextStyle(
+            duration: const Duration(milliseconds: 200),
+            style: ks(
+              14,
+              w: selected ? FontWeight.w700 : FontWeight.w600,
+              c: selected ? Colors.white : KP.ink,
             ),
+            child: Text(label),
           ),
         ),
       ),

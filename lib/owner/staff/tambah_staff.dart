@@ -1,3 +1,5 @@
+import '../../kitchen/kitchen_chrome.dart' show KP, KT, KitchenTopBar, kCardDecoration;
+import '../../kasir/kasir_theme.dart' show ks;
 import 'package:flutter/material.dart';
 
 import '../../models/staff_data.dart';
@@ -6,7 +8,7 @@ import '../../services/staff_service.dart';
 import '../partials/colors.dart';
 
 TextStyle _t(double s, FontWeight w, Color c, {double? h}) =>
-    TextStyle(fontFamily: kFont, fontSize: s, fontWeight: w, color: c, height: h);
+    ks(s, w: w, c: c, h: h);
 
 class TambahStaffPage extends StatefulWidget {
   const TambahStaffPage({super.key});
@@ -69,7 +71,7 @@ class _TambahStaffPageState extends State<TambahStaffPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: KP.bg,
       body: Column(
         children: [
           _header(context),
@@ -86,7 +88,7 @@ class _TambahStaffPageState extends State<TambahStaffPage> {
                     decoration: BoxDecoration(
                       color: Colors.white,
                       borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: AppColors.brown, width: 1),
+                      border: Border.all(color: KP.brown, width: 1),
                     ),
                     child: DropdownButtonHideUnderline(
                       child: DropdownButton<String>(
@@ -94,8 +96,8 @@ class _TambahStaffPageState extends State<TambahStaffPage> {
                         isExpanded: true,
                         hint: Text('Pilih peran staff',
                             style: _t(14.5, FontWeight.w400, AppColors.mutedText)),
-                        icon: const Icon(Icons.keyboard_arrow_down, color: AppColors.brown),
-                        style: _t(14.5, FontWeight.w400, AppColors.textDark),
+                        icon: const Icon(Icons.keyboard_arrow_down, color: KP.brown),
+                        style: _t(14.5, FontWeight.w400, KP.ink),
                         dropdownColor: Colors.white,
                         items: [
                           for (final r in kStaffRoles)
@@ -120,7 +122,7 @@ class _TambahStaffPageState extends State<TambahStaffPage> {
                     onToggle: () => setState(() => _lihatKonf = !_lihatKonf),
                     bottom: 6),
                 Text('Ketikkan kembali password untuk konfirmasi',
-                    style: _t(12, FontWeight.w400, AppColors.brown)),
+                    style: _t(12, FontWeight.w400, KP.brown)),
                 if (_err != null) ...[
                   const SizedBox(height: 10),
                   Text(_err!, style: _t(12, FontWeight.w500, AppColors.red)),
@@ -156,8 +158,8 @@ class _TambahStaffPageState extends State<TambahStaffPage> {
                     onPressed: _saving ? null : _submit,
                     style: ElevatedButton.styleFrom(
                       elevation: 0,
-                      backgroundColor: AppColors.orangeAccent,
-                      disabledBackgroundColor: AppColors.orangeAccent.withOpacity(0.6),
+                      backgroundColor: KP.orange,
+                      disabledBackgroundColor: KP.orange.withOpacity(0.6),
                       foregroundColor: AppColors.white,
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                     ),
@@ -179,42 +181,23 @@ class _TambahStaffPageState extends State<TambahStaffPage> {
   }
 
   // ===== Header (sama dengan halaman owner lain) =====
-  Widget _header(BuildContext context) => Container(
-        decoration: const BoxDecoration(
-          color: AppColors.headerBg,
-          boxShadow: [
-            BoxShadow(color: AppColors.overlayShadow, blurRadius: 6, offset: Offset(0, 2)),
-          ],
-        ),
-        padding: EdgeInsets.only(
-            top: MediaQuery.of(context).padding.top + 14, bottom: 14, left: 20, right: 20),
-        child: Row(children: [
-          GestureDetector(
-            onTap: _saving ? null : () => Navigator.maybePop(context),
-            behavior: HitTestBehavior.opaque,
-            child: const Icon(Icons.arrow_back, size: 24, color: AppColors.textDark),
-          ),
-          Expanded(
-            child: Text('Tambahkan Akun Staff',
-                textAlign: TextAlign.center,
-                style: _t(17, FontWeight.w700, AppColors.textDark)),
-          ),
-          const SizedBox(width: 24),
-        ]),
+  Widget _header(BuildContext context) => KitchenTopBar(
+        title: 'Tambahkan Akun Staff',
+        onBack: _saving ? () {} : null,
       );
 
   // ===== Komponen =====
   Widget _label(String text) => Padding(
         padding: const EdgeInsets.only(bottom: 8),
         child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-          Text(text, style: _t(14, FontWeight.w700, AppColors.textDark)),
+          Text(text, style: _t(14, FontWeight.w700, KP.ink)),
           Text('*Wajib', style: _t(12, FontWeight.w600, AppColors.red)),
         ]),
       );
 
   OutlineInputBorder _border({double width = 1}) => OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),
-        borderSide: BorderSide(color: AppColors.brown, width: width),
+        borderSide: BorderSide(color: KP.brown, width: width),
       );
 
   Widget _field(TextEditingController c, String hint,
@@ -228,7 +211,7 @@ class _TambahStaffPageState extends State<TambahStaffPage> {
           controller: c,
           obscureText: obscure,
           keyboardType: type,
-          style: _t(14.5, FontWeight.w400, AppColors.textDark),
+          style: _t(14.5, FontWeight.w400, KP.ink),
           decoration: InputDecoration(
             hintText: hint,
             hintStyle: _t(14.5, FontWeight.w400, AppColors.mutedText),
@@ -246,7 +229,7 @@ class _TambahStaffPageState extends State<TambahStaffPage> {
                           ? Icons.visibility_off_outlined
                           : Icons.visibility_outlined,
                       size: 22,
-                      color: AppColors.brown,
+                      color: KP.brown,
                     ),
                   ),
           ),

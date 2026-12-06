@@ -1,3 +1,5 @@
+import '../../kitchen/kitchen_chrome.dart' show KP, KT, KitchenTopBar, KitchenSearchRow, kCardDecoration;
+import '../../kasir/kasir_theme.dart' show ks;
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -138,14 +140,10 @@ class _TambahBahanLangkah2PageState extends State<TambahBahanLangkah2Page> {
             children: [
               const Icon(Icons.check, size: 20, color: AppColors.toastCheck),
               const SizedBox(width: 12),
-              const Expanded(
+              Expanded(
                 child: Text(
                   'Bahan berhasil ditambahkan',
-                  style: TextStyle(
-                    fontFamily: kFont,
-                    fontSize: 14,
-                    color: Colors.white,
-                  ),
+                  style: ks(14, c: Colors.white),
                 ),
               ),
               GestureDetector(
@@ -154,16 +152,11 @@ class _TambahBahanLangkah2PageState extends State<TambahBahanLangkah2Page> {
                   messenger.hideCurrentSnackBar();
                   // TODO: buka detail bahan yang baru ditambahkan
                 },
-                child: const Padding(
+                child: Padding(
                   padding: EdgeInsets.only(left: 12),
                   child: Text(
                     'Lihat',
-                    style: TextStyle(
-                      fontFamily: kFont,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.toastAction,
-                    ),
+                    style: ks(14, w: FontWeight.w700, c: AppColors.toastAction),
                   ),
                 ),
               ),
@@ -179,7 +172,7 @@ class _TambahBahanLangkah2PageState extends State<TambahBahanLangkah2Page> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: KP.bg,
       body: Column(
         children: [
           _buildHeader(context),
@@ -259,46 +252,9 @@ class _TambahBahanLangkah2PageState extends State<TambahBahanLangkah2Page> {
   // HEADER
   // ======================================================
   Widget _buildHeader(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      decoration: const BoxDecoration(
-        color: AppColors.headerBg,
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.subtleShadow,
-            blurRadius: 4,
-            offset: Offset(0, 2),
-          ),
-        ],
-      ),
-      child: SafeArea(
-        bottom: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(38, 46, 20, 16),
-          child: Row(
-            children: [
-              GestureDetector(
-                onTap: () => Navigator.maybePop(context),
-                child: const Icon(
-                  Icons.arrow_back,
-                  color: AppColors.textDark,
-                  size: 22,
-                ),
-              ),
-              const SizedBox(width: 45),
-              const Text(
-                'Tambahkan Bahan Baru',
-                style: TextStyle(
-                  fontFamily: kFont,
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.textDark,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
+    return KitchenTopBar(
+      title: 'Tambahkan Bahan Baru',
+      onBack: () => Navigator.pop(context),
     );
   }
 
@@ -310,7 +266,7 @@ class _TambahBahanLangkah2PageState extends State<TambahBahanLangkah2Page> {
       child: Container(
         height: 5,
         decoration: BoxDecoration(
-          color: AppColors.orange,
+          color: KP.orange,
           borderRadius: BorderRadius.circular(10),
         ),
       ),
@@ -320,15 +276,10 @@ class _TambahBahanLangkah2PageState extends State<TambahBahanLangkah2Page> {
       children: [
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: const [
+          children: [
             Text(
               'Langkah 2 dari 2',
-              style: TextStyle(
-                fontFamily: kFont,
-                fontSize: 13,
-                fontWeight: FontWeight.w500,
-                color: AppColors.brownDark,
-              ),
+              style: ks(13, w: FontWeight.w500, c: KP.brown),
             ),
             Text(
               'PENGATURAN STOK',
@@ -337,7 +288,7 @@ class _TambahBahanLangkah2PageState extends State<TambahBahanLangkah2Page> {
                 fontSize: 11,
                 fontWeight: FontWeight.w700,
                 letterSpacing: 0.4,
-                color: AppColors.brownDark,
+                color: KP.brown,
               ),
             ),
           ],
@@ -357,21 +308,11 @@ class _TambahBahanLangkah2PageState extends State<TambahBahanLangkah2Page> {
       children: [
         Text(
           label,
-          style: const TextStyle(
-            fontFamily: kFont,
-            fontSize: 14,
-            fontWeight: FontWeight.w600,
-            color: AppColors.textDark,
-          ),
+          style: ks(14, w: FontWeight.w600, c: KP.ink),
         ),
         Text(
           required ? '*Wajib' : '(Opsional)',
-          style: TextStyle(
-            fontFamily: kFont,
-            fontSize: 11.5,
-            fontWeight: required ? FontWeight.w500 : FontWeight.w400,
-            color: required ? AppColors.red : AppColors.brownDark,
-          ),
+          style: ks(11.5, w: required ? FontWeight.w500 : FontWeight.w400, c: required ? AppColors.red : KP.brown),
         ),
       ],
     );
@@ -403,31 +344,17 @@ class _TambahBahanLangkah2PageState extends State<TambahBahanLangkah2Page> {
         controller: controller,
         keyboardType: keyboard,
         inputFormatters: formatters,
-        style: const TextStyle(
-          fontFamily: kFont,
-          fontSize: 16,
-          fontWeight: FontWeight.w500,
-          color: AppColors.textDark,
-        ),
+        style: ks(16, w: FontWeight.w500, c: KP.ink),
         decoration: InputDecoration(
           hintText: hint,
-          hintStyle: const TextStyle(
-            fontFamily: kFont,
-            fontSize: 16,
-            color: _hintColor,
-          ),
+          hintStyle: ks(16, c: _hintColor),
           prefixIcon: prefix == null
               ? null
               : Padding(
             padding: const EdgeInsets.only(left: 16, right: 12),
             child: Text(
               prefix,
-              style: const TextStyle(
-                fontFamily: kFont,
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
-                color: AppColors.brownDark,
-              ),
+              style: ks(14, w: FontWeight.w600, c: KP.brown),
             ),
           ),
           prefixIconConstraints: const BoxConstraints(
@@ -442,11 +369,11 @@ class _TambahBahanLangkah2PageState extends State<TambahBahanLangkah2Page> {
           ),
           enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(10),
-            borderSide: const BorderSide(color: AppColors.brown, width: 1),
+            borderSide: const BorderSide(color: KP.brown, width: 1),
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(10),
-            borderSide: const BorderSide(color: AppColors.brown, width: 1.5),
+            borderSide: const BorderSide(color: KP.brown, width: 1.5),
           ),
         ),
       ),
@@ -461,22 +388,17 @@ class _TambahBahanLangkah2PageState extends State<TambahBahanLangkah2Page> {
       decoration: BoxDecoration(
         color: _lockedBg,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: AppColors.brown, width: 1),
+        border: Border.all(color: KP.brown, width: 1),
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Text(
             text,
-            style: const TextStyle(
-              fontFamily: kFont,
-              fontSize: 15,
-              fontWeight: FontWeight.w500,
-              color: AppColors.brown,
-            ),
+            style: ks(15, w: FontWeight.w500, c: KP.brown),
           ),
           const SizedBox(width: 6),
-          const Icon(Icons.lock_outline, size: 15, color: AppColors.brown),
+          const Icon(Icons.lock_outline, size: 15, color: KP.brown),
         ],
       ),
     );
@@ -489,9 +411,9 @@ class _TambahBahanLangkah2PageState extends State<TambahBahanLangkah2Page> {
       height: 56,
       padding: const EdgeInsets.only(left: 14, right: 8),
       decoration: BoxDecoration(
-        color: AppColors.background,
+        color: KP.bg,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: AppColors.brown, width: 1),
+        border: Border.all(color: KP.brown, width: 1),
       ),
       child: DropdownButtonHideUnderline(
         child: DropdownButton<String>(
@@ -499,14 +421,10 @@ class _TambahBahanLangkah2PageState extends State<TambahBahanLangkah2Page> {
           isExpanded: true,
           icon: const Icon(
             Icons.keyboard_arrow_down_rounded,
-            color: AppColors.brownDark,
+            color: KP.brown,
             size: 20,
           ),
-          style: const TextStyle(
-            fontFamily: kFont,
-            fontSize: 15,
-            color: AppColors.textDark,
-          ),
+          style: ks(15, c: KP.ink),
           items: _expiryUnits
               .map((e) => DropdownMenuItem<String>(value: e, child: Text(e)))
               .toList(),
@@ -524,12 +442,7 @@ class _TambahBahanLangkah2PageState extends State<TambahBahanLangkah2Page> {
       padding: const EdgeInsets.only(top: 8),
       child: Text(
         text,
-        style: const TextStyle(
-          fontFamily: kFont,
-          fontSize: 13,
-          height: 1.3,
-          color: AppColors.brown,
-        ),
+        style: ks(13, c: KP.brown, h: 1.3),
       ),
     );
   }
@@ -539,7 +452,7 @@ class _TambahBahanLangkah2PageState extends State<TambahBahanLangkah2Page> {
   // ======================================================
   Widget _buildBottom() {
     return Container(
-      color: AppColors.background,
+      color: KP.bg,
       padding: const EdgeInsets.fromLTRB(25, 8, 25, 40),
       child: SafeArea(
         top: false,
@@ -549,8 +462,8 @@ class _TambahBahanLangkah2PageState extends State<TambahBahanLangkah2Page> {
           child: ElevatedButton(
             onPressed: _saving ? null : _onTambah,
             style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.orange,
-              disabledBackgroundColor: AppColors.orange.withOpacity(0.6),
+              backgroundColor: KP.orange,
+              disabledBackgroundColor: KP.orange.withOpacity(0.6),
               elevation: 0,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(10),
@@ -565,14 +478,9 @@ class _TambahBahanLangkah2PageState extends State<TambahBahanLangkah2Page> {
                 color: Colors.white,
               ),
             )
-                : const Text(
+                : Text(
               'Tambahkan Bahan',
-              style: TextStyle(
-                fontFamily: kFont,
-                fontSize: 15,
-                fontWeight: FontWeight.w600,
-                color: Colors.white,
-              ),
+              style: ks(15, w: FontWeight.w600, c: Colors.white),
             ),
           ),
         ),

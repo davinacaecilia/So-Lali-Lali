@@ -1,3 +1,5 @@
+import '../../kitchen/kitchen_chrome.dart' show KP, KT, KitchenTopBar, KitchenFilterButton, kCardDecoration;
+import '../../kasir/kasir_theme.dart' show ks;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -187,15 +189,9 @@ class _EditSupplierPageState extends State<EditSupplierPage> {
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Text(text,
-              style: const TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.textDark)),
-          const Text('*Wajib',
-              style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.red)),
+              style: ks(14, w: FontWeight.w700, c: KP.ink)),
+          Text('*Wajib',
+              style: ks(12, w: FontWeight.w600, c: AppColors.red)),
         ],
       ),
     );
@@ -204,7 +200,7 @@ class _EditSupplierPageState extends State<EditSupplierPage> {
   OutlineInputBorder _border({Color? color, double width = 1}) =>
       OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),
-        borderSide: BorderSide(color: color ?? AppColors.brown, width: width),
+        borderSide: BorderSide(color: color ?? KP.brown, width: width),
       );
 
   Widget _field({
@@ -230,19 +226,13 @@ class _EditSupplierPageState extends State<EditSupplierPage> {
             maxLines: maxLines,
             textAlignVertical:
                 maxLines > 1 ? TextAlignVertical.top : TextAlignVertical.center,
-            style: const TextStyle(
-                fontSize: 14.5,
-                fontWeight: FontWeight.w700,
-                color: AppColors.textDark),
+            style: ks(14.5, w: FontWeight.w700, c: KP.ink),
             decoration: InputDecoration(
               hintText: hint,
-              hintStyle: const TextStyle(
-                  fontSize: 14.5,
-                  fontWeight: FontWeight.w400,
-                  color: AppColors.mutedText),
+              hintStyle: ks(14.5, w: FontWeight.w400, c: AppColors.mutedText),
               errorText: errorText,
               filled: true,
-              fillColor: AppColors.background,
+              fillColor: KP.bg,
               contentPadding:
                   const EdgeInsets.symmetric(horizontal: 16, vertical: 17),
               enabledBorder: _border(),
@@ -268,10 +258,10 @@ class _EditSupplierPageState extends State<EditSupplierPage> {
             height: 56,
             clipBehavior: Clip.antiAlias,
             decoration: BoxDecoration(
-              color: AppColors.background,
+              color: KP.bg,
               borderRadius: BorderRadius.circular(10),
               border: Border.all(
-                  color: err != null ? AppColors.red : AppColors.brown),
+                  color: err != null ? AppColors.red : KP.brown),
             ),
             child: Row(
               children: [
@@ -280,13 +270,10 @@ class _EditSupplierPageState extends State<EditSupplierPage> {
                   alignment: Alignment.center,
                   decoration: const BoxDecoration(
                     color: AppColors.lockedFieldBg,
-                    border: Border(right: BorderSide(color: AppColors.brown)),
+                    border: Border(right: BorderSide(color: KP.brown)),
                   ),
-                  child: const Text('+62',
-                      style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.brown)),
+                  child: Text('+62',
+                      style: ks(16, w: FontWeight.w700, c: KP.brown)),
                 ),
                 Expanded(
                   child: TextField(
@@ -294,12 +281,10 @@ class _EditSupplierPageState extends State<EditSupplierPage> {
                     onChanged: (_) => setState(() {}),
                     keyboardType: TextInputType.phone,
                     inputFormatters: [_TelpFormatter()],
-                    style: const TextStyle(
-                        fontSize: 14.5, color: AppColors.textDark),
-                    decoration: const InputDecoration(
+                    style: ks(14.5, c: KP.ink),
+                    decoration: InputDecoration(
                       hintText: '812-3456-7890',
-                      hintStyle: TextStyle(
-                          fontSize: 14.5, color: AppColors.mutedText),
+                      hintStyle: ks(14.5, c: AppColors.mutedText),
                       border: InputBorder.none,
                       contentPadding:
                           EdgeInsets.symmetric(horizontal: 14, vertical: 17),
@@ -313,7 +298,7 @@ class _EditSupplierPageState extends State<EditSupplierPage> {
             Padding(
               padding: const EdgeInsets.only(top: 6, left: 4),
               child: Text(err,
-                  style: const TextStyle(fontSize: 12, color: AppColors.red)),
+                  style: ks(12, c: AppColors.red)),
             ),
         ],
       ),
@@ -326,7 +311,7 @@ class _EditSupplierPageState extends State<EditSupplierPage> {
       child: InkWell(
         onTap: _hapus,
         borderRadius: BorderRadius.circular(6),
-        child: const Padding(
+        child: Padding(
           padding: EdgeInsets.symmetric(horizontal: 4, vertical: 6),
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -334,10 +319,7 @@ class _EditSupplierPageState extends State<EditSupplierPage> {
               Icon(Icons.delete_outline, size: 18, color: AppColors.red),
               SizedBox(width: 6),
               Text('Hapus supplier',
-                  style: TextStyle(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.red)),
+                  style: ks(13.5, w: FontWeight.w700, c: AppColors.red)),
             ],
           ),
         ),
@@ -358,7 +340,7 @@ class _EditSupplierPageState extends State<EditSupplierPage> {
 },
 
         borderRadius: BorderRadius.circular(8),
-        child: const SizedBox(
+        child: SizedBox(
           width: double.infinity,
           height: 52,
           child: Padding(
@@ -367,12 +349,9 @@ class _EditSupplierPageState extends State<EditSupplierPage> {
               children: [
                 Expanded(
                   child: Text('Atur Rincian Bahan yang Disuplai',
-                      style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w500,
-                          color: AppColors.brown)),
+                      style: ks(15, w: FontWeight.w500, c: KP.brown)),
                 ),
-                Icon(Icons.chevron_right, size: 20, color: AppColors.brown),
+                Icon(Icons.chevron_right, size: 20, color: KP.brown),
               ],
             ),
           ),
@@ -390,7 +369,7 @@ class _EditSupplierPageState extends State<EditSupplierPage> {
         textTheme: theme.textTheme.apply(fontFamily: kFont),
       ),
       child: Scaffold(
-        backgroundColor: AppColors.background,
+        backgroundColor: KP.bg,
         body: Column(
           children: [
             _Header(onBack: () => Navigator.pop(context)),
@@ -456,7 +435,7 @@ class _EditSupplierPageState extends State<EditSupplierPage> {
                         style: ElevatedButton.styleFrom(
                           elevation: 0,
                           backgroundColor: _valid
-                              ? AppColors.orangeAccent
+                              ? KP.orange
                               : AppColors.buttonBg,
                           foregroundColor:
                               _valid ? AppColors.white : AppColors.buttonText,
@@ -464,9 +443,8 @@ class _EditSupplierPageState extends State<EditSupplierPage> {
                               borderRadius: BorderRadius.circular(8)),
                         ),
                         icon: const Icon(Icons.check_circle_outline, size: 20),
-                        label: const Text('Simpan Perubahan',
-                            style: TextStyle(
-                                fontSize: 16, fontWeight: FontWeight.w700)),
+                        label: Text('Simpan Perubahan',
+                            style: ks(16, w: FontWeight.w700)),
                       ),
                     ),
                   ],
@@ -509,45 +487,10 @@ class _Header extends StatelessWidget {
   const _Header({required this.onBack});
 
   @override
-  Widget build(BuildContext context) {
-    return Container(
-      decoration: const BoxDecoration(
-        color: AppColors.headerBg,
-        boxShadow: [
-          BoxShadow(
-              color: AppColors.overlayShadow,
-              blurRadius: 6,
-              offset: Offset(0, 2)),
-        ],
-      ),
-      padding: EdgeInsets.only(
-        top: MediaQuery.of(context).padding.top + 14,
-        bottom: 14,
-        left: 20,
-        right: 20,
-      ),
-      child: Row(
-        children: [
-          GestureDetector(
-            onTap: onBack,
-            behavior: HitTestBehavior.opaque,
-            child: const Icon(Icons.arrow_back,
-                size: 24, color: AppColors.textDark),
-          ),
-          const Expanded(
-            child: Text('Edit Informasi Supplier',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textDark)),
-          ),
-          const SizedBox(width: 24),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) =>
+      KitchenTopBar(title: 'Edit Informasi Supplier', onBack: onBack);
 }
+
 
 // =====================================================================
 // ====================  POPUP HAPUS SUPPLIER : MULAI  =================
@@ -559,7 +502,7 @@ class _HapusSupplierDialog extends StatelessWidget {
   final String namaSupplier;
   const _HapusSupplierDialog({required this.namaSupplier});
 
-  static const _textDark = Color(0xFF1E1408);
+  static const _textDark = Color(0xFF2B2A28);
   static const _brownDark = Color(0xFF4A2C0F);
   static const _gold = Color(0xFFC58A17);
   static const _red = Color(0xFFC62828);
@@ -599,13 +542,7 @@ class _HapusSupplierDialog extends StatelessWidget {
               // ----- judul -----
               Text.rich(
                 TextSpan(
-                  style: const TextStyle(
-                    fontFamily: kFont,
-                    fontSize: 16.5,
-                    fontWeight: FontWeight.w700,
-                    height: 1.35,
-                    color: _textDark,
-                  ),
+                  style: ks(16.5, w: FontWeight.w700, c: _textDark, h: 1.35),
                   children: [
                     const TextSpan(text: 'Hapus supplier ini?\n'), // <<< TEKS
                     TextSpan(
@@ -619,10 +556,10 @@ class _HapusSupplierDialog extends StatelessWidget {
               const SizedBox(height: 16),
 
               // ----- keterangan -----
-              const Text(
+              Text(
                 'Supplier akan dihapus dari\ndaftar supplier', // <<< TEKS
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 14, height: 1.4, color: _textDark),
+                style: ks(14, c: _textDark, h: 1.4),
               ),
               const SizedBox(height: 24),
 
@@ -640,11 +577,8 @@ class _HapusSupplierDialog extends StatelessWidget {
                           shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(8)),
                         ),
-                        child: const Text('Batal',
-                            style: TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w700,
-                                color: _brownDark)),
+                        child: Text('Batal',
+                            style: ks(15, w: FontWeight.w700, c: _brownDark)),
                       ),
                     ),
                   ),
@@ -661,9 +595,8 @@ class _HapusSupplierDialog extends StatelessWidget {
                           shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(8)),
                         ),
-                        child: const Text('Hapus',
-                            style: TextStyle(
-                                fontSize: 15, fontWeight: FontWeight.w700)),
+                        child: Text('Hapus',
+                            style: ks(15, w: FontWeight.w700)),
                       ),
                     ),
                   ),

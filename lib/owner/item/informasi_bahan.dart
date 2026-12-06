@@ -1,3 +1,5 @@
+import '../../kitchen/kitchen_chrome.dart' show KP, KT, KitchenTopBar, KitchenSearchRow, kCardDecoration;
+import '../../kasir/kasir_theme.dart' show ks;
 import 'package:flutter/material.dart';
 
 import '../../constants/ingredient_options.dart';
@@ -111,7 +113,7 @@ class _InformasiBahanPageState extends State<InformasiBahanPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: KP.bg,
       body: Column(
         children: [
           _buildHeader(context),
@@ -125,7 +127,7 @@ class _InformasiBahanPageState extends State<InformasiBahanPage> {
                 if (snap.connectionState == ConnectionState.waiting &&
                     !snap.hasData) {
                   return const Center(
-                    child: CircularProgressIndicator(color: AppColors.orange),
+                    child: CircularProgressIndicator(color: KP.orange),
                   );
                 }
                 final ing = snap.data;
@@ -145,11 +147,7 @@ class _InformasiBahanPageState extends State<InformasiBahanPage> {
     return Center(
       child: Text(
         text,
-        style: const TextStyle(
-          fontFamily: kFont,
-          fontSize: 14,
-          color: AppColors.neutralText,
-        ),
+        style: ks(14, c: AppColors.neutralText),
       ),
     );
   }
@@ -164,22 +162,12 @@ class _InformasiBahanPageState extends State<InformasiBahanPage> {
           const SizedBox(height: 14),
           Text(
             ing.name,
-            style: const TextStyle(
-              fontFamily: kFont,
-              fontSize: 22,
-              fontWeight: FontWeight.w700,
-              color: AppColors.textDark,
-              height: 1.2,
-            ),
+            style: ks(22, w: FontWeight.w700, c: KP.ink, h: 1.2),
           ),
           const SizedBox(height: 2),
           Text(
             'ID: ${ing.code}',
-            style: const TextStyle(
-              fontFamily: kFont,
-              fontSize: 11,
-              color: _C.grey,
-            ),
+            style: ks(11, c: _C.grey),
           ),
           const SizedBox(height: 28),
           _buildDetailHeader(ing),
@@ -198,7 +186,7 @@ class _InformasiBahanPageState extends State<InformasiBahanPage> {
                 return const Padding(
                   padding: EdgeInsets.symmetric(vertical: 24),
                   child: Center(
-                    child: CircularProgressIndicator(color: AppColors.orange),
+                    child: CircularProgressIndicator(color: KP.orange),
                   ),
                 );
               }
@@ -224,49 +212,9 @@ class _InformasiBahanPageState extends State<InformasiBahanPage> {
 
   // ================= HEADER =================
   Widget _buildHeader(BuildContext context) {
-    return Container(
-      decoration: const BoxDecoration(
-        color: AppColors.headerBg,
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.overlayShadow,
-            blurRadius: 6,
-            offset: Offset(0, 2),
-          ),
-        ],
-      ),
-      child: SafeArea(
-        bottom: false,
-        child: SizedBox(
-          height: 64,
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              Align(
-                alignment: Alignment.centerLeft,
-                child: IconButton(
-                  padding: const EdgeInsets.only(left: 25),
-                  onPressed: () => Navigator.maybePop(context),
-                  icon: const Icon(
-                    Icons.arrow_back,
-                    color: AppColors.textDark,
-                    size: 22,
-                  ),
-                ),
-              ),
-              const Text(
-                'Informasi Bahan',
-                style: TextStyle(
-                  fontFamily: kFont,
-                  fontSize: 16,
-                  fontWeight: FontWeight.w500,
-                  color: AppColors.textDark,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
+    return KitchenTopBar(
+      title: 'Informasi Bahan',
+      onBack: () => Navigator.maybePop(context),
     );
   }
 
@@ -301,7 +249,7 @@ class _InformasiBahanPageState extends State<InformasiBahanPage> {
     // Placeholder (dipakai kalau foto tidak ada / gagal dimuat)
     final fallback = Container(
       color: AppColors.iconBox,
-      child: Icon(_iconFor(ing.categoryKey), size: 56, color: AppColors.brown),
+      child: Icon(_iconFor(ing.categoryKey), size: 56, color: KP.brown),
     );
 
     Widget photo = fallback;
@@ -341,12 +289,7 @@ class _InformasiBahanPageState extends State<InformasiBahanPage> {
                     const SizedBox(width: 4),
                     Text(
                       label,
-                      style: TextStyle(
-                        fontFamily: kFont,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                        color: fg,
-                      ),
+                      style: ks(11, w: FontWeight.w600, c: fg),
                     ),
                   ],
                 ),
@@ -362,12 +305,7 @@ class _InformasiBahanPageState extends State<InformasiBahanPage> {
   Widget _sectionTitle(String text) {
     return Text(
       text,
-      style: const TextStyle(
-        fontFamily: kFont,
-        fontSize: 18,
-        fontWeight: FontWeight.w700,
-        color: AppColors.barDark,
-      ),
+      style: ks(18, w: FontWeight.w700, c: AppColors.barDark),
     );
   }
 
@@ -429,23 +367,14 @@ class _InformasiBahanPageState extends State<InformasiBahanPage> {
                 children: [
                   Text(
                     rows[i][0],
-                    style: const TextStyle(
-                      fontFamily: kFont,
-                      fontSize: 13,
-                      color: _C.label,
-                    ),
+                    style: ks(13, c: _C.label),
                   ),
                   const SizedBox(width: 12),
                   Flexible(
                     child: Text(
                       rows[i][1],
                       textAlign: TextAlign.right,
-                      style: const TextStyle(
-                        fontFamily: kFont,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.textDark,
-                      ),
+                      style: ks(13, w: FontWeight.w700, c: KP.ink),
                     ),
                   ),
                 ],
@@ -468,7 +397,7 @@ class _InformasiBahanPageState extends State<InformasiBahanPage> {
           children: [
             _sectionTitle('Persediaan'),
             Material(
-              color: AppColors.orange,
+              color: KP.orange,
               borderRadius: BorderRadius.circular(8),
               child: InkWell(
                 borderRadius: BorderRadius.circular(8),
@@ -501,21 +430,12 @@ class _InformasiBahanPageState extends State<InformasiBahanPage> {
         children: [
           Text(
             'Total ${formatQty(ing.totalStock, ing.unit)} dalam ${list.length} batch',
-            style: const TextStyle(
-              fontFamily: kFont,
-              fontSize: 16,
-              fontWeight: FontWeight.w700,
-              color: AppColors.textDark,
-            ),
+            style: ks(16, w: FontWeight.w700, c: KP.ink),
           ),
           const SizedBox(height: 2),
-          const Text(
+          Text(
             'Diurutkan dari tanggal kadaluwarsa terdekat',
-            style: TextStyle(
-              fontFamily: kFont,
-              fontSize: 11,
-              color: _C.summarySub,
-            ),
+            style: ks(11, c: _C.summarySub),
           ),
         ],
       ),
@@ -530,27 +450,18 @@ class _InformasiBahanPageState extends State<InformasiBahanPage> {
         color: AppColors.cardBg,
         borderRadius: BorderRadius.circular(8),
       ),
-      child: const Column(
+      child: Column(
         children: [
-          Icon(Icons.inventory_2_outlined, size: 30, color: AppColors.brown),
+          Icon(Icons.inventory_2_outlined, size: 30, color: KP.brown),
           SizedBox(height: 10),
           Text(
             'Belum ada batch persediaan',
-            style: TextStyle(
-              fontFamily: kFont,
-              fontSize: 14,
-              fontWeight: FontWeight.w600,
-              color: AppColors.textDark,
-            ),
+            style: ks(14, w: FontWeight.w600, c: KP.ink),
           ),
           SizedBox(height: 2),
           Text(
             'Stok akan muncul setelah barang diterima.',
-            style: TextStyle(
-              fontFamily: kFont,
-              fontSize: 12,
-              color: _C.subtitle,
-            ),
+            style: ks(12, c: _C.subtitle),
           ),
         ],
       ),
@@ -564,20 +475,11 @@ class _InformasiBahanPageState extends State<InformasiBahanPage> {
       children: [
         Text(
           label,
-          style: const TextStyle(
-            fontFamily: kFont,
-            fontSize: 14,
-            color: AppColors.neutralSubtitle,
-          ),
+          style: ks(14, c: AppColors.neutralSubtitle),
         ),
         Text(
           value,
-          style: const TextStyle(
-            fontFamily: kFont,
-            fontSize: 14,
-            fontWeight: FontWeight.w700,
-            color: AppColors.textDark,
-          ),
+          style: ks(14, w: FontWeight.w700, c: KP.ink),
         ),
       ],
     );
@@ -598,12 +500,7 @@ class _InformasiBahanPageState extends State<InformasiBahanPage> {
             children: [
               Text(
                 b.label,
-                style: const TextStyle(
-                  fontFamily: kFont,
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.textDark,
-                ),
+                style: ks(16, w: FontWeight.w700, c: KP.ink),
               ),
               if (warning)
                 Container(
@@ -621,17 +518,12 @@ class _InformasiBahanPageState extends State<InformasiBahanPage> {
                       const Icon(
                         Icons.warning_rounded,
                         size: 13,
-                        color: AppColors.brownDark,
+                        color: KP.brown,
                       ),
                       const SizedBox(width: 4),
                       Text(
                         expired ? 'Kadaluwarsa' : 'Akan Kadaluwarsa',
-                        style: const TextStyle(
-                          fontFamily: kFont,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.brownDark,
-                        ),
+                        style: ks(11, w: FontWeight.w600, c: KP.brown),
                       ),
                     ],
                   ),
@@ -651,7 +543,7 @@ class _InformasiBahanPageState extends State<InformasiBahanPage> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: AppColors.orange, width: 1),
+        border: Border.all(color: KP.orange, width: 1),
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(
@@ -676,22 +568,13 @@ class _InformasiBahanPageState extends State<InformasiBahanPage> {
                               : days == 0
                               ? 'Kadaluwarsa hari ini'
                               : 'Kadaluwarsa dalam $days hari',
-                          style: const TextStyle(
-                            fontFamily: kFont,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.brownDark,
-                          ),
+                          style: ks(12, w: FontWeight.w700, c: KP.brown),
                         ),
                         Text(
                           expired
                               ? 'Jangan digunakan, segera buang batch ini.'
                               : 'Gunakan batch ini lebih dulu.',
-                          style: const TextStyle(
-                            fontFamily: kFont,
-                            fontSize: 12,
-                            color: _C.subtitle,
-                          ),
+                          style: ks(12, c: _C.subtitle),
                         ),
                       ],
                     ),

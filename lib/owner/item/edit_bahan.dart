@@ -1,3 +1,5 @@
+import '../../kitchen/kitchen_chrome.dart' show KP, KT, KitchenTopBar, KitchenSearchRow, kCardDecoration;
+import '../../kasir/kasir_theme.dart' show ks;
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -105,7 +107,7 @@ class _EditInformasiBahanPageState extends State<EditInformasiBahanPage> {
   Future<void> _pilihFoto() async {
     final aksi = await showModalBottomSheet<_FotoAksi>(
       context: context,
-      backgroundColor: AppColors.background,
+      backgroundColor: KP.bg,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -118,7 +120,7 @@ class _EditInformasiBahanPageState extends State<EditInformasiBahanPage> {
               width: 42,
               height: 4,
               decoration: BoxDecoration(
-                color: AppColors.brown.withOpacity(0.3),
+                color: KP.brown.withOpacity(0.3),
                 borderRadius: BorderRadius.circular(10),
               ),
             ),
@@ -126,35 +128,31 @@ class _EditInformasiBahanPageState extends State<EditInformasiBahanPage> {
             ListTile(
               leading: const Icon(
                 Icons.photo_camera_outlined,
-                color: AppColors.brownDark,
+                color: KP.brown,
               ),
-              title: const Text(
+              title: Text(
                 'Ambil foto',
-                style: TextStyle(fontFamily: kFont, fontSize: 15),
+                style: ks(15),
               ),
               onTap: () => Navigator.pop(ctx, _FotoAksi.kamera),
             ),
             ListTile(
               leading: const Icon(
                 Icons.photo_library_outlined,
-                color: AppColors.brownDark,
+                color: KP.brown,
               ),
-              title: const Text(
+              title: Text(
                 'Pilih dari galeri',
-                style: TextStyle(fontFamily: kFont, fontSize: 15),
+                style: ks(15),
               ),
               onTap: () => Navigator.pop(ctx, _FotoAksi.galeri),
             ),
             if (_hasPhoto)
               ListTile(
                 leading: const Icon(Icons.delete_outline, color: AppColors.red),
-                title: const Text(
+                title: Text(
                   'Hapus foto',
-                  style: TextStyle(
-                    fontFamily: kFont,
-                    fontSize: 15,
-                    color: AppColors.red,
-                  ),
+                  style: ks(15, c: AppColors.red),
                 ),
                 onTap: () => Navigator.pop(ctx, _FotoAksi.hapus),
               ),
@@ -285,7 +283,7 @@ class _EditInformasiBahanPageState extends State<EditInformasiBahanPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: KP.bg,
       body: Column(
         children: [
           _buildHeader(context),
@@ -421,7 +419,7 @@ class _EditInformasiBahanPageState extends State<EditInformasiBahanPage> {
                     InkWell(
                       onTap: _saving ? null : _delete,
                       borderRadius: BorderRadius.circular(6),
-                      child: const Padding(
+                      child: Padding(
                         padding: EdgeInsets.symmetric(
                           horizontal: 8,
                           vertical: 6,
@@ -437,12 +435,7 @@ class _EditInformasiBahanPageState extends State<EditInformasiBahanPage> {
                             SizedBox(width: 8),
                             Text(
                               'Hapus bahan',
-                              style: TextStyle(
-                                fontFamily: kFont,
-                                fontSize: 13,
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.red,
-                              ),
+                              style: ks(13, w: FontWeight.w700, c: AppColors.red),
                             ),
                           ],
                         ),
@@ -457,9 +450,9 @@ class _EditInformasiBahanPageState extends State<EditInformasiBahanPage> {
                       child: ElevatedButton(
                         onPressed: _saving ? null : _save,
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.orange,
+                          backgroundColor: KP.orange,
                           disabledBackgroundColor:
-                          AppColors.orange.withOpacity(0.6),
+                          KP.orange.withOpacity(0.6),
                           foregroundColor: Colors.white,
                           elevation: 0,
                           shape: RoundedRectangleBorder(
@@ -475,18 +468,14 @@ class _EditInformasiBahanPageState extends State<EditInformasiBahanPage> {
                             color: Colors.white,
                           ),
                         )
-                            : const Row(
+                            : Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
                             Icon(Icons.check_circle_outline, size: 20),
                             SizedBox(width: 8),
                             Text(
                               'Simpan Perubahan',
-                              style: TextStyle(
-                                fontFamily: kFont,
-                                fontSize: 15,
-                                fontWeight: FontWeight.w600,
-                              ),
+                              style: ks(15, w: FontWeight.w600),
                             ),
                           ],
                         ),
@@ -504,49 +493,9 @@ class _EditInformasiBahanPageState extends State<EditInformasiBahanPage> {
 
   // ================= HEADER =================
   Widget _buildHeader(BuildContext context) {
-    return Container(
-      decoration: const BoxDecoration(
-        color: AppColors.headerBg,
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.overlayShadow,
-            blurRadius: 6,
-            offset: Offset(0, 2),
-          ),
-        ],
-      ),
-      child: SafeArea(
-        bottom: false,
-        child: SizedBox(
-          height: 64,
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              Align(
-                alignment: Alignment.centerLeft,
-                child: IconButton(
-                  padding: const EdgeInsets.only(left: 25),
-                  onPressed: _saving ? null : () => Navigator.maybePop(context),
-                  icon: const Icon(
-                    Icons.arrow_back,
-                    color: AppColors.textDark,
-                    size: 22,
-                  ),
-                ),
-              ),
-              const Text(
-                'Edit Informasi Bahan',
-                style: TextStyle(
-                  fontFamily: kFont,
-                  fontSize: 16,
-                  fontWeight: FontWeight.w500,
-                  color: AppColors.textDark,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
+    return KitchenTopBar(
+      title: 'Edit Informasi Bahan',
+      onBack: () => _saving ? null : () => Navigator.maybePop(context),
     );
   }
 
@@ -579,28 +528,19 @@ class _EditInformasiBahanPageState extends State<EditInformasiBahanPage> {
             photo,
             // lapisan putih transparan di atas foto
             Container(color: Colors.white.withOpacity(0.78)),
-            const Column(
+            Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 _CameraBox(),
                 SizedBox(height: 12),
                 Text(
                   'Ambil foto atau pilih dari galeri',
-                  style: TextStyle(
-                    fontFamily: kFont,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textDark,
-                  ),
+                  style: ks(13, w: FontWeight.w700, c: KP.ink),
                 ),
                 SizedBox(height: 2),
                 Text(
                   'Maks. 5 MB',
-                  style: TextStyle(
-                    fontFamily: kFont,
-                    fontSize: 12,
-                    color: _C.helper,
-                  ),
+                  style: ks(12, c: _C.helper),
                 ),
               ],
             ),
@@ -611,12 +551,7 @@ class _EditInformasiBahanPageState extends State<EditInformasiBahanPage> {
   }
 
   // ================= KOMPONEN KECIL =================
-  static const _inputStyle = TextStyle(
-    fontFamily: kFont,
-    fontSize: 14,
-    fontWeight: FontWeight.w700,
-    color: AppColors.textDark,
-  );
+  static final _inputStyle = ks(14, w: FontWeight.w700, c: KP.ink);
 
   Widget _label(String text) {
     return Row(
@@ -624,21 +559,11 @@ class _EditInformasiBahanPageState extends State<EditInformasiBahanPage> {
       children: [
         Text(
           text,
-          style: const TextStyle(
-            fontFamily: kFont,
-            fontSize: 13,
-            fontWeight: FontWeight.w700,
-            color: AppColors.textDark,
-          ),
+          style: ks(13, w: FontWeight.w700, c: KP.ink),
         ),
-        const Text(
+        Text(
           '*Wajib',
-          style: TextStyle(
-            fontFamily: kFont,
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
-            color: AppColors.red,
-          ),
+          style: ks(12, w: FontWeight.w600, c: AppColors.red),
         ),
       ],
     );
@@ -647,16 +572,11 @@ class _EditInformasiBahanPageState extends State<EditInformasiBahanPage> {
   Widget _helper(String text) {
     return Text(
       text,
-      style: const TextStyle(
-        fontFamily: kFont,
-        fontSize: 13,
-        height: 1.35,
-        color: _C.helper,
-      ),
+      style: ks(13, c: _C.helper, h: 1.35),
     );
   }
 
-  OutlineInputBorder _border({Color color = AppColors.brown, double w = 1}) {
+  OutlineInputBorder _border({Color color = KP.brown, double w = 1}) {
     return OutlineInputBorder(
       borderRadius: BorderRadius.circular(8),
       borderSide: BorderSide(color: color, width: w),
@@ -666,12 +586,8 @@ class _EditInformasiBahanPageState extends State<EditInformasiBahanPage> {
   InputDecoration _dec({String? hint}) {
     return InputDecoration(
       hintText: hint,
-      hintStyle: const TextStyle(
-        fontFamily: kFont,
-        fontSize: 14,
-        color: _C.hint,
-      ),
-      errorStyle: const TextStyle(fontFamily: kFont, fontSize: 11),
+      hintStyle: ks(14, c: _C.hint),
+      errorStyle: ks(11),
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
       enabledBorder: _border(),
       focusedBorder: _border(w: 1.5),
@@ -688,7 +604,7 @@ class _EditInformasiBahanPageState extends State<EditInformasiBahanPage> {
       decoration: BoxDecoration(
         color: _C.lockedBg,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: AppColors.brown),
+        border: Border.all(color: KP.brown),
       ),
       padding: fullWidth ? const EdgeInsets.symmetric(horizontal: 16) : null,
       child: Row(
@@ -697,14 +613,10 @@ class _EditInformasiBahanPageState extends State<EditInformasiBahanPage> {
         children: [
           Text(
             text,
-            style: const TextStyle(
-              fontFamily: kFont,
-              fontSize: 14,
-              color: AppColors.brown,
-            ),
+            style: ks(14, c: KP.brown),
           ),
           if (!fullWidth) const SizedBox(width: 4),
-          const Icon(Icons.lock_outline, size: 15, color: AppColors.brown),
+          const Icon(Icons.lock_outline, size: 15, color: KP.brown),
         ],
       ),
     );
@@ -723,7 +635,7 @@ class _EditInformasiBahanPageState extends State<EditInformasiBahanPage> {
       padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: AppColors.brown),
+        border: Border.all(color: KP.brown),
         color: Colors.white,
       ),
       child: DropdownButtonHideUnderline(
@@ -734,14 +646,9 @@ class _EditInformasiBahanPageState extends State<EditInformasiBahanPage> {
           borderRadius: BorderRadius.circular(8),
           icon: const Icon(
             Icons.keyboard_arrow_down_rounded,
-            color: AppColors.brown,
+            color: KP.brown,
           ),
-          style: TextStyle(
-            fontFamily: kFont,
-            fontSize: 14,
-            fontWeight: normalWeight ? FontWeight.w400 : FontWeight.w700,
-            color: AppColors.textDark,
-          ),
+          style: ks(14, w: normalWeight ? FontWeight.w400 : FontWeight.w700, c: KP.ink),
           items: items
               .map(
                 (e) => DropdownMenuItem<T>(value: e, child: Text(labelOf(e))),
@@ -769,7 +676,7 @@ class _CameraBox extends StatelessWidget {
       child: const Icon(
         Icons.photo_camera_outlined,
         size: 24,
-        color: AppColors.brown,
+        color: KP.brown,
       ),
     );
   }
@@ -784,18 +691,8 @@ class _DeleteBahanDialog extends StatelessWidget {
 
   const _DeleteBahanDialog({required this.name, required this.recipeCount});
 
-  static const _body = TextStyle(
-    fontFamily: kFont,
-    fontSize: 14,
-    height: 1.4,
-    color: AppColors.textDark,
-  );
-  static const _accent = TextStyle(
-    fontFamily: kFont,
-    fontSize: 14,
-    height: 1.4,
-    color: AppColors.accent,
-  );
+  static final _body = ks(14, c: KP.ink, h: 1.4);
+  static final _accent = ks(14, c: AppColors.accent, h: 1.4);
 
   @override
   Widget build(BuildContext context) {
@@ -827,14 +724,9 @@ class _DeleteBahanDialog extends StatelessWidget {
               const SizedBox(height: 24),
 
               // Judul
-              const Text(
+              Text(
                 'Hapus bahan?',
-                style: TextStyle(
-                  fontFamily: kFont,
-                  fontSize: 20,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.textDark,
-                ),
+                style: ks(20, w: FontWeight.w700, c: KP.ink),
               ),
               const SizedBox(height: 14),
 
@@ -844,9 +736,9 @@ class _DeleteBahanDialog extends StatelessWidget {
                   TextSpan(
                     children: [
                       TextSpan(text: name, style: _accent),
-                      const TextSpan(text: ' dipakai di ', style: _body),
+                      TextSpan(text: ' dipakai di ', style: _body),
                       TextSpan(text: '$recipeCount resep', style: _accent),
-                      const TextSpan(text: '.', style: _body),
+                      TextSpan(text: '.', style: _body),
                     ],
                   ),
                   textAlign: TextAlign.center,
@@ -856,7 +748,7 @@ class _DeleteBahanDialog extends StatelessWidget {
                   TextSpan(
                     children: [
                       TextSpan(text: name, style: _accent),
-                      const TextSpan(
+                      TextSpan(
                         text: ' belum dipakai di resep mana pun.',
                         style: _body,
                       ),
@@ -885,22 +777,18 @@ class _DeleteBahanDialog extends StatelessWidget {
                       child: OutlinedButton(
                         onPressed: () => Navigator.pop(context, false),
                         style: OutlinedButton.styleFrom(
-                          foregroundColor: AppColors.brownDark,
+                          foregroundColor: KP.brown,
                           side: const BorderSide(
-                            color: AppColors.brownDark,
+                            color: KP.brown,
                             width: 1.5,
                           ),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(8),
                           ),
                         ),
-                        child: const Text(
+                        child: Text(
                           'Batal',
-                          style: TextStyle(
-                            fontFamily: kFont,
-                            fontSize: 14,
-                            fontWeight: FontWeight.w700,
-                          ),
+                          style: ks(14, w: FontWeight.w700),
                         ),
                       ),
                     ),
@@ -919,13 +807,9 @@ class _DeleteBahanDialog extends StatelessWidget {
                             borderRadius: BorderRadius.circular(8),
                           ),
                         ),
-                        child: const Text(
+                        child: Text(
                           'Hapus',
-                          style: TextStyle(
-                            fontFamily: kFont,
-                            fontSize: 14,
-                            fontWeight: FontWeight.w700,
-                          ),
+                          style: ks(14, w: FontWeight.w700),
                         ),
                       ),
                     ),

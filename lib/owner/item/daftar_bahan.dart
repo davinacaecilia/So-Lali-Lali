@@ -1,3 +1,5 @@
+import '../../kitchen/kitchen_chrome.dart' show KP, KT, KitchenTopBar, KitchenFilterButton, kCardDecoration;
+import '../../kasir/kasir_theme.dart' show ks;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -116,7 +118,7 @@ class DaftarBahan extends StatefulWidget {
 
 class _DaftarBahanState extends State<DaftarBahan> {
   // Warna khusus halaman ini (diambil dari desain)
-  static const _orange = AppColors.orangeAccent;
+  static const _orange = KP.orange;
   static const _peach = AppColors.peach;
   static const _field = AppColors.fieldBg;
   static const _fieldBorder = AppColors.fieldBorder;
@@ -302,60 +304,33 @@ class _DaftarBahanState extends State<DaftarBahan> {
 
   // ---------- Search + filter ----------
   Widget _buildSearchRow() {
-    OutlineInputBorder border() => OutlineInputBorder(
-      borderRadius: BorderRadius.circular(10),
-      borderSide: const BorderSide(color: _fieldBorder),
-    );
-
     return Row(
       children: [
         Expanded(
-          child: SizedBox(
-            height: 44,
+          child: Container(
+            height: 52,
+            decoration: kCardDecoration(),
             child: TextField(
               controller: _searchCtrl,
               onChanged: (v) => setState(() => _query = v),
-              style: const TextStyle(fontSize: 14, color: AppColors.textDark),
+              style: ks(KT.body, c: KP.ink),
               decoration: InputDecoration(
+                isCollapsed: true,
+                border: InputBorder.none,
                 hintText: 'Cari nama bahan',
-                hintStyle: const TextStyle(fontSize: 14, color: _hint),
-                prefixIcon: const Icon(
-                  Icons.search,
-                  size: 20,
-                  color: _iconMuted,
-                ),
-                filled: true,
-                fillColor: _field,
-                contentPadding: EdgeInsets.zero,
-                enabledBorder: border(),
-                focusedBorder: border(),
+                hintStyle: ks(KT.secondary, c: KP.inkSoft),
+                prefixIcon: const Icon(Icons.search, color: KP.navy, size: 24),
+                contentPadding: const EdgeInsets.symmetric(vertical: 15),
               ),
             ),
           ),
         ),
-        const SizedBox(width: 8),
-        GestureDetector(
-          onTap: _openFilter,
-          child: Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              color: _filter.isDefault ? _field : _orange,
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(
-                color: _filter.isDefault ? _fieldBorder : _orange,
-              ),
-            ),
-            child: Icon(
-              Icons.tune_rounded,
-              size: 22,
-              color: _filter.isDefault ? _iconMuted : Colors.white,
-            ),
-          ),
-        ),
+        const SizedBox(width: 10),
+        KitchenFilterButton(onTap: _openFilter),
       ],
     );
   }
+
 
   // ---------- Tombol tambah (+) ----------
   Widget _buildAddFab() {
@@ -397,11 +372,7 @@ class _DaftarBahanState extends State<DaftarBahan> {
         const SizedBox(height: 18),
         Text(
           title,
-          style: const TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.w700,
-            color: AppColors.textDark,
-          ),
+          style: ks(16, w: FontWeight.w700, c: KP.ink),
         ),
         const SizedBox(height: 6),
         SizedBox(
@@ -409,11 +380,7 @@ class _DaftarBahanState extends State<DaftarBahan> {
           child: Text(
             subtitle,
             textAlign: TextAlign.center,
-            style: const TextStyle(
-              fontSize: 13.5,
-              height: 1.45,
-              color: _subtitle,
-            ),
+            style: ks(13.5, c: _subtitle, h: 1.45),
           ),
         ),
         if (buttonLabel != null) ...[
@@ -434,10 +401,7 @@ class _DaftarBahanState extends State<DaftarBahan> {
               icon: const Icon(Icons.add, size: 20),
               label: Text(
                 buttonLabel,
-                style: const TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w500,
-                ),
+                style: ks(14, w: FontWeight.w500),
               ),
             ),
           ),
@@ -460,7 +424,7 @@ class _BahanTile extends StatelessWidget {
 
   /// Foto bahan; kalau tidak ada / gagal dimuat, tampilkan ikon kategori.
   Widget _buildThumb() {
-    final placeholder = Icon(item.icon, size: 28, color: AppColors.brown);
+    final placeholder = Icon(item.icon, size: 28, color: KP.brown);
     final url = item.photoUrl;
     if (url == null || url.isEmpty) return placeholder;
 
@@ -478,9 +442,9 @@ class _BahanTile extends StatelessWidget {
     final style = _statusStyle(item.status);
 
     return Padding(
-      padding: const EdgeInsets.only(bottom: 25),
+      padding: const EdgeInsets.only(bottom: 12),
       child: InkWell(
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(18),
         onTap: () {
           Navigator.push(
             context,
@@ -489,7 +453,10 @@ class _BahanTile extends StatelessWidget {
             ),
           );
         },
-        child: Row(
+        child: Container(
+          padding: const EdgeInsets.all(12),
+          decoration: kCardDecoration(),
+          child: Row(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             // Foto / ikon bahan
@@ -513,20 +480,11 @@ class _BahanTile extends StatelessWidget {
                     item.name,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.textDark,
-                      height: 1.25,
-                    ),
+                    style: ks(16, w: FontWeight.w600, c: KP.ink, h: 1.25),
                   ),
                   Text(
                     item.category,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: _subtitle,
-                      height: 1.3,
-                    ),
+                    style: ks(12, c: _subtitle, h: 1.3),
                   ),
                 ],
               ),
@@ -552,11 +510,7 @@ class _BahanTile extends StatelessWidget {
                       const SizedBox(width: 4),
                       Text(
                         style.label,
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w600,
-                          color: style.fg,
-                        ),
+                        style: ks(11.5, w: FontWeight.w600, c: style.fg),
                       ),
                     ],
                   ),
@@ -564,15 +518,12 @@ class _BahanTile extends StatelessWidget {
                 const SizedBox(height: 6),
                 Text(
                   item.quantity,
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
-                    color: style.qtyColor,
-                  ),
+                  style: ks(16, w: FontWeight.w600, c: style.qtyColor),
                 ),
               ],
             ),
           ],
+        ),
         ),
       ),
     );
@@ -586,7 +537,7 @@ class _BahanTile extends StatelessWidget {
           icon: Icons.check_circle_outline,
           bg: AppColors.safeBg,
           fg: AppColors.green,
-          qtyColor: AppColors.textDark,
+          qtyColor: KP.ink,
         );
       case StockStatus.menipis:
         return const _StatusStyle(

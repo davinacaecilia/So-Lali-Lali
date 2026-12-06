@@ -1,3 +1,5 @@
+import '../../kitchen/kitchen_chrome.dart' show KP, KT, KitchenTopBar, KitchenSearchRow, kCardDecoration;
+import '../../kasir/kasir_theme.dart' show ks;
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -34,7 +36,7 @@ class TambahMenuBaruPage extends StatefulWidget {
 
 class _TambahMenuBaruPageState extends State<TambahMenuBaruPage> {
   // Warna khusus halaman ini (dari desain).
-  static const _headerBg = Color(0xFFFBF7EE);
+  static const _headerBg = Color(0xFFFFFAF0);
   static const _border = Color(0xFF7A4A12);
   static const _stepActive = Color(0xFFE8A22B);
   static const _stepIdle = Color(0xFFFBDCC3);
@@ -84,7 +86,7 @@ class _TambahMenuBaruPageState extends State<TambahMenuBaruPage> {
               width: 42,
               height: 4,
               decoration: BoxDecoration(
-                color: AppColors.brown.withOpacity(0.3),
+                color: KP.brown.withOpacity(0.3),
                 borderRadius: BorderRadius.circular(10),
               ),
             ),
@@ -92,7 +94,7 @@ class _TambahMenuBaruPageState extends State<TambahMenuBaruPage> {
             ListTile(
               leading: const Icon(
                 Icons.photo_camera_outlined,
-                color: AppColors.brownDark,
+                color: KP.brown,
               ),
               title: const Text('Ambil foto'),
               onTap: () => Navigator.pop(ctx, _FotoAksi.kamera),
@@ -100,7 +102,7 @@ class _TambahMenuBaruPageState extends State<TambahMenuBaruPage> {
             ListTile(
               leading: const Icon(
                 Icons.photo_library_outlined,
-                color: AppColors.brownDark,
+                color: KP.brown,
               ),
               title: const Text('Pilih dari galeri'),
               onTap: () => Navigator.pop(ctx, _FotoAksi.galeri),
@@ -191,24 +193,9 @@ class _TambahMenuBaruPageState extends State<TambahMenuBaruPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.white,
-      appBar: AppBar(
-        backgroundColor: _headerBg,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        centerTitle: false,
-        titleSpacing: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: AppColors.textDark),
-          onPressed: () => Navigator.pop(context),
-        ),
-        title: const Text(
-          'Tambahkan Menu Baru',
-          style: TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.w700,
-            color: AppColors.textDark,
-          ),
-        ),
+      appBar: PreferredSize(
+        preferredSize: Size.fromHeight(68 + MediaQuery.of(context).padding.top),
+        child: KitchenTopBar(title: 'Tambahkan Menu Baru', onBack: () => Navigator.pop(context)),
       ),
       body: SafeArea(
         child: Column(
@@ -266,7 +253,7 @@ class _TambahMenuBaruPageState extends State<TambahMenuBaruPage> {
                     child: ElevatedButton(
                       onPressed: _valid ? _next : null,
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.orangeAccent,
+                        backgroundColor: KP.orange,
                         foregroundColor: Colors.white,
                         disabledBackgroundColor: _btnDisabled,
                         disabledForegroundColor: _btnDisabledText,
@@ -275,15 +262,12 @@ class _TambahMenuBaruPageState extends State<TambahMenuBaruPage> {
                           borderRadius: BorderRadius.circular(8),
                         ),
                       ),
-                      child: const Row(
+                      child: Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           Text(
                             'Berikutnya',
-                            style: TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w700,
-                            ),
+                            style: ks(15, w: FontWeight.w700),
                           ),
                           SizedBox(width: 6),
                           Icon(Icons.arrow_forward, size: 18),
@@ -292,10 +276,10 @@ class _TambahMenuBaruPageState extends State<TambahMenuBaruPage> {
                     ),
                   ),
                   const SizedBox(height: 12),
-                  const Text(
+                  Text(
                     'Resep diatur di langkah ke-2',
                     textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 12, color: AppColors.brownDark),
+                    style: ks(12, c: KP.brown),
                   ),
                 ],
               ),
@@ -322,12 +306,12 @@ class _TambahMenuBaruPageState extends State<TambahMenuBaruPage> {
 
     return Column(
       children: [
-        const Row(
+        Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Text(
               'Langkah 1 dari 2',
-              style: TextStyle(fontSize: 13.5, color: AppColors.brownDark),
+              style: ks(13.5, c: KP.brown),
             ),
             Text(
               'INFORMASI DASAR',
@@ -335,7 +319,7 @@ class _TambahMenuBaruPageState extends State<TambahMenuBaruPage> {
                 fontSize: 11.5,
                 fontWeight: FontWeight.w700,
                 letterSpacing: 0.4,
-                color: AppColors.brownDark,
+                color: KP.brown,
               ),
             ),
           ],
@@ -356,25 +340,17 @@ class _TambahMenuBaruPageState extends State<TambahMenuBaruPage> {
       children: [
         Text(
           text,
-          style: const TextStyle(
-            fontSize: 15,
-            fontWeight: FontWeight.w700,
-            color: _label,
-          ),
+          style: ks(15, w: FontWeight.w700, c: _label),
         ),
         if (required)
-          const Text(
+          Text(
             '*Wajib',
-            style: TextStyle(
-              fontSize: 12.5,
-              fontWeight: FontWeight.w600,
-              color: _required,
-            ),
+            style: ks(12.5, w: FontWeight.w600, c: _required),
           ),
         if (optional)
-          const Text(
+          Text(
             'Opsional',
-            style: TextStyle(fontSize: 12.5, color: AppColors.subtitle),
+            style: ks(12.5, c: AppColors.subtitle),
           ),
       ],
     );
@@ -396,10 +372,10 @@ class _TambahMenuBaruPageState extends State<TambahMenuBaruPage> {
         controller: controller,
         textCapitalization: textCapitalization,
         onChanged: (_) => setState(() {}),
-        style: const TextStyle(fontSize: 15, color: AppColors.textDark),
+        style: ks(15, c: KP.ink),
         decoration: InputDecoration(
           hintText: hint,
-          hintStyle: const TextStyle(fontSize: 15, color: AppColors.fieldHint),
+          hintStyle: ks(15, c: AppColors.fieldHint),
           contentPadding: const EdgeInsets.symmetric(horizontal: 16),
           enabledBorder: _outline(),
           focusedBorder: _outline(),
@@ -420,14 +396,14 @@ class _TambahMenuBaruPageState extends State<TambahMenuBaruPage> {
         child: DropdownButton<String>(
           value: _selectedCategory,
           isExpanded: true,
-          hint: const Text(
+          hint: Text(
             'Pilih kategori',
-            style: TextStyle(fontSize: 15, color: AppColors.fieldHint),
+            style: ks(15, c: AppColors.fieldHint),
           ),
           icon: const Icon(Icons.keyboard_arrow_down_rounded, color: _border),
           dropdownColor: Colors.white,
           borderRadius: BorderRadius.circular(10),
-          style: const TextStyle(fontSize: 15, color: AppColors.textDark),
+          style: ks(15, c: KP.ink),
           items: kMenuCategories
               .map((c) => DropdownMenuItem(value: c.key, child: Text(c.label)))
               .toList(),
@@ -451,13 +427,9 @@ class _TambahMenuBaruPageState extends State<TambahMenuBaruPage> {
             width: 48,
             alignment: Alignment.center,
             color: _prefixBg,
-            child: const Text(
+            child: Text(
               'Rp',
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
-                color: AppColors.brownDark,
-              ),
+              style: ks(16, w: FontWeight.w700, c: KP.brown),
             ),
           ),
           Expanded(
@@ -466,10 +438,10 @@ class _TambahMenuBaruPageState extends State<TambahMenuBaruPage> {
               keyboardType: TextInputType.number,
               inputFormatters: [_RibuanFormatter()],
               onChanged: (_) => setState(() {}),
-              style: const TextStyle(fontSize: 15, color: AppColors.textDark),
-              decoration: const InputDecoration(
+              style: ks(15, c: KP.ink),
+              decoration: InputDecoration(
                 hintText: '0',
-                hintStyle: TextStyle(fontSize: 15, color: AppColors.fieldHint),
+                hintStyle: ks(15, c: AppColors.fieldHint),
                 contentPadding: EdgeInsets.symmetric(horizontal: 16),
                 border: InputBorder.none,
               ),
@@ -509,7 +481,7 @@ class _TambahMenuBaruPageState extends State<TambahMenuBaruPage> {
                 child: const Icon(
                   Icons.edit_outlined,
                   size: 18,
-                  color: AppColors.brownDark,
+                  color: KP.brown,
                 ),
               ),
             ),
@@ -527,22 +499,18 @@ class _TambahMenuBaruPageState extends State<TambahMenuBaruPage> {
               ),
               child: const Icon(
                 Icons.photo_camera_outlined,
-                color: AppColors.brownDark,
+                color: KP.brown,
               ),
             ),
             const SizedBox(height: 14),
-            const Text(
+            Text(
               'Ambil foto atau pilih dari galeri',
-              style: TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w700,
-                color: _label,
-              ),
+              style: ks(14, w: FontWeight.w700, c: _label),
             ),
             const SizedBox(height: 4),
-            const Text(
+            Text(
               'Maks. 5 MB',
-              style: TextStyle(fontSize: 13, color: AppColors.brownDark),
+              style: ks(13, c: KP.brown),
             ),
           ],
         ),

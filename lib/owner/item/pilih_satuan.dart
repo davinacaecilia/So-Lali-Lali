@@ -1,3 +1,5 @@
+import '../../kitchen/kitchen_chrome.dart' show KP, KT, KitchenTopBar, KitchenSearchRow, kCardDecoration;
+import '../../kasir/kasir_theme.dart' show ks;
 import 'package:flutter/material.dart';
 
 import '../../constants/ingredient_options.dart';
@@ -41,7 +43,7 @@ class _PilihSatuanSheetState extends State<_PilihSatuanSheet> {
   static const Color _divider = AppColors.sheetDivider;
   static const Color _radioOff = AppColors.sheetRadioOff;
   static const Color _subText = AppColors.subtitle;
-  static const Color _btn = AppColors.orangeAccent;
+  static const Color _btn = KP.orange;
 
   String? _selected; // kunci satuan
   final List<String> _custom = []; // kunci satuan khusus ("x:...")
@@ -65,39 +67,26 @@ class _PilihSatuanSheetState extends State<_PilihSatuanSheet> {
       builder: (ctx) => AlertDialog(
         backgroundColor: _sheetBg,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-        title: const Text(
+        title: Text(
           'Tambah satuan khusus',
-          style: TextStyle(
-            fontFamily: kFont,
-            fontSize: 16,
-            fontWeight: FontWeight.w600,
-            color: AppColors.textDark,
-          ),
+          style: ks(16, w: FontWeight.w600, c: KP.ink),
         ),
         content: TextField(
           controller: ctrl,
           autofocus: true,
           maxLength: 15,
-          style: const TextStyle(
-            fontFamily: kFont,
-            fontSize: 14,
-            color: AppColors.textDark,
-          ),
+          style: ks(14, c: KP.ink),
           decoration: InputDecoration(
             counterText: '',
             hintText: 'Contoh: karung, ikat, dus',
-            hintStyle: const TextStyle(
-              fontFamily: kFont,
-              fontSize: 14,
-              color: AppColors.mutedText,
-            ),
+            hintStyle: ks(14, c: AppColors.mutedText),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(10),
-              borderSide: const BorderSide(color: AppColors.brown),
+              borderSide: const BorderSide(color: KP.brown),
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(10),
-              borderSide: const BorderSide(color: AppColors.brown, width: 1.5),
+              borderSide: const BorderSide(color: KP.brown, width: 1.5),
             ),
           ),
           onSubmitted: (v) => Navigator.pop(ctx, v.trim()),
@@ -117,7 +106,7 @@ class _PilihSatuanSheetState extends State<_PilihSatuanSheet> {
               style: TextStyle(
                 fontFamily: kFont,
                 fontWeight: FontWeight.w600,
-                color: AppColors.brownDark,
+                color: KP.brown,
               ),
             ),
           ),
@@ -175,14 +164,9 @@ class _PilihSatuanSheetState extends State<_PilihSatuanSheet> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text(
+                Text(
                   'Pilih Satuan',
-                  style: TextStyle(
-                    fontFamily: kFont,
-                    fontSize: 18,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.textDark,
-                  ),
+                  style: ks(18, w: FontWeight.w600, c: KP.ink),
                 ),
                 GestureDetector(
                   behavior: HitTestBehavior.opaque,
@@ -192,7 +176,7 @@ class _PilihSatuanSheetState extends State<_PilihSatuanSheet> {
                     child: Icon(
                       Icons.close,
                       size: 24,
-                      color: AppColors.textDark,
+                      color: KP.ink,
                     ),
                   ),
                 ),
@@ -233,14 +217,9 @@ class _PilihSatuanSheetState extends State<_PilihSatuanSheet> {
                     borderRadius: BorderRadius.circular(6),
                   ),
                 ),
-                child: const Text(
+                child: Text(
                   'Pilih Satuan',
-                  style: TextStyle(
-                    fontFamily: kFont,
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: Colors.white,
-                  ),
+                  style: ks(14, w: FontWeight.w600, c: Colors.white),
                 ),
               ),
             ),
@@ -253,17 +232,12 @@ class _PilihSatuanSheetState extends State<_PilihSatuanSheet> {
               padding: const EdgeInsets.symmetric(vertical: 16),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
-                children: const [
+                children: [
                   Icon(Icons.add_circle_outline, size: 18, color: _sectionText),
                   SizedBox(width: 6),
                   Text(
                     'Tambah satuan khusus',
-                    style: TextStyle(
-                      fontFamily: kFont,
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w500,
-                      color: _sectionText,
-                    ),
+                    style: ks(13.5, w: FontWeight.w500, c: _sectionText),
                   ),
                 ],
               ),
@@ -312,22 +286,13 @@ class _PilihSatuanSheetState extends State<_PilihSatuanSheet> {
           children: [
             Text(
               u.label,
-              style: const TextStyle(
-                fontFamily: kFont,
-                fontSize: 15,
-                fontWeight: FontWeight.w600,
-                color: AppColors.textDark,
-              ),
+              style: ks(15, w: FontWeight.w600, c: KP.ink),
             ),
             if (u.name != null) ...[
               const SizedBox(width: 8),
               Text(
                 '(${u.name})',
-                style: const TextStyle(
-                  fontFamily: kFont,
-                  fontSize: 11.5,
-                  color: _subText,
-                ),
+                style: ks(11.5, c: _subText),
               ),
             ],
             const Spacer(),
@@ -354,7 +319,7 @@ class _PilihSatuanSheetState extends State<_PilihSatuanSheet> {
           height: 10,
           decoration: const BoxDecoration(
             shape: BoxShape.circle,
-            color: AppColors.textDark,
+            color: KP.ink,
           ),
         ),
       )

@@ -1,3 +1,5 @@
+import '../../kitchen/kitchen_chrome.dart' show KP, KT, KitchenTopBar, KitchenFilterButton, kCardDecoration;
+import '../../kasir/kasir_theme.dart' show ks;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -50,11 +52,7 @@ void tampilToastSukses(
               Expanded(
                 child: Text(
                   pesan,
-                  style: const TextStyle(
-                    fontFamily: kFont,
-                    fontSize: 14.5,
-                    color: Colors.white,
-                  ),
+                  style: ks(14.5, c: Colors.white),
                 ),
               ),
               if (onLihat != null) ...[
@@ -67,12 +65,7 @@ void tampilToastSukses(
                   },
                   child: Text(
                     labelAksi,
-                    style: const TextStyle(
-                      fontFamily: kFont,
-                      fontSize: 14.5,
-                      fontWeight: FontWeight.w700,
-                      color: Color(0xFFF2C94C),
-                    ),
+                    style: ks(14.5, w: FontWeight.w700, c: Color(0xFFF2C94C)),
                   ),
                 ),
               ],
@@ -236,21 +229,14 @@ class _TambahSupplier2PageState extends State<TambahSupplier2Page> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(text,
-                  style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.textDark)),
+                  style: ks(14, w: FontWeight.w700, c: KP.ink)),
               if (subtitle != null)
                 Text(subtitle,
-                    style: const TextStyle(
-                        fontSize: 13, color: AppColors.warmSubtitle)),
+                    style: ks(13, c: AppColors.warmSubtitle)),
             ],
           ),
-          const Text('*Wajib',
-              style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.red)),
+          Text('*Wajib',
+              style: ks(12, w: FontWeight.w600, c: AppColors.red)),
         ],
       ),
     );
@@ -258,7 +244,7 @@ class _TambahSupplier2PageState extends State<TambahSupplier2Page> {
 
   OutlineInputBorder _border({double width = 1}) => OutlineInputBorder(
     borderRadius: BorderRadius.circular(10),
-    borderSide: BorderSide(color: AppColors.brown, width: width),
+    borderSide: BorderSide(color: KP.brown, width: width),
   );
 
   // ===== Indikator langkah =====
@@ -266,7 +252,7 @@ class _TambahSupplier2PageState extends State<TambahSupplier2Page> {
     Widget bar() => Container(
       height: 5,
       decoration: BoxDecoration(
-        color: AppColors.orangeAccent,
+        color: KP.orange,
         borderRadius: BorderRadius.circular(3),
       ),
     );
@@ -275,14 +261,11 @@ class _TambahSupplier2PageState extends State<TambahSupplier2Page> {
       padding: const EdgeInsets.fromLTRB(25, 16, 25, 0),
       child: Column(
         children: [
-          const Row(
+          Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text('Langkah 2 dari 2',
-                  style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w500,
-                      color: AppColors.accent)),
+                  style: ks(14, w: FontWeight.w500, c: AppColors.accent)),
               Text('INFORMASI LANJUTAN',
                   style: TextStyle(
                       fontSize: 11,
@@ -316,13 +299,13 @@ class _TambahSupplier2PageState extends State<TambahSupplier2Page> {
           value: _termin,
           isExpanded: true,
           icon: const Icon(Icons.keyboard_arrow_down,
-              color: AppColors.brown, size: 24),
-          dropdownColor: AppColors.background,
+              color: KP.brown, size: 24),
+          dropdownColor: KP.bg,
           borderRadius: BorderRadius.circular(10),
-          style: const TextStyle(fontSize: 14.5, color: AppColors.brown),
+          style: ks(14.5, c: KP.brown),
           decoration: InputDecoration(
             filled: true,
-            fillColor: AppColors.background,
+            fillColor: KP.bg,
             contentPadding:
             const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
             enabledBorder: _border(),
@@ -344,10 +327,10 @@ class _TambahSupplier2PageState extends State<TambahSupplier2Page> {
       children: [
         _label('Bahan yang Disuplai'),
         if (_bahan.isEmpty)
-          const Padding(
+          Padding(
             padding: EdgeInsets.only(bottom: 12),
             child: Text('Belum ada bahan. Tambahkan minimal satu bahan.',
-                style: TextStyle(fontSize: 12.5, color: AppColors.photoHint)),
+                style: ks(12.5, c: AppColors.photoHint)),
           ),
         ..._bahan.asMap().entries.map((e) => _barisBahan(e.key, e.value)),
         const SizedBox(height: 2),
@@ -366,9 +349,9 @@ class _TambahSupplier2PageState extends State<TambahSupplier2Page> {
             Expanded(
               child: Container(
                 decoration: BoxDecoration(
-                  color: AppColors.background,
+                  color: KP.bg,
                   borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: AppColors.brown, width: 1),
+                  border: Border.all(color: KP.brown, width: 1),
                 ),
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(7),
@@ -385,10 +368,7 @@ class _TambahSupplier2PageState extends State<TambahSupplier2Page> {
                                   b.option.name,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    fontSize: 15,
-                                    color: AppColors.textDark,
-                                  ),
+                                  style: ks(15, c: KP.ink),
                                 ),
                               ),
                               if (b.isMain) ...[
@@ -400,10 +380,8 @@ class _TambahSupplier2PageState extends State<TambahSupplier2Page> {
                                     color: AppColors.chipBg,
                                     borderRadius: BorderRadius.circular(2),
                                   ),
-                                  child: const Text('Utama',
-                                      style: TextStyle(
-                                          fontSize: 10,
-                                          color: AppColors.warmSubtitle)),
+                                  child: Text('Utama',
+                                      style: ks(10, c: AppColors.warmSubtitle)),
                                 ),
                               ],
                             ],
@@ -418,16 +396,12 @@ class _TambahSupplier2PageState extends State<TambahSupplier2Page> {
                         decoration: const BoxDecoration(
                           color: Color(0xFFF3E8D6),
                           border: Border(
-                            left: BorderSide(color: AppColors.brown, width: 1),
+                            left: BorderSide(color: KP.brown, width: 1),
                           ),
                         ),
                         child: Text(
                           '${formatRupiah(b.price)}/${b.option.displayUnit}',
-                          style: const TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.brown,
-                          ),
+                          style: ks(15, w: FontWeight.w700, c: KP.brown),
                         ),
                       ),
                     ],
@@ -444,12 +418,12 @@ class _TambahSupplier2PageState extends State<TambahSupplier2Page> {
                 width: 60,
                 height: 56,
                 decoration: BoxDecoration(
-                  color: AppColors.background,
+                  color: KP.bg,
                   borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: AppColors.brown, width: 1),
+                  border: Border.all(color: KP.brown, width: 1),
                 ),
                 child: const Icon(Icons.remove,
-                    size: 20, color: AppColors.textDark),
+                    size: 20, color: KP.ink),
               ),
             ),
           ],
@@ -465,20 +439,17 @@ class _TambahSupplier2PageState extends State<TambahSupplier2Page> {
       child: InkWell(
         onTap: _tambahBahan,
         borderRadius: BorderRadius.circular(8),
-        child: const SizedBox(
+        child: SizedBox(
           width: double.infinity,
           height: 56,
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Icon(Icons.add_circle_outline,
-                  size: 20, color: AppColors.textDark),
+                  size: 20, color: KP.ink),
               SizedBox(width: 8),
               Text('Tambah Bahan',
-                  style: TextStyle(
-                      fontSize: 14.5,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.textDark)),
+                  style: ks(14.5, w: FontWeight.w600, c: KP.ink)),
             ],
           ),
         ),
@@ -495,7 +466,7 @@ class _TambahSupplier2PageState extends State<TambahSupplier2Page> {
         textTheme: theme.textTheme.apply(fontFamily: kFont),
       ),
       child: Scaffold(
-        backgroundColor: AppColors.background,
+        backgroundColor: KP.bg,
         body: Column(
           children: [
             _Header(onBack: _saving ? () {} : () => Navigator.pop(context)),
@@ -524,7 +495,7 @@ class _TambahSupplier2PageState extends State<TambahSupplier2Page> {
                     onPressed: (_valid && !_saving) ? _simpan : null,
                     style: ElevatedButton.styleFrom(
                       elevation: 0,
-                      backgroundColor: AppColors.orangeAccent,
+                      backgroundColor: KP.orange,
                       foregroundColor: AppColors.white,
                       disabledBackgroundColor: AppColors.buttonBg,
                       disabledForegroundColor: AppColors.buttonText,
@@ -540,9 +511,8 @@ class _TambahSupplier2PageState extends State<TambahSupplier2Page> {
                         color: Colors.white,
                       ),
                     )
-                        : const Text('Tambah Supplier',
-                        style: TextStyle(
-                            fontSize: 16, fontWeight: FontWeight.w700)),
+                        : Text('Tambah Supplier',
+                        style: ks(16, w: FontWeight.w700)),
                   ),
                 ),
               ),
@@ -560,42 +530,6 @@ class _Header extends StatelessWidget {
   const _Header({required this.onBack});
 
   @override
-  Widget build(BuildContext context) {
-    return Container(
-      decoration: const BoxDecoration(
-        color: AppColors.headerBg,
-        boxShadow: [
-          BoxShadow(
-              color: AppColors.overlayShadow,
-              blurRadius: 6,
-              offset: Offset(0, 2)),
-        ],
-      ),
-      padding: EdgeInsets.only(
-        top: MediaQuery.of(context).padding.top + 14,
-        bottom: 14,
-        left: 20,
-        right: 20,
-      ),
-      child: Row(
-        children: [
-          GestureDetector(
-            onTap: onBack,
-            behavior: HitTestBehavior.opaque,
-            child: const Icon(Icons.arrow_back,
-                size: 24, color: AppColors.textDark),
-          ),
-          const Expanded(
-            child: Text('Tambah Supplier Baru',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textDark)),
-          ),
-          const SizedBox(width: 24),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) =>
+      KitchenTopBar(title: 'Tambah Supplier Baru', onBack: onBack);
 }

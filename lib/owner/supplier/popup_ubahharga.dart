@@ -1,3 +1,5 @@
+import '../../kitchen/kitchen_chrome.dart' show KP, KT, KitchenTopBar, KitchenFilterButton, kCardDecoration;
+import '../../kasir/kasir_theme.dart' show ks;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -138,7 +140,7 @@ class _UbahHargaSheetState extends State<UbahHargaSheet> {
             EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
         child: Container(
           decoration: const BoxDecoration(
-            color: AppColors.background,
+            color: KP.bg,
             borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
           ),
           child: SafeArea(
@@ -188,19 +190,15 @@ class _UbahHargaSheetState extends State<UbahHargaSheet> {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Expanded(
+        Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text('Ubah Harga',
-                  style: TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.textDark)),
+                  style: ks(22, w: FontWeight.w800, c: KP.ink)),
               SizedBox(height: 2),
               Text('Penyesuaian biaya bahan baku supplier',
-                  style: TextStyle(
-                      fontSize: 12.5, color: AppColors.summarySubtitle)),
+                  style: ks(12.5, c: AppColors.summarySubtitle)),
             ],
           ),
         ),
@@ -214,7 +212,7 @@ class _UbahHargaSheetState extends State<UbahHargaSheet> {
               borderRadius: BorderRadius.circular(10),
             ),
             child: const Icon(Icons.close,
-                size: 20, color: AppColors.brownDark),
+                size: 20, color: KP.brown),
           ),
         ),
       ],
@@ -240,7 +238,7 @@ class _UbahHargaSheetState extends State<UbahHargaSheet> {
               borderRadius: BorderRadius.circular(8),
             ),
             child: const Icon(Icons.eco_outlined,
-                size: 22, color: AppColors.brown),
+                size: 22, color: KP.brown),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -248,14 +246,10 @@ class _UbahHargaSheetState extends State<UbahHargaSheet> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(widget.namaBahan,
-                    style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.textDark)),
+                    style: ks(16, w: FontWeight.w700, c: KP.ink)),
                 const SizedBox(height: 2),
                 Text('${widget.kategori} • ${widget.satuan}',
-                    style: const TextStyle(
-                        fontSize: 12.5, color: AppColors.warmSubtitle)),
+                    style: ks(12.5, c: AppColors.warmSubtitle)),
               ],
             ),
           ),
@@ -268,36 +262,27 @@ class _UbahHargaSheetState extends State<UbahHargaSheet> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Row(
+        Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Text('Harga per Satuan (Rp)',
-                style: TextStyle(
-                    fontSize: 14.5,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.brownDark)),
+                style: ks(14.5, w: FontWeight.w700, c: KP.brown)),
             Text('*Wajib',
-                style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.red)),
+                style: ks(12, w: FontWeight.w700, c: AppColors.red)),
           ],
         ),
         const SizedBox(height: 10),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 14),
           decoration: BoxDecoration(
-            color: AppColors.background,
-            border: Border.all(color: AppColors.brown, width: 1.2),
+            color: KP.bg,
+            border: Border.all(color: KP.brown, width: 1.2),
             borderRadius: BorderRadius.circular(10),
           ),
           child: Row(
             children: [
-              const Text('Rp',
-                  style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.brown)),
+              Text('Rp',
+                  style: ks(15, w: FontWeight.w700, c: KP.brown)),
               const SizedBox(width: 10),
               Expanded(
                 child: TextField(
@@ -305,10 +290,7 @@ class _UbahHargaSheetState extends State<UbahHargaSheet> {
                   onChanged: (_) => setState(() {}),
                   keyboardType: TextInputType.number,
                   inputFormatters: [_RibuanFormatter()],
-                  style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.brownDark),
+                  style: ks(16, w: FontWeight.w600, c: KP.brown),
                   decoration: const InputDecoration(
                     border: InputBorder.none,
                     isDense: true,
@@ -317,8 +299,7 @@ class _UbahHargaSheetState extends State<UbahHargaSheet> {
                 ),
               ),
               Text('/ ${widget.satuan}',
-                  style: const TextStyle(
-                      fontSize: 13, color: AppColors.mutedText)),
+                  style: ks(13, c: AppColors.mutedText)),
             ],
           ),
         ),
@@ -337,21 +318,15 @@ class _UbahHargaSheetState extends State<UbahHargaSheet> {
       ),
       child: Row(
         children: [
-          const Expanded(
+          Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text('Jadikan supplier utama',
-                    style: TextStyle(
-                        fontSize: 14.5,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.textDark)),
+                    style: ks(14.5, w: FontWeight.w700, c: KP.ink)),
                 SizedBox(height: 3),
                 Text('Pilihan otomatis saat membuat resep & PO',
-                    style: TextStyle(
-                        fontSize: 12,
-                        height: 1.35,
-                        color: AppColors.summarySubtitle)),
+                    style: ks(12, c: AppColors.summarySubtitle, h: 1.35)),
               ],
             ),
           ),
@@ -381,20 +356,19 @@ class _UbahHargaSheetState extends State<UbahHargaSheet> {
       child: Row(
         children: [
           const Icon(Icons.storefront_outlined,
-              size: 16, color: AppColors.brownDark),
+              size: 16, color: KP.brown),
           const SizedBox(width: 8),
           Expanded(
             child: Text.rich(
               TextSpan(
-                style: const TextStyle(
-                    fontSize: 12, color: AppColors.neutralText),
+                style: ks(12, c: AppColors.neutralText),
                 children: [
                   const TextSpan(text: 'Supplier: '),
                   TextSpan(
                     text: widget.namaSupplier,
                     style: const TextStyle(
                         fontWeight: FontWeight.w700,
-                        color: AppColors.textDark),
+                        color: KP.ink),
                   ),
                   TextSpan(text: ' (ID: ${widget.idSupplier})'),
                 ],
@@ -413,11 +387,11 @@ class _UbahHargaSheetState extends State<UbahHargaSheet> {
       child: ElevatedButton.icon(
         onPressed: _valid ? _simpan : null,
         icon: const Icon(Icons.check_circle_outline, size: 22),
-        label: const Text('Simpan Perubahan',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+        label: Text('Simpan Perubahan',
+            style: ks(16, w: FontWeight.w700)),
         style: ElevatedButton.styleFrom(
           elevation: 0,
-          backgroundColor: AppColors.orangeAccent,
+          backgroundColor: KP.orange,
           foregroundColor: Colors.white,
           disabledBackgroundColor: AppColors.navDivider,
           disabledForegroundColor: AppColors.mutedIcon,
@@ -434,11 +408,8 @@ class _UbahHargaSheetState extends State<UbahHargaSheet> {
         onPressed: _hapus,
         icon: const Icon(Icons.delete_outline,
             size: 20, color: AppColors.red),
-        label: const Text('Hapus dari supplier',
-            style: TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w700,
-                color: AppColors.red)),
+        label: Text('Hapus dari supplier',
+            style: ks(14, w: FontWeight.w700, c: AppColors.red)),
       ),
     );
   }

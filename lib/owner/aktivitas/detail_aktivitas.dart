@@ -1,3 +1,5 @@
+import '../../kitchen/kitchen_chrome.dart' show KP, KT, KitchenTopBar, kCardDecoration;
+import '../../kasir/kasir_theme.dart' show ks;
 import 'package:flutter/material.dart';
 
 import '../../kitchen/kitchen_model.dart' show KitchenStore, RestockRequest, fmtQty;
@@ -28,7 +30,7 @@ class _Head extends StatelessWidget {
       child: Icon(icon, color: AppColors.warningStatusText, size: 22),
     ),
     const SizedBox(width: 10),
-    Expanded(child: Text(title, style: ak(20, FontWeight.w700, AppColors.brownDark))),
+    Expanded(child: Text(title, style: ak(20, FontWeight.w700, KP.brown))),
     badge,
   ]);
 }
@@ -68,7 +70,7 @@ class _Reason extends StatelessWidget {
         width: double.infinity,
         padding: const EdgeInsets.all(10),
         decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(6)),
-        child: Text(text, style: ak(12.5, FontWeight.w400, AppColors.textDark)),
+        child: Text(text, style: ak(12.5, FontWeight.w400, KP.ink)),
       ),
     ]),
   );
@@ -77,11 +79,11 @@ class _Reason extends StatelessWidget {
 Widget _box(String t, {bool bold = false}) => Container(
   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
   decoration: BoxDecoration(color: AppColors.lockedFieldBg, borderRadius: BorderRadius.circular(6)),
-  child: Text(t, style: ak(12.5, bold ? FontWeight.w700 : FontWeight.w500, AppColors.brownDark)),
+  child: Text(t, style: ak(12.5, bold ? FontWeight.w700 : FontWeight.w500, KP.brown)),
 );
 
 Widget _scaffold(String title, Widget body, {List<Widget> bottom = const []}) => Scaffold(
-  backgroundColor: AppColors.background,
+  backgroundColor: KP.bg,
   body: Column(children: [
     AkTopBar(title),
     Expanded(
@@ -152,7 +154,7 @@ class DetailPoPage extends StatelessWidget {
         const SizedBox(height: 14),
         Container(
           padding: const EdgeInsets.all(14),
-          decoration: akCard(),
+          decoration: kCardDecoration(),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(p?.supplier ?? 'PT Abdi Jaya', style: ak(15, FontWeight.w700, AppColors.warmSubtitle)),
             const SizedBox(height: 10),
@@ -166,7 +168,7 @@ class DetailPoPage extends StatelessWidget {
                     child: Text('x', style: ak(12.5, FontWeight.w500, AppColors.neutralText))),
                 _box(it.$3),
                 const Spacer(),
-                Text(it.$4, style: ak(14, FontWeight.w700, AppColors.textDark)),
+                Text(it.$4, style: ak(14, FontWeight.w700, KP.ink)),
               ]),
               const SizedBox(height: 12),
             ],
@@ -174,7 +176,7 @@ class DetailPoPage extends StatelessWidget {
             const SizedBox(height: 10),
             Row(children: [
               Expanded(child: Text('Total PO', style: ak(13, FontWeight.w500, AppColors.neutralText))),
-              Text(total, style: ak(15, FontWeight.w700, AppColors.textDark)),
+              Text(total, style: ak(15, FontWeight.w700, KP.ink)),
             ]),
           ]),
         ),
@@ -256,7 +258,7 @@ class DetailRequestPage extends StatelessWidget {
           child: Row(children: [
             Expanded(child: Text('Dibutuhkan Sebelum', style: ak(12.5, FontWeight.w500, AppColors.warmLabel))),
             Text(r != null ? akTanggal(r.dibutuhkanSebelum) : '27 November 2026',
-                style: ak(12.5, FontWeight.w700, AppColors.textDark)),
+                style: ak(12.5, FontWeight.w700, KP.ink)),
           ]),
         ),
         const SizedBox(height: 12),
@@ -267,23 +269,23 @@ class DetailRequestPage extends StatelessWidget {
             decoration: BoxDecoration(
               color: AppColors.fieldBg,
               borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: AppColors.brown),
+              border: Border.all(color: KP.brown),
             ),
             child: Row(children: [
               Expanded(
                   child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 12),
-                      child: Text(it.$1, style: ak(14, FontWeight.w400, AppColors.textDark)))),
+                      child: Text(it.$1, style: ak(14, FontWeight.w400, KP.ink)))),
               Container(
                 constraints: const BoxConstraints(minWidth: 70),
                 padding: const EdgeInsets.symmetric(horizontal: 8),
                 alignment: Alignment.center,
                 decoration: const BoxDecoration(
                   color: AppColors.lockedFieldBg,
-                  border: Border(left: BorderSide(color: AppColors.brown)),
+                  border: Border(left: BorderSide(color: KP.brown)),
                   borderRadius: BorderRadius.horizontal(right: Radius.circular(7)),
                 ),
-                child: Text(it.$2, style: ak(14, FontWeight.w600, AppColors.textDark)),
+                child: Text(it.$2, style: ak(14, FontWeight.w600, KP.ink)),
               ),
             ]),
           ),
@@ -362,7 +364,7 @@ class _DetailOpnamePageState extends State<DetailOpnamePage> {
         if (snapshot.connectionState == ConnectionState.waiting &&
             !snapshot.hasData) {
           return Scaffold(
-            backgroundColor: AppColors.background,
+            backgroundColor: KP.bg,
             body: Column(children: const [
               AkTopBar('Detail Hasil Opname'),
               Expanded(
@@ -395,7 +397,7 @@ class _DetailOpnamePageState extends State<DetailOpnamePage> {
         final isMenunggu = session.status == OpnameStatus.menunggu;
 
         return Scaffold(
-          backgroundColor: AppColors.background,
+          backgroundColor: KP.bg,
           body: Column(
             children: [
               const AkTopBar('Detail Hasil Opname'),
@@ -449,7 +451,7 @@ class DetailTransaksiPage extends StatelessWidget {
 
   Widget _body(BuildContext context, TransactionData t) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: KP.bg,
       body: Column(children: [
         const AkTopBar('Detail Transaksi'),
         Expanded(
@@ -474,7 +476,7 @@ class DetailTransaksiPage extends StatelessWidget {
                     SizedBox(
                       width: 92,
                       child: Text(akRupiah(it.subtotal),
-                          textAlign: TextAlign.right, style: ak(13.5, FontWeight.w700, AppColors.textDark)),
+                          textAlign: TextAlign.right, style: ak(13.5, FontWeight.w700, KP.ink)),
                     ),
                   ]),
                 ),
@@ -485,12 +487,12 @@ class DetailTransaksiPage extends StatelessWidget {
           width: double.infinity,
           decoration: const BoxDecoration(
             color: AppColors.selectedBg,
-            border: Border(top: BorderSide(color: AppColors.orangeAccent, width: 2)),
+            border: Border(top: BorderSide(color: KP.orange, width: 2)),
           ),
           padding: EdgeInsets.fromLTRB(25, 22, 25, MediaQuery.of(context).padding.bottom + 22),
           child: Row(children: [
             Expanded(child: Text('Total (${t.itemCount} Item)', style: ak(17, FontWeight.w700, AppColors.warmSubtitle))),
-            Text(akRupiah(t.total), style: ak(27, FontWeight.w800, AppColors.sectionTitle)),
+            Text(akRupiah(t.total), style: ak(27, FontWeight.w800, KP.brown)),
           ]),
         ),
       ]),

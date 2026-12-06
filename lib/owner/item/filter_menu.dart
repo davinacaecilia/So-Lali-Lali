@@ -1,3 +1,5 @@
+import '../../kitchen/kitchen_chrome.dart' show KP, KT, KitchenTopBar, KitchenSearchRow, kCardDecoration;
+import '../../kasir/kasir_theme.dart' show ks;
 import 'package:flutter/material.dart';
 
 import '../../constants/menu_options.dart';
@@ -149,12 +151,9 @@ class _FilterMenuSheetState extends State<_FilterMenuSheet> {
                         ),
                       ),
                       icon: const Icon(Icons.restart_alt_rounded, size: 18),
-                      label: const Text(
+                      label: Text(
                         'Reset',
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600,
-                        ),
+                        style: ks(15, w: FontWeight.w600),
                       ),
                     ),
                   ),
@@ -167,7 +166,7 @@ class _FilterMenuSheetState extends State<_FilterMenuSheet> {
                     child: ElevatedButton.icon(
                       onPressed: _apply,
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.orangeAccent,
+                        backgroundColor: KP.orange,
                         foregroundColor: Colors.white,
                         elevation: 0,
                         shape: RoundedRectangleBorder(
@@ -175,12 +174,9 @@ class _FilterMenuSheetState extends State<_FilterMenuSheet> {
                         ),
                       ),
                       icon: const Icon(Icons.check, size: 20),
-                      label: const Text(
+                      label: Text(
                         'Terapkan Filter',
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600,
-                        ),
+                        style: ks(15, w: FontWeight.w600),
                       ),
                     ),
                   ),
@@ -211,25 +207,18 @@ class _FilterMenuSheetState extends State<_FilterMenuSheet> {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Expanded(
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       'Filter Menu',
-                      style: TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.textDark,
-                      ),
+                      style: ks(20, w: FontWeight.w700, c: KP.ink),
                     ),
                     SizedBox(height: 2),
                     Text(
                       'Pilih kategori untuk menyaring daftar menu',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: AppColors.subtitle,
-                      ),
+                      style: ks(12, c: AppColors.subtitle),
                     ),
                   ],
                 ),
@@ -247,7 +236,7 @@ class _FilterMenuSheetState extends State<_FilterMenuSheet> {
                     child: Icon(
                       Icons.close,
                       size: 20,
-                      color: AppColors.textDark,
+                      color: KP.ink,
                     ),
                   ),
                 ),
@@ -282,7 +271,7 @@ class _FilterMenuSheetState extends State<_FilterMenuSheet> {
               height: 22,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: selected ? AppColors.orangeAccent : _radioOff,
+                color: selected ? KP.orange : _radioOff,
               ),
               child: selected
                   ? Center(
@@ -291,7 +280,7 @@ class _FilterMenuSheetState extends State<_FilterMenuSheet> {
                   height: 9,
                   decoration: const BoxDecoration(
                     shape: BoxShape.circle,
-                    color: AppColors.textDark,
+                    color: KP.ink,
                   ),
                 ),
               )
@@ -303,11 +292,7 @@ class _FilterMenuSheetState extends State<_FilterMenuSheet> {
                 _categoryLabel(key),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: selected ? FontWeight.w700 : FontWeight.w400,
-                  color: AppColors.textDark,
-                ),
+                style: ks(16, w: selected ? FontWeight.w700 : FontWeight.w400, c: KP.ink),
               ),
             ),
             const SizedBox(width: 8),
@@ -319,11 +304,7 @@ class _FilterMenuSheetState extends State<_FilterMenuSheet> {
               ),
               child: Text(
                 '$count menu',
-                style: const TextStyle(
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.textDark,
-                ),
+                style: ks(11.5, w: FontWeight.w600, c: KP.ink),
               ),
             ),
           ],
