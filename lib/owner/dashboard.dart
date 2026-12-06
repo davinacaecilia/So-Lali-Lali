@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'partials/bottom_nav.dart';
 import 'partials/colors.dart';
 import 'partials/header.dart';
+import '../purchasing/purchase/purchase_widgets.dart' show SheetDropdownField;
 
 class DashboardOwnerPage extends StatefulWidget {
   const DashboardOwnerPage({super.key});
@@ -117,32 +118,24 @@ class _DashboardOwnerPageState extends State<DashboardOwnerPage> {
         children: [
           const _SectionHeader(title: 'Ringkasan Mingguan'),
           const SizedBox(height: 12),
-          Container(
+          SheetDropdownField<String>(
+            value: _filter,
+            items: const ['Food Cost', 'Waste', 'Variance'],
+            labelOf: (e) => e,
+            sheetTitle: 'Pilih Metrik Mingguan',
             height: 30,
+            borderRadius: 4,
+            borderColor: AppColors.brown,
+            borderWidth: 0.8,
+            iconColor: AppColors.brown,
+            iconSize: 20,
             padding: const EdgeInsets.symmetric(horizontal: 10),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(4),
-              border: Border.all(color: AppColors.brown, width: 0.8),
+            textStyle: const TextStyle(
+              color: AppColors.brown,
+              fontSize: 13,
+              fontFamily: kFont,
             ),
-            child: DropdownButtonHideUnderline(
-              child: DropdownButton<String>(
-                value: _filter,
-                isExpanded: true,
-                isDense: true,
-                icon: const Icon(Icons.keyboard_arrow_down_rounded,
-                    color: AppColors.brown, size: 20),
-                style: const TextStyle(
-                  color: AppColors.brown,
-                  fontSize: 13,
-                  fontFamily: kFont,
-                ),
-                items: const ['Food Cost', 'Waste', 'Variance']
-                    .map((e) => DropdownMenuItem(value: e, child: Text(e)))
-                    .toList(),
-                onChanged: (v) => setState(() => _filter = v ?? _filter),
-              ),
-            ),
+            onChanged: (v) => setState(() => _filter = v),
           ),
           const SizedBox(height: 12),
           Row(

@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../constants/menu_options.dart';
+import '../../purchasing/purchase/purchase_widgets.dart' show SheetDropdownField;
 import '../partials/colors.dart';
 import 'tambah_menu(2).dart';
 
@@ -385,31 +386,22 @@ class _TambahMenuBaruPageState extends State<TambahMenuBaruPage> {
   }
 
   Widget _buildDropdown() {
-    return Container(
+    return SheetDropdownField<String>(
+      value: _selectedCategory,
+      items: kMenuCategories.map((c) => c.key).toList(),
+      labelOf: (key) => kMenuCategories
+          .firstWhere((c) => c.key == key, orElse: () => kMenuCategories.first)
+          .label,
+      sheetTitle: 'Pilih Kategori Menu',
+      hint: 'Pilih kategori',
       height: 54,
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: _border),
-      ),
-      child: DropdownButtonHideUnderline(
-        child: DropdownButton<String>(
-          value: _selectedCategory,
-          isExpanded: true,
-          hint: Text(
-            'Pilih kategori',
-            style: ks(15, c: AppColors.fieldHint),
-          ),
-          icon: const Icon(Icons.keyboard_arrow_down_rounded, color: _border),
-          dropdownColor: Colors.white,
-          borderRadius: BorderRadius.circular(10),
-          style: ks(15, c: KP.ink),
-          items: kMenuCategories
-              .map((c) => DropdownMenuItem(value: c.key, child: Text(c.label)))
-              .toList(),
-          onChanged: (v) => setState(() => _selectedCategory = v),
-        ),
-      ),
+      borderRadius: 10,
+      fillColor: Colors.transparent,
+      borderColor: _border,
+      iconColor: _border,
+      textStyle: ks(15, c: KP.ink),
+      hintStyle: ks(15, c: AppColors.fieldHint),
+      onChanged: (v) => setState(() => _selectedCategory = v),
     );
   }
 

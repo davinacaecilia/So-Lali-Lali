@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
-import '../kasir/kasir_theme.dart';
 import '../models/ingredient.dart' show Ingredient;
+import '../purchasing/purchase/purchase_widgets.dart' show PurchaseStatusColors;
 import 'kitchen_inventory.dart';
 import 'kitchen_model.dart' show StokStatus;
 import 'kitchen_widgets.dart';
@@ -9,13 +10,44 @@ import 'kitchen_widgets.dart';
 enum UrutBahan { nama, stokTersedikit, kedaluwarsa }
 
 class BahanFilter {
-  final String? kategori; // null = semua
+  final Set<String> kategori; // kosong = semua
   final StokStatus? status; // null = semua
   final UrutBahan urut;
-  const BahanFilter({this.kategori, this.status, this.urut = UrutBahan.nama});
+
+  const BahanFilter({
+    this.kategori = const {},
+    this.status,
+    this.urut = UrutBahan.nama,
+  });
+
+  bool get isDefault =>
+      kategori.isEmpty && status == null && urut == UrutBahan.nama;
+
+  int get activeCount =>
+      kategori.length +
+      (status != null ? 1 : 0) +
+      (urut != UrutBahan.nama ? 1 : 0);
+
+  BahanFilter copyWith({
+    Set<String>? kategori,
+    StokStatus? status,
+    bool clearStatus = false,
+    UrutBahan? urut,
+  }) =>
+      BahanFilter(
+        kategori: kategori ?? this.kategori,
+        status: clearStatus ? null : (status ?? this.status),
+        urut: urut ?? this.urut,
+      );
+
+  BahanFilter toggleKategori(String key) {
+    final next = Set<String>.from(kategori);
+    if (!next.add(key)) next.remove(key);
+    return copyWith(kategori: next);
+  }
 
   bool cocok(Ingredient b) {
-    if (kategori != null && b.categoryKey != kategori) return false;
+    if (kategori.isNotEmpty && !kategori.contains(b.categoryKey)) return false;
     if (status != null && stokStatusOf(b) != status) return false;
     return true;
   }
@@ -24,20 +56,26 @@ class BahanFilter {
     final list = semua.where(cocok).toList();
     switch (urut) {
       case UrutBahan.nama:
-        list.sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+        list.sort(
+            (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
       case UrutBahan.stokTersedikit:
         list.sort((a, b) => a.totalStock.compareTo(b.totalStock));
       case UrutBahan.kedaluwarsa:
-        list.sort((a, b) =>
-            (a.daysToNearestExpiry ?? 99999)
+        list.sort((a, b) => (a.daysToNearestExpiry ?? 99999)
             .compareTo(b.daysToNearestExpiry ?? 99999));
     }
     return list;
   }
 }
 
-Future<BahanFilter?> showFilterBahanSheet(BuildContext context, BahanFilter current) {
-  return showKSheet<BahanFilter>(context, (_) => _FilterBahanSheet(initial: current));
+Future<BahanFilter?> showFilterBahanSheet(
+  BuildContext context,
+  BahanFilter current,
+) {
+  return showKSheet<BahanFilter>(
+    context,
+    (_) => _FilterBahanSheet(initial: current),
+  );
 }
 
 class _FilterBahanSheet extends StatefulWidget {
@@ -49,96 +87,164 @@ class _FilterBahanSheet extends StatefulWidget {
 }
 
 class _FilterBahanSheetState extends State<_FilterBahanSheet> {
-  late String? _kategori = widget.initial.kategori;
-  late StokStatus? _status = widget.initial.status;
-  late UrutBahan _urut = widget.initial.urut;
+  late BahanFilter _draft = widget.initial;
 
-  static const _urutLabel = {
-    UrutBahan.nama: 'Nama (A-Z)',
-    UrutBahan.stokTersedikit: 'Stok Tersedikit',
-    UrutBahan.kedaluwarsa: 'Paling Cepat Kedaluwarsa',
-  };
+  int _catCount(List<Ingredient> all, String? key) {
+    return all.where((b) {
+      if (_draft.status != null && stokStatusOf(b) != _draft.status) {
+        return false;
+      }
+      if (key != null && b.categoryKey != key) return false;
+      return true;
+    }).length;
+  }
+
+  int _statusCount(List<Ingredient> all, StokStatus? s) {
+    return all.where((b) {
+      if (_draft.kategori.isNotEmpty &&
+          !_draft.kategori.contains(b.categoryKey)) {
+        return false;
+      }
+      if (s != null && stokStatusOf(b) != s) return false;
+      return true;
+    }).length;
+  }
 
   @override
   Widget build(BuildContext context) {
     final inv = KitchenInventory.instance;
+    final all = inv.bahan;
+    final matchCount = _draft.terapkan(all).length;
+    const sc = PurchaseStatusColors.standard;
+
     return FilterSheetFrame(
-      title: 'Filter Bahan',
-      subtitle: 'Pilih kategori dan status stok bahan dapur',
-      onReset: () => setState(() {
-        _kategori = null;
-        _status = null;
-        _urut = UrutBahan.nama;
-      }),
-      onApply: () => Navigator.pop(
-        context,
-        BahanFilter(kategori: _kategori, status: _status, urut: _urut),
-      ),
+      title: 'Filter bahan',
+      subtitle: 'Pilih kategori (bisa lebih dari 1) dan status stok',
+      canReset: !_draft.isDefault,
+      matchCount: matchCount,
+      onReset: () => setState(() => _draft = const BahanFilter()),
+      onApply: () => Navigator.pop(context, _draft),
       children: [
-        FilterRadioTile(
-          label: 'Semua Kategori',
-          count: '${inv.countKategoriBahan(null)} bahan',
-          selected: _kategori == null,
-          onTap: () => setState(() => _kategori = null),
-        ),
-        for (final k in inv.kategoriBahanList)
-          FilterRadioTile(
-            label: k.label,
-            count: '${inv.countKategoriBahan(k.key)} bahan',
-            selected: _kategori == k.key,
-            onTap: () => setState(() => _kategori = k.key),
-          ),
-        const FilterSectionLabel('Status Ketersediaan Stok'),
+        const FilterSectionLabel('Kategori'),
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 23),
-          child: FilterChipRow(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 8,
             children: [
-              FilterChipOption(
+              FilterChipX(
                 label: 'Semua',
-                solid: true,
-                selected: _status == null,
-                onTap: () => setState(() => _status = null),
+                count: _catCount(all, null),
+                selected: _draft.kategori.isEmpty,
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  setState(() => _draft = _draft.copyWith(kategori: const {}));
+                },
               ),
-              FilterChipOption(
-                label: 'Aman',
-                bg: KColors.greenBg,
-                fg: KColors.green,
-                dot: KColors.green,
-                selected: _status == StokStatus.aman,
-                onTap: () => setState(() => _status = StokStatus.aman),
-              ),
-              FilterChipOption(
-                label: 'Menipis',
-                bg: KColors.peach,
-                fg: KColors.rust,
-                dot: KColors.rust,
-                selected: _status == StokStatus.menipis,
-                onTap: () => setState(() => _status = StokStatus.menipis),
-              ),
-              FilterChipOption(
-                label: 'Habis',
-                bg: KColors.redBg,
-                fg: KColors.red,
-                dot: KColors.red,
-                selected: _status == StokStatus.habis,
-                onTap: () => setState(() => _status = StokStatus.habis),
-              ),
-            ],
-          ),
-        ),
-        const FilterSectionLabel('Urutkan Berdasarkan'),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 23),
-          child: FilterChipRow(
-            children: [
-              for (final u in UrutBahan.values)
-                FilterChipOption(
-                  label: _urutLabel[u]!,
-                  solid: true,
-                  selected: _urut == u,
-                  onTap: () => setState(() => _urut = u),
+              for (final k in inv.kategoriBahanList)
+                FilterChipX(
+                  label: k.label,
+                  count: _catCount(all, k.key),
+                  selected: _draft.kategori.contains(k.key),
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    setState(() => _draft = _draft.toggleKategori(k.key));
+                  },
                 ),
             ],
+          ),
+        ),
+        const FilterSectionLabel('Status stok'),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              FilterChipX(
+                label: 'Semua',
+                count: _statusCount(all, null),
+                selected: _draft.status == null,
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  setState(() => _draft = _draft.copyWith(clearStatus: true));
+                },
+              ),
+              FilterChipX(
+                label: 'Aman',
+                count: _statusCount(all, StokStatus.aman),
+                dotColor: sc.receivedFg,
+                selected: _draft.status == StokStatus.aman,
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  setState(() =>
+                      _draft = _draft.copyWith(status: StokStatus.aman));
+                },
+              ),
+              FilterChipX(
+                label: 'Menipis',
+                count: _statusCount(all, StokStatus.menipis),
+                dotColor: sc.waitingFg,
+                selected: _draft.status == StokStatus.menipis,
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  setState(() =>
+                      _draft = _draft.copyWith(status: StokStatus.menipis));
+                },
+              ),
+              FilterChipX(
+                label: 'Habis',
+                count: _statusCount(all, StokStatus.habis),
+                dotColor: sc.rejectedFg,
+                selected: _draft.status == StokStatus.habis,
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  setState(() =>
+                      _draft = _draft.copyWith(status: StokStatus.habis));
+                },
+              ),
+            ],
+          ),
+        ),
+        const FilterSectionLabel('Urutkan'),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          child: Container(
+            decoration: PurchaseTokens.card(),
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              children: [
+                SortOptionTile(
+                  label: 'Nama A-Z',
+                  selected: _draft.urut == UrutBahan.nama,
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    setState(
+                        () => _draft = _draft.copyWith(urut: UrutBahan.nama));
+                  },
+                ),
+                const Divider(height: 1, color: KP.line),
+                SortOptionTile(
+                  label: 'Stok paling sedikit',
+                  selected: _draft.urut == UrutBahan.stokTersedikit,
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    setState(() => _draft =
+                        _draft.copyWith(urut: UrutBahan.stokTersedikit));
+                  },
+                ),
+                const Divider(height: 1, color: KP.line),
+                SortOptionTile(
+                  label: 'Segera kedaluwarsa',
+                  selected: _draft.urut == UrutBahan.kedaluwarsa,
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    setState(() => _draft =
+                        _draft.copyWith(urut: UrutBahan.kedaluwarsa));
+                  },
+                ),
+              ],
+            ),
           ),
         ),
       ],

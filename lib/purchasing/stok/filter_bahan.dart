@@ -1,166 +1,417 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
-import '../partials/colors.dart';
-
-/// Filter Bahan (bottom sheet) - halaman Stok Purchasing.
-/// Hanya tampilan. Hasil filter dikembalikan lewat [StokFilter] saat
-/// tombol "Terapkan Filter" ditekan (null jika sheet ditutup tanpa apply).
+import '../../constants/ingredient_options.dart' show CategoryOption, kCategories;
+import '../../kasir/kasir_theme.dart' show ks;
+import '../../kitchen/kitchen_chrome.dart' show KP;
+import '../../models/ingredient.dart' show Ingredient;
+import '../purchase/purchase_widgets.dart'
+    show PressScale, PurchaseStatusColors, PurchaseTokens, kPurchaseAccent;
 
 // ============================ MODEL ============================
 enum StokStatus { semua, aman, menipis, habis }
 
 enum StokSort { nama, stokTersedikit, cepatKedaluwarsa }
 
+@immutable
 class StokFilter {
-  final int categoryIndex;
+  final Set<String> categoryKeys;
   final StokStatus status;
   final StokSort sort;
 
   const StokFilter({
-    this.categoryIndex = 0,
+    this.categoryKeys = const {},
     this.status = StokStatus.semua,
     this.sort = StokSort.nama,
   });
+
+  bool get isDefault =>
+      categoryKeys.isEmpty &&
+      status == StokStatus.semua &&
+      sort == StokSort.nama;
+
+  int get activeCount =>
+      categoryKeys.length +
+      (status != StokStatus.semua ? 1 : 0) +
+      (sort != StokSort.nama ? 1 : 0);
+
+  StokFilter copyWith({
+    Set<String>? categoryKeys,
+    StokStatus? status,
+    StokSort? sort,
+  }) =>
+      StokFilter(
+        categoryKeys: categoryKeys ?? this.categoryKeys,
+        status: status ?? this.status,
+        sort: sort ?? this.sort,
+      );
+
+  StokFilter toggleCategory(String key) {
+    final next = Set<String>.from(categoryKeys);
+    if (!next.add(key)) next.remove(key);
+    return copyWith(categoryKeys: next);
+  }
+
+  static StokStatus statusOf(Ingredient b) {
+    if (b.totalStock <= 0) return StokStatus.habis;
+    if (b.totalStock <= b.minStock) return StokStatus.menipis;
+    return StokStatus.aman;
+  }
+
+  List<Ingredient> apply(List<Ingredient> all, {String query = ''}) {
+    final q = query.trim().toLowerCase();
+    final filtered = all.where((b) {
+      if (q.isNotEmpty && !b.name.toLowerCase().contains(q)) return false;
+      if (categoryKeys.isNotEmpty && !categoryKeys.contains(b.categoryKey)) {
+        return false;
+      }
+      if (status != StokStatus.semua && statusOf(b) != status) return false;
+      return true;
+    }).toList();
+
+    switch (sort) {
+      case StokSort.stokTersedikit:
+        filtered.sort((a, b) => a.totalStock.compareTo(b.totalStock));
+        break;
+      case StokSort.cepatKedaluwarsa:
+        filtered.sort((a, b) => a.shelfLifeValue.compareTo(b.shelfLifeValue));
+        break;
+      case StokSort.nama:
+        filtered.sort((a, b) => a.name.compareTo(b.name));
+        break;
+    }
+    return filtered;
+  }
+
+  // Simpan filter terakhir selama sesi user (reset saat ganti user/logout).
+  static StokFilter _sessionFilter = const StokFilter();
+  static String? _sessionUid;
+
+  static StokFilter get session {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (_sessionUid != uid) {
+      _sessionUid = uid;
+      _sessionFilter = const StokFilter();
+    }
+    return _sessionFilter;
+  }
+
+  static set session(StokFilter value) {
+    _sessionUid = FirebaseAuth.instance.currentUser?.uid;
+    _sessionFilter = value;
+  }
 }
 
-class _Category {
-  final String name;
-  final int count;
-  const _Category(this.name, this.count);
-}
-
-// Data dummy kategori (FE menggantinya dengan data dari API)
-const List<_Category> _categories = [
-  _Category('Semua Kategori', 14),
-  _Category('Bahan Kering', 5),
-  _Category('Minuman & Biji Kopi', 4),
-  _Category('Susu & Olahan', 3),
-  _Category('Protein & Daging', 2),
-  _Category('Bumbu & Rempah', 2),
-];
-
-/// Tampilkan bottom sheet filter.
+/// Tampilkan bottom sheet "Filter bahan".
 Future<StokFilter?> showFilterBahan(
   BuildContext context, {
   StokFilter initial = const StokFilter(),
+  List<Ingredient> bahan = const [],
 }) {
   return showModalBottomSheet<StokFilter>(
     context: context,
     isScrollControlled: true,
-    backgroundColor: Colors.white,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-    ),
-    builder: (_) => FilterBahanSheet(initial: initial),
+    backgroundColor: Colors.transparent,
+    builder: (_) => _FilterBahanSheet(initial: initial, bahan: bahan),
   );
 }
 
-// ============================ SHEET ============================
-class FilterBahanSheet extends StatefulWidget {
+// ============================ BOTTOM SHEET ============================
+class _FilterBahanSheet extends StatefulWidget {
   final StokFilter initial;
+  final List<Ingredient> bahan;
 
-  const FilterBahanSheet({super.key, this.initial = const StokFilter()});
+  const _FilterBahanSheet({required this.initial, required this.bahan});
 
   @override
-  State<FilterBahanSheet> createState() => _FilterBahanSheetState();
+  State<_FilterBahanSheet> createState() => _FilterBahanSheetState();
 }
 
-class _FilterBahanSheetState extends State<FilterBahanSheet> {
-  late int _category;
-  late StokStatus _status;
-  late StokSort _sort;
+class _FilterBahanSheetState extends State<_FilterBahanSheet> {
+  late StokFilter _draft;
+  bool _hasScrollShadow = false;
 
   @override
   void initState() {
     super.initState();
-    _category = widget.initial.categoryIndex;
-    _status = widget.initial.status;
-    _sort = widget.initial.sort;
+    _draft = widget.initial;
   }
 
-  void _reset() {
-    setState(() {
-      _category = 0;
-      _status = StokStatus.semua;
-      _sort = StokSort.nama;
-    });
+  List<CategoryOption> get _availableCategories {
+    final presentKeys = {for (final b in widget.bahan) b.categoryKey};
+    if (presentKeys.isEmpty) return kCategories;
+    return [
+      for (final c in kCategories)
+        if (presentKeys.contains(c.key) || _draft.categoryKeys.contains(c.key))
+          c,
+    ];
   }
 
-  void _apply() {
-    Navigator.pop(
-      context,
-      StokFilter(categoryIndex: _category, status: _status, sort: _sort),
-    );
+  int _categoryCount(String? key) {
+    return widget.bahan.where((b) {
+      if (_draft.status != StokStatus.semua &&
+          StokFilter.statusOf(b) != _draft.status) {
+        return false;
+      }
+      if (key != null && b.categoryKey != key) return false;
+      return true;
+    }).length;
+  }
+
+  int _statusCount(StokStatus s) {
+    return widget.bahan.where((b) {
+      if (_draft.categoryKeys.isNotEmpty &&
+          !_draft.categoryKeys.contains(b.categoryKey)) {
+        return false;
+      }
+      if (s != StokStatus.semua && StokFilter.statusOf(b) != s) return false;
+      return true;
+    }).length;
   }
 
   @override
   Widget build(BuildContext context) {
-    return SafeArea(
-      child: SingleChildScrollView(
+    final matchCount = _draft.apply(widget.bahan).length;
+    const sc = PurchaseStatusColors.standard;
+    final maxH = MediaQuery.of(context).size.height * 0.78;
+
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxHeight: maxH),
+      child: Container(
+        decoration: const BoxDecoration(
+          color: KP.bg,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const _SheetHeader(),
+            // ---------- HEADER ----------
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 23),
+              padding: const EdgeInsets.fromLTRB(20, 12, 12, 8),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const SizedBox(height: 12),
-                  // ---------- Kategori ----------
-                  for (int i = 0; i < _categories.length; i++)
-                    _CategoryTile(
-                      category: _categories[i],
-                      selected: i == _category,
-                      onTap: () => setState(() => _category = i),
+                  Center(
+                    child: Container(
+                      width: 40,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: KP.line,
+                        borderRadius: BorderRadius.circular(4),
+                      ),
                     ),
-                  const SizedBox(height: 14),
-                  // ---------- Status ----------
-                  const _SectionTitle('Status Ketersediaan Stok'),
-                  const SizedBox(height: 8),
-                  _StatusChips(
-                    selected: _status,
-                    onChanged: (v) => setState(() => _status = v),
                   ),
-                  const SizedBox(height: 18),
-                  // ---------- Urutkan ----------
-                  const _SectionTitle('Urutkan Berdasarkan'),
-                  const SizedBox(height: 8),
-                  _SortChips(
-                    selected: _sort,
-                    onChanged: (v) => setState(() => _sort = v),
-                  ),
-                  const SizedBox(height: 24),
-                  // ---------- Tombol ----------
+                  const SizedBox(height: 12),
                   Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Expanded(
-                        flex: 2,
-                        child: _SheetButton(
-                          label: 'Reset',
-                          icon: Icons.refresh_rounded,
-                          background: AppColors.filterItemBg,
-                          foreground: AppColors.primary,
-                          onTap: _reset,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Filter bahan',
+                              style: ks(20, w: FontWeight.w700, c: KP.ink),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              'Pilih kategori (bisa lebih dari 1) dan status stok',
+                              style: ks(13, w: FontWeight.w400, c: KP.inkSoft),
+                            ),
+                          ],
                         ),
                       ),
-                      const SizedBox(width: 13),
-                      Expanded(
-                        flex: 3,
-                        child: _SheetButton(
-                          label: 'Terapkan Filter',
-                          icon: Icons.check_rounded,
-                          background: AppColors.orange,
-                          foreground: Colors.white,
-                          onTap: _apply,
+                      Semantics(
+                        label: 'Tutup filter',
+                        button: true,
+                        child: InkWell(
+                          onTap: () => Navigator.pop(context),
+                          borderRadius: BorderRadius.circular(22),
+                          child: const SizedBox(
+                            width: 44,
+                            height: 44,
+                            child: Icon(
+                              Icons.close_rounded,
+                              size: 22,
+                              color: KP.ink,
+                            ),
+                          ),
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 16),
                 ],
               ),
+            ),
+
+            // ---------- BODY ----------
+            Flexible(
+              child: NotificationListener<ScrollNotification>(
+                onNotification: (n) {
+                  final show = n.metrics.pixels < n.metrics.maxScrollExtent - 2;
+                  if (show != _hasScrollShadow) {
+                    setState(() => _hasScrollShadow = show);
+                  }
+                  return false;
+                },
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Kategori',
+                        style: ks(14, w: FontWeight.w600, c: KP.ink),
+                      ),
+                      const SizedBox(height: 12),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          FilterChipX(
+                            label: 'Semua',
+                            count: _categoryCount(null),
+                            selected: _draft.categoryKeys.isEmpty,
+                            onTap: () {
+                              HapticFeedback.selectionClick();
+                              setState(() => _draft =
+                                  _draft.copyWith(categoryKeys: const {}));
+                            },
+                          ),
+                          for (final cat in _availableCategories)
+                            FilterChipX(
+                              label: cat.label,
+                              count: _categoryCount(cat.key),
+                              selected: _draft.categoryKeys.contains(cat.key),
+                              onTap: () {
+                                HapticFeedback.selectionClick();
+                                setState(() =>
+                                    _draft = _draft.toggleCategory(cat.key));
+                              },
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 20),
+
+                      Text(
+                        'Status stok',
+                        style: ks(14, w: FontWeight.w600, c: KP.ink),
+                      ),
+                      const SizedBox(height: 12),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          FilterChipX(
+                            label: 'Semua',
+                            count: _statusCount(StokStatus.semua),
+                            selected: _draft.status == StokStatus.semua,
+                            onTap: () {
+                              HapticFeedback.selectionClick();
+                              setState(() => _draft =
+                                  _draft.copyWith(status: StokStatus.semua));
+                            },
+                          ),
+                          FilterChipX(
+                            label: 'Aman',
+                            count: _statusCount(StokStatus.aman),
+                            dotColor: sc.receivedFg,
+                            selected: _draft.status == StokStatus.aman,
+                            onTap: () {
+                              HapticFeedback.selectionClick();
+                              setState(() => _draft =
+                                  _draft.copyWith(status: StokStatus.aman));
+                            },
+                          ),
+                          FilterChipX(
+                            label: 'Menipis',
+                            count: _statusCount(StokStatus.menipis),
+                            dotColor: sc.waitingFg,
+                            selected: _draft.status == StokStatus.menipis,
+                            onTap: () {
+                              HapticFeedback.selectionClick();
+                              setState(() => _draft =
+                                  _draft.copyWith(status: StokStatus.menipis));
+                            },
+                          ),
+                          FilterChipX(
+                            label: 'Habis',
+                            count: _statusCount(StokStatus.habis),
+                            dotColor: sc.rejectedFg,
+                            selected: _draft.status == StokStatus.habis,
+                            onTap: () {
+                              HapticFeedback.selectionClick();
+                              setState(() => _draft =
+                                  _draft.copyWith(status: StokStatus.habis));
+                            },
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 20),
+
+                      Text(
+                        'Urutkan',
+                        style: ks(14, w: FontWeight.w600, c: KP.ink),
+                      ),
+                      const SizedBox(height: 12),
+                      Container(
+                        decoration: PurchaseTokens.card(),
+                        clipBehavior: Clip.antiAlias,
+                        child: Column(
+                          children: [
+                            SortOptionTile(
+                              label: 'Nama A-Z',
+                              selected: _draft.sort == StokSort.nama,
+                              onTap: () {
+                                HapticFeedback.selectionClick();
+                                setState(() =>
+                                    _draft = _draft.copyWith(sort: StokSort.nama));
+                              },
+                            ),
+                            const Divider(height: 1, color: KP.line),
+                            SortOptionTile(
+                              label: 'Stok paling sedikit',
+                              selected: _draft.sort == StokSort.stokTersedikit,
+                              onTap: () {
+                                HapticFeedback.selectionClick();
+                                setState(() => _draft = _draft.copyWith(
+                                    sort: StokSort.stokTersedikit));
+                              },
+                            ),
+                            const Divider(height: 1, color: KP.line),
+                            SortOptionTile(
+                              label: 'Segera kedaluwarsa',
+                              selected:
+                                  _draft.sort == StokSort.cepatKedaluwarsa,
+                              onTap: () {
+                                HapticFeedback.selectionClick();
+                                setState(() => _draft = _draft.copyWith(
+                                    sort: StokSort.cepatKedaluwarsa));
+                              },
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+
+            // ---------- STICKY FOOTER ----------
+            StickyFilterFooter(
+              canReset: !_draft.isDefault,
+              matchCount: matchCount,
+              showShadow: _hasScrollShadow,
+              onReset: () {
+                HapticFeedback.selectionClick();
+                setState(() => _draft = const StokFilter());
+              },
+              onApply: () {
+                HapticFeedback.lightImpact();
+                Navigator.pop(context, _draft);
+              },
             ),
           ],
         ),
@@ -169,146 +420,134 @@ class _FilterBahanSheetState extends State<FilterBahanSheet> {
   }
 }
 
-// ============================ HEADER SHEET ============================
-class _SheetHeader extends StatelessWidget {
-  const _SheetHeader();
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        const SizedBox(height: 10),
-        Center(
-          child: Container(
-            width: 40,
-            height: 4,
-            decoration: BoxDecoration(
-              color: AppColors.sheetHandle,
-              borderRadius: BorderRadius.circular(2),
-            ),
-          ),
-        ),
-        Container(
-          padding: const EdgeInsets.fromLTRB(23, 20, 23, 10),
-          decoration: const BoxDecoration(
-            border: Border(
-              bottom: BorderSide(color: AppColors.cardWarnBorder, width: 1),
-            ),
-          ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              const Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Filter Bahan',
-                      style: TextStyle(
-                        fontFamily: kFont,
-                        fontSize: 20,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.brownDark,
-                        height: 1.2,
-                      ),
-                    ),
-                    Text(
-                      'Pilih kategori dan status stok bahan dapur',
-                      style: TextStyle(
-                        fontFamily: kFont,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w400,
-                        color: AppColors.subText,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              InkWell(
-                onTap: () => Navigator.pop(context),
-                borderRadius: BorderRadius.circular(10),
-                child: Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: AppColors.filterItemBg,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: const Icon(
-                    Icons.close_rounded,
-                    color: AppColors.brownDark,
-                    size: 22,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-// ============================ KATEGORI ============================
-class _CategoryTile extends StatelessWidget {
-  final _Category category;
+// ============================ REUSABLE COMPONENTS ============================
+class FilterChipX extends StatelessWidget {
+  final String label;
+  final int count;
+  final Color? dotColor;
   final bool selected;
   final VoidCallback onTap;
 
-  const _CategoryTile({
-    required this.category,
+  const FilterChipX({
+    super.key,
+    required this.label,
+    required this.count,
+    this.dotColor,
     required this.selected,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
+    final reduce = MediaQuery.of(context).disableAnimations;
+    final dur = Duration(milliseconds: reduce ? 0 : 150);
+
+    return Semantics(
+      label: '$label, $count bahan',
+      selected: selected,
+      button: true,
+      child: GestureDetector(
+        onTap: onTap,
+        child: Opacity(
+          opacity: count == 0 && !selected ? 0.5 : 1.0,
+          child: AnimatedContainer(
+            duration: dur,
+            curve: PurchaseTokens.ease,
+            constraints: const BoxConstraints(minHeight: 40),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
+              color: selected ? const Color(0xFFFFF4E5) : Colors.white,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: selected ? kPurchaseAccent : KP.line,
+                width: selected ? 1.5 : 1,
+              ),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (dotColor != null) ...[
+                  Container(
+                    width: 8,
+                    height: 8,
+                    decoration: BoxDecoration(
+                      color: dotColor,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                ],
+                Text(
+                  label,
+                  style: ks(
+                    13,
+                    w: selected ? FontWeight.w700 : FontWeight.w500,
+                    c: selected ? kPurchaseAccent : KP.ink,
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  '$count',
+                  style: ks(
+                    12,
+                    w: FontWeight.w600,
+                    c: selected ? kPurchaseAccent : KP.inkSoft,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class SortOptionTile extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const SortOptionTile({
+    super.key,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final reduce = MediaQuery.of(context).disableAnimations;
+    return Semantics(
+      label: label,
+      selected: selected,
+      button: true,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(6),
         child: Container(
-          height: 44,
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          decoration: BoxDecoration(
-            color: selected
-                ? AppColors.filterItemSelectedBg
-                : AppColors.filterItemBg,
-            borderRadius: BorderRadius.circular(6),
-          ),
+          constraints: const BoxConstraints(minHeight: 48),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          color: selected ? const Color(0xFFFFF4E5) : Colors.white,
           child: Row(
             children: [
-              _RadioDot(selected: selected),
-              const SizedBox(width: 12),
               Expanded(
                 child: Text(
-                  category.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontFamily: kFont,
-                    fontSize: 16,
-                    fontWeight: selected ? FontWeight.w700 : FontWeight.w400,
-                    color: AppColors.brownDark,
+                  label,
+                  style: ks(
+                    14,
+                    w: selected ? FontWeight.w700 : FontWeight.w500,
+                    c: selected ? kPurchaseAccent : KP.ink,
                   ),
                 ),
               ),
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
-                decoration: BoxDecoration(
-                  color: AppColors.pillBg,
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Text(
-                  '${category.count} menu',
-                  style: const TextStyle(
-                    fontFamily: kFont,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.brownDark,
-                  ),
+              AnimatedScale(
+                scale: selected ? 1.0 : 0.0,
+                duration: Duration(milliseconds: reduce ? 0 : 150),
+                curve: PurchaseTokens.ease,
+                child: const Icon(
+                  Icons.check_rounded,
+                  size: 20,
+                  color: kPurchaseAccent,
                 ),
               ),
             ],
@@ -319,245 +558,101 @@ class _CategoryTile extends StatelessWidget {
   }
 }
 
-class _RadioDot extends StatelessWidget {
-  final bool selected;
+class StickyFilterFooter extends StatelessWidget {
+  final bool canReset;
+  final int matchCount;
+  final bool showShadow;
+  final VoidCallback onReset;
+  final VoidCallback onApply;
+  final String unitLabel;
 
-  const _RadioDot({required this.selected});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 20,
-      height: 20,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: selected ? AppColors.orange : AppColors.pillBg,
-      ),
-      alignment: Alignment.center,
-      child: selected
-          ? Container(
-              width: 8,
-              height: 8,
-              decoration: const BoxDecoration(
-                shape: BoxShape.circle,
-                color: AppColors.brownDark,
-              ),
-            )
-          : null,
-    );
-  }
-}
-
-// ============================ SECTION TITLE ============================
-class _SectionTitle extends StatelessWidget {
-  final String text;
-
-  const _SectionTitle(this.text);
-
-  @override
-  Widget build(BuildContext context) {
-    return Text(
-      text,
-      style: const TextStyle(
-        fontFamily: kFont,
-        fontSize: 14,
-        fontWeight: FontWeight.w500,
-        color: AppColors.sectionTitle,
-      ),
-    );
-  }
-}
-
-// ============================ STATUS CHIPS ============================
-class _StatusChips extends StatelessWidget {
-  final StokStatus selected;
-  final ValueChanged<StokStatus> onChanged;
-
-  const _StatusChips({required this.selected, required this.onChanged});
-
-  @override
-  Widget build(BuildContext context) {
-    Widget chip({
-      required StokStatus value,
-      required String label,
-      required Color bg,
-      required Color fg,
-      Color? dot,
-    }) {
-      final bool active = selected == value;
-      return Expanded(
-        child: GestureDetector(
-          onTap: () => onChanged(value),
-          child: Container(
-            height: 32,
-            decoration: BoxDecoration(
-              color: active && value == StokStatus.semua ? AppColors.orange : bg,
-              borderRadius: BorderRadius.circular(4),
-              border: active && value != StokStatus.semua
-                  ? Border.all(color: fg, width: 1.2)
-                  : null,
-            ),
-            alignment: Alignment.center,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (dot != null) ...[
-                  Container(
-                    width: 7,
-                    height: 7,
-                    decoration: BoxDecoration(color: dot, shape: BoxShape.circle),
-                  ),
-                  const SizedBox(width: 6),
-                ],
-                Text(
-                  label,
-                  style: TextStyle(
-                    fontFamily: kFont,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w500,
-                    color: active && value == StokStatus.semua
-                        ? Colors.white
-                        : fg,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-    }
-
-    return Row(
-      children: [
-        chip(
-          value: StokStatus.semua,
-          label: 'Semua',
-          bg: AppColors.filterItemBg,
-          fg: AppColors.brownDark,
-        ),
-        const SizedBox(width: 3),
-        chip(
-          value: StokStatus.aman,
-          label: 'Aman',
-          bg: AppColors.amanChipBg,
-          fg: AppColors.amanChipText,
-          dot: AppColors.amanChipText,
-        ),
-        const SizedBox(width: 3),
-        chip(
-          value: StokStatus.menipis,
-          label: 'Menipis',
-          bg: AppColors.filterItemSelectedBg,
-          fg: AppColors.sectionTitle,
-          dot: AppColors.menipisChipText,
-        ),
-        const SizedBox(width: 3),
-        chip(
-          value: StokStatus.habis,
-          label: 'Habis',
-          bg: AppColors.habisChipBg,
-          fg: AppColors.habisChipText,
-          dot: AppColors.habisChipText,
-        ),
-      ],
-    );
-  }
-}
-
-// ============================ SORT CHIPS ============================
-class _SortChips extends StatelessWidget {
-  final StokSort selected;
-  final ValueChanged<StokSort> onChanged;
-
-  const _SortChips({required this.selected, required this.onChanged});
-
-  static const List<MapEntry<StokSort, String>> _options = [
-    MapEntry(StokSort.nama, 'Nama (A-Z)'),
-    MapEntry(StokSort.stokTersedikit, 'Stok Tersedikit'),
-    MapEntry(StokSort.cepatKedaluwarsa, 'Paling Cepat Kedaluwarsa'),
-  ];
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      height: 32,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        itemCount: _options.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 3),
-        itemBuilder: (_, i) {
-          final option = _options[i];
-          final bool active = option.key == selected;
-          return GestureDetector(
-            onTap: () => onChanged(option.key),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14),
-              decoration: BoxDecoration(
-                color: active ? AppColors.orange : AppColors.filterItemBg,
-                borderRadius: BorderRadius.circular(4),
-              ),
-              alignment: Alignment.center,
-              child: Text(
-                option.value,
-                style: TextStyle(
-                  fontFamily: kFont,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w500,
-                  color: active ? Colors.white : AppColors.brownDark,
-                ),
-              ),
-            ),
-          );
-        },
-      ),
-    );
-  }
-}
-
-// ============================ BUTTON ============================
-class _SheetButton extends StatelessWidget {
-  final String label;
-  final IconData icon;
-  final Color background;
-  final Color foreground;
-  final VoidCallback onTap;
-
-  const _SheetButton({
-    required this.label,
-    required this.icon,
-    required this.background,
-    required this.foreground,
-    required this.onTap,
+  const StickyFilterFooter({
+    super.key,
+    required this.canReset,
+    required this.matchCount,
+    required this.showShadow,
+    required this.onReset,
+    required this.onApply,
+    this.unitLabel = 'bahan',
   });
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(6),
-      child: Container(
-        height: 48,
-        decoration: BoxDecoration(
-          color: background,
-          borderRadius: BorderRadius.circular(6),
-        ),
-        alignment: Alignment.center,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, color: foreground, size: 20),
-            const SizedBox(width: 6),
-            Text(
-              label,
-              style: TextStyle(
-                fontFamily: kFont,
-                fontSize: 15,
-                fontWeight: FontWeight.w500,
-                color: foreground,
+    final reduce = MediaQuery.of(context).disableAnimations;
+    final hasResults = matchCount > 0;
+
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        border: const Border(top: BorderSide(color: KP.line)),
+        boxShadow: showShadow
+            ? [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.06),
+                  blurRadius: 10,
+                  offset: const Offset(0, -4),
+                ),
+              ]
+            : null,
+      ),
+      padding: EdgeInsets.fromLTRB(
+        20,
+        12,
+        20,
+        MediaQuery.of(context).padding.bottom + 14,
+      ),
+      child: Row(
+        children: [
+          TextButton(
+            onPressed: canReset ? onReset : null,
+            style: TextButton.styleFrom(
+              minimumSize: const Size(64, 48),
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+            ),
+            child: Text(
+              'Reset',
+              style: ks(
+                14,
+                w: FontWeight.w700,
+                c: canReset ? KP.navy : KP.inkSoft.withValues(alpha: 0.45),
               ),
             ),
-          ],
-        ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: PressScale(
+              child: Material(
+                color: hasResults
+                    ? kPurchaseAccent
+                    : KP.line.withValues(alpha: 0.7),
+                borderRadius: BorderRadius.circular(14),
+                child: InkWell(
+                  onTap: hasResults ? onApply : null,
+                  borderRadius: BorderRadius.circular(14),
+                  child: SizedBox(
+                    height: 48,
+                    child: Center(
+                      child: AnimatedSwitcher(
+                        duration: Duration(milliseconds: reduce ? 0 : 150),
+                        child: Text(
+                          hasResults
+                              ? 'Tampilkan $matchCount $unitLabel'
+                              : 'Tidak ada $unitLabel yang cocok',
+                          key: ValueKey('${matchCount}_$unitLabel'),
+                          style: ks(
+                            14,
+                            w: FontWeight.w700,
+                            c: hasResults ? Colors.white : KP.inkSoft,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

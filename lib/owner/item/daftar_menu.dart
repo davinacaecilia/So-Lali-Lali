@@ -1,4 +1,6 @@
-import '../../kitchen/kitchen_chrome.dart' show KP, KT, KitchenTopBar, KitchenFilterButton, kCardDecoration;
+import '../../kitchen/kitchen_chrome.dart' show KP, KT, kCardDecoration;
+import '../../kitchen/kitchen_widgets.dart'
+    show FilterButtonWithBadge, RemovableFilterChip;
 import '../../kasir/kasir_theme.dart' show ks;
 import 'dart:async';
 
@@ -175,8 +177,8 @@ class _DaftarMenuState extends State<DaftarMenu> {
 
     return _menu.where((e) {
       if (q.isNotEmpty && !e.name.toLowerCase().contains(q)) return false;
-      if (_filter.category != FilterMenu.semuaKategori &&
-          e.categoryKey != _filter.category) {
+      if (_filter.categories.isNotEmpty &&
+          !_filter.categories.contains(e.categoryKey)) {
         return false;
       }
       return true;
@@ -189,7 +191,7 @@ class _DaftarMenuState extends State<DaftarMenu> {
     final counts = <String, int>{FilterMenu.semuaKategori: _menu.length};
     for (final c in kMenuCategories) {
       final n = _menu.where((e) => e.categoryKey == c.key).length;
-      if (n > 0 || _filter.category == c.key) counts[c.key] = n;
+      if (n > 0 || _filter.categories.contains(c.key)) counts[c.key] = n;
     }
     return counts;
   }
@@ -297,29 +299,66 @@ class _DaftarMenuState extends State<DaftarMenu> {
 
   // ---------- Search + filter ----------
   Widget _buildSearchRow() {
-    return Row(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Expanded(
-          child: Container(
-            height: 52,
-            decoration: kCardDecoration(),
-            child: TextField(
-              controller: _searchCtrl,
-              onChanged: (v) => setState(() => _query = v),
-              style: ks(KT.body, c: KP.ink),
-              decoration: InputDecoration(
-                isCollapsed: true,
-                border: InputBorder.none,
-                hintText: 'Cari nama menu',
-                hintStyle: ks(KT.secondary, c: KP.inkSoft),
-                prefixIcon: const Icon(Icons.search, color: KP.navy, size: 24),
-                contentPadding: const EdgeInsets.symmetric(vertical: 15),
+        Row(
+          children: [
+            Expanded(
+              child: Container(
+                height: 52,
+                decoration: kCardDecoration(),
+                child: TextField(
+                  controller: _searchCtrl,
+                  onChanged: (v) => setState(() => _query = v),
+                  style: ks(KT.body, c: KP.ink),
+                  decoration: InputDecoration(
+                    isCollapsed: true,
+                    border: InputBorder.none,
+                    hintText: 'Cari nama menu',
+                    hintStyle: ks(KT.secondary, c: KP.inkSoft),
+                    prefixIcon:
+                        const Icon(Icons.search, color: KP.navy, size: 24),
+                    contentPadding: const EdgeInsets.symmetric(vertical: 15),
+                  ),
+                ),
               ),
             ),
-          ),
+            const SizedBox(width: 10),
+            FilterButtonWithBadge(
+              activeCount: _filter.activeCount,
+              onTap: _openFilter,
+            ),
+          ],
         ),
-        const SizedBox(width: 10),
-        KitchenFilterButton(onTap: _openFilter),
+        if (!_filter.isDefault) ...[
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              for (final k in _filter.categories)
+                RemovableFilterChip(
+                  label: menuCategoryByKey(k).label,
+                  onRemove: () =>
+                      setState(() => _filter = _filter.toggleCategory(k)),
+                ),
+              TextButton(
+                onPressed: () =>
+                    setState(() => _filter = const FilterMenu()),
+                style: TextButton.styleFrom(
+                  minimumSize: const Size(0, 34),
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                ),
+                child: Text(
+                  'Hapus semua',
+                  style: ks(12, w: FontWeight.w700, c: KP.navy),
+                ),
+              ),
+            ],
+          ),
+        ],
       ],
     );
   }

@@ -6,26 +6,26 @@ class AppColors {
   AppColors._();
 
   // Background
-  static const Color background = Colors.white;
-  static const Color headerBg = Color(0xFFFAF6EE);
+  static const Color background = Color(0xFFFFFBF4); // KP.bg
+  static const Color headerBg = Color(0xFFFFFAF0); // KP.paper
 
   // Brand
-  static const Color primary = Color(0xFF42639C);
-  static const Color brown = Color(0xFF8C5A1F);
-  static const Color brownDark = Color(0xFF3B2211);
-  static const Color iconBrown = Color(0xFF5E3615);
-  static const Color orange = Color(0xFFE8A22E);
+  static const Color primary = Color(0xFF2F4366); // KP.navy
+  static const Color brown = Color(0xFF8B3B08); // KP.brown
+  static const Color brownDark = Color(0xFF2B2A28); // KP.ink
+  static const Color iconBrown = Color(0xFF8B3B08); // KP.brown
+  static const Color orange = Color(0xFFE59E2C); // KP.orange
 
   // Text
-  static const Color subText = Color(0xFF6B5B4B);
+  static const Color subText = Color(0xFF6B645C); // KP.inkSoft
   static const Color red = Color(0xFFD01F1F);
 
   // Card & border
-  static const Color cardWarnBg = Color(0xFFFFF5EE);
-  static const Color cardWarnBorder = Color(0xFFF1D3BE);
-  static const Color cardBorder = Color(0xFFEBD8B5);
-  static const Color divider = Color(0xFFE8E2D6);
-  static const Color iconTile = Color(0xFFFBE3B6);
+  static const Color cardWarnBg = Color(0xFFFFF1D2); // KP.cream
+  static const Color cardWarnBorder = Color(0xFFEDDDC6); // KP.sand
+  static const Color cardBorder = Color(0xFFEFE3D0); // KP.line
+  static const Color divider = Color(0xFFEFE3D0); // KP.line
+  static const Color iconTile = Color(0xFFFFF1D2); // KP.cream
 
   // Bottom nav
   static const Color navActiveBg = Color(0xFFF3E6D0);

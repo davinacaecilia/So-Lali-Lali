@@ -1,5 +1,12 @@
 import 'package:flutter/material.dart';
 
+import '../kasir/kasir_theme.dart' show ks;
+import '../kitchen/kitchen_chrome.dart' show KP, KT, kCardDecoration;
+import '../kitchen/kitchen_model.dart' show KitchenStore, RestockStatus;
+import '../models/opname_data.dart' show OpnameSession, OpnameStatus;
+import '../models/purchase_order.dart' show PoStatus, PurchaseOrder;
+import '../services/opname_service.dart';
+import '../services/po_service.dart';
 import 'partials/colors.dart';
 import 'partials/navbar.dart';
 import 'partials/header.dart';
@@ -8,12 +15,10 @@ import 'opname/hasil_opname.dart' show HasilOpnamePage;
 import 'opname/opname_page.dart';
 import 'purchase/detail_po.dart' show DetailPoPage;
 import 'purchase/purchase_page.dart';
-import 'stok/stokpage.dart';
 import 'terima/terima_page.dart';
 import 'purchase/buat_po.dart';
-import 'stok/riwayat_restock.dart';
 
-// ============================ MODEL (DUMMY) ============================
+// ============================ MODEL ============================
 enum _ItemType { box, po, opname, terima }
 
 class _RestockItem {
@@ -21,60 +26,119 @@ class _RestockItem {
   final String title;
   final String subtitle;
   final String time;
+  final DateTime sortAt;
   final AppStatus? status;
   final String? trailingText;
+  final PurchaseOrder? po;
+  final String? sessionId;
 
   const _RestockItem({
     required this.type,
     required this.title,
     required this.subtitle,
     required this.time,
+    required this.sortAt,
     this.status,
     this.trailingText,
+    this.po,
+    this.sessionId,
   });
 }
 
-const List<_RestockItem> _dummyItems = [
-  _RestockItem(
-    type: _ItemType.box,
-    title: 'Request Restock',
-    subtitle: 'RR-241129–002',
-    time: '13:59 WIB',
-    trailingText: '1 item',
-  ),
-  _RestockItem(
-    type: _ItemType.po,
-    title: 'Purchase Order',
-    subtitle: 'PO-0016',
-    time: '13:59 WIB',
-    trailingText: '1 item',
-  ),
-  _RestockItem(
-    type: _ItemType.opname,
-    title: 'Opname Mingguan',
-    subtitle: '16 Nov - 22 Nov 2026',
-    time: '13:59 WIB',
-    status: AppStatus.menunggu,
-  ),
-  _RestockItem(
-    type: _ItemType.opname,
-    title: 'Opname Mingguan',
-    subtitle: '16 Nov - 22 Nov 2026',
-    time: '13:59 WIB',
-    status: AppStatus.disetujui,
-  ),
-  _RestockItem(
-    type: _ItemType.terima,
-    title: 'Terima Barang',
-    subtitle: 'PO-0016',
-    time: '13:59 WIB',
-    trailingText: '1 item',
-  ),
-];
+String _fmtJamWib(DateTime dt) {
+  final h = dt.hour.toString().padLeft(2, '0');
+  final m = dt.minute.toString().padLeft(2, '0');
+  return '$h:$m WIB';
+}
 
 // ============================ PAGE ============================
-class DashboardPurchasing extends StatelessWidget {
+class DashboardPurchasing extends StatefulWidget {
   const DashboardPurchasing({super.key});
+
+  @override
+  State<DashboardPurchasing> createState() => _DashboardPurchasingState();
+}
+
+class _DashboardPurchasingState extends State<DashboardPurchasing> {
+  late final Stream<List<OpnameSession>> _opnameStream;
+
+  @override
+  void initState() {
+    super.initState();
+    _opnameStream = OpnameService.instance.watchAll();
+  }
+
+  List<_RestockItem> _buildActivities(List<OpnameSession> sessions) {
+    final items = <_RestockItem>[];
+
+    for (final r in KitchenStore.instance.requests) {
+      items.add(
+        _RestockItem(
+          type: _ItemType.box,
+          title: 'Request Restock',
+          subtitle: r.kode,
+          time: _fmtJamWib(r.waktu),
+          sortAt: r.waktu,
+          trailingText: '${r.items.length} item',
+        ),
+      );
+    }
+
+    for (final po in PoService.instance.orders) {
+      if (po.status == PoStatus.diterima) {
+        final at = po.receivedAt ?? po.createdAt;
+        items.add(
+          _RestockItem(
+            type: _ItemType.terima,
+            title: 'Terima Barang',
+            subtitle: po.code,
+            time: _fmtJamWib(at),
+            sortAt: at,
+            trailingText: '${po.items.length} item',
+            po: po,
+          ),
+        );
+      } else {
+        items.add(
+          _RestockItem(
+            type: _ItemType.po,
+            title: 'Purchase Order',
+            subtitle: po.code,
+            time: _fmtJamWib(po.createdAt),
+            sortAt: po.createdAt,
+            trailingText: '${po.items.length} item',
+            po: po,
+          ),
+        );
+      }
+    }
+
+    for (final s in sessions) {
+      if (s.status == OpnameStatus.draft) continue;
+      final appStatus = switch (s.status) {
+        OpnameStatus.menunggu => AppStatus.menunggu,
+        OpnameStatus.selesai => AppStatus.disetujui,
+        OpnameStatus.ditolak => AppStatus.ditolak,
+        OpnameStatus.draft => AppStatus.menunggu,
+      };
+      final at = s.submittedAt ?? s.endDate;
+      items.add(
+        _RestockItem(
+          type: _ItemType.opname,
+          title: 'Opname Mingguan',
+          subtitle: s.title,
+          time: _fmtJamWib(at),
+          sortAt: at,
+          status: appStatus,
+          sessionId: s.id,
+        ),
+      );
+    }
+
+    items.sort((a, b) => b.sortAt.compareTo(a.sortAt));
+    if (items.length > 10) return items.sublist(0, 10);
+    return items;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -84,22 +148,82 @@ class DashboardPurchasing extends StatelessWidget {
         children: [
           const AppHeader(),
           Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(25, 30, 25, 24),
-              child: Column(
-                children: const [
-                  _QuickActions(),
-                  SizedBox(height: 28),
-                  _SummaryCards(),
-                  SizedBox(height: 28),
-                  _RestockCard(),
-                ],
-              ),
+            child: ListenableBuilder(
+              listenable: Listenable.merge([
+                PoService.instance,
+                KitchenStore.instance,
+              ]),
+              builder: (context, _) {
+                final requestCount = KitchenStore.instance.requestUntukPO
+                    .where(
+                      (r) =>
+                          PoService.instance.statusEfektif(r) ==
+                          RestockStatus.diproses,
+                    )
+                    .length;
+                final poMenungguCount = PoService.instance.orders
+                    .where((o) => o.status == PoStatus.menunggu)
+                    .length;
+
+                return StreamBuilder<List<OpnameSession>>(
+                  stream: _opnameStream,
+                  builder: (context, opSnap) {
+                    final activities =
+                        _buildActivities(opSnap.data ?? const <OpnameSession>[]);
+
+                    return SingleChildScrollView(
+                      padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const _SectionTitle('Aksi Cepat'),
+                          const SizedBox(height: 12),
+                          const _QuickActions(),
+                          const SizedBox(height: 28),
+                          const _SectionTitle('Ringkasan'),
+                          const SizedBox(height: 12),
+                          _SummaryCards(
+                            requestCount: requestCount,
+                            poMenungguCount: poMenungguCount,
+                          ),
+                          const SizedBox(height: 28),
+                          const _SectionTitle('Aktivitas Terbaru'),
+                          const SizedBox(height: 12),
+                          _RestockCard(items: activities),
+                        ],
+                      ),
+                    );
+                  },
+                );
+              },
             ),
           ),
           const AppBottomNav(currentIndex: 0),
         ],
       ),
+    );
+  }
+}
+
+class _SectionTitle extends StatelessWidget {
+  final String text;
+  const _SectionTitle(this.text);
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Container(
+          width: 5,
+          height: 20,
+          decoration: BoxDecoration(
+            color: KP.orange,
+            borderRadius: BorderRadius.circular(3),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Text(text, style: ks(KT.section, w: FontWeight.w800, c: KP.navy)),
+      ],
     );
   }
 }
@@ -111,24 +235,27 @@ class _QuickActions extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _ActionButton(
-          icon: Icons.add,
+          icon: Icons.add_rounded,
           label: 'Purchase\nOrder',
+          color: KP.orange,
           onTap: () => Navigator.push(context,
               MaterialPageRoute(builder: (_) => const BuatPoPage.manual())),
         ),
+        const SizedBox(width: 12),
         _ActionButton(
           icon: Icons.inventory_2,
           label: 'Riwayat\nRestock',
+          color: KP.navy,
           onTap: () => Navigator.push(context,
-              MaterialPageRoute(builder: (_) => const RiwayatRestockPage())),
+              MaterialPageRoute(builder: (_) => const PurchasePage())),
         ),
+        const SizedBox(width: 12),
         _ActionButton(
           icon: Icons.assignment_outlined,
-          label: 'Opname\nHarian',
+          label: 'Opname\nMingguan',
+          color: KP.brown,
           onTap: () => Navigator.push(context,
               MaterialPageRoute(builder: (_) => const OpnamePage())),
         ),
@@ -140,51 +267,71 @@ class _QuickActions extends StatelessWidget {
 class _ActionButton extends StatelessWidget {
   final IconData icon;
   final String label;
+  final Color color;
   final VoidCallback onTap;
 
-  const _ActionButton(
-      {required this.icon, required this.label, required this.onTap});
+  const _ActionButton({
+    required this.icon,
+    required this.label,
+    required this.color,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(8),
-      child: SizedBox(
-      width: 80,
-      child: Column(
-        children: [
-          Container(
-            width: 68,
-            height: 68,
-            decoration: BoxDecoration(
-              color: AppColors.primary,
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Icon(icon, color: Colors.white, size: 32),
+    return Expanded(
+      child: GestureDetector(
+        onTap: onTap,
+        behavior: HitTestBehavior.opaque,
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(8, 16, 8, 14),
+          decoration: kCardDecoration(),
+          child: Column(
+            children: [
+              Container(
+                width: 56,
+                height: 56,
+                decoration: BoxDecoration(
+                  color: color,
+                  borderRadius: BorderRadius.circular(18),
+                  boxShadow: [
+                    BoxShadow(
+                      color: color.withValues(alpha: 0.35),
+                      blurRadius: 10,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
+                ),
+                child: Icon(icon, color: Colors.white, size: 28),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                label,
+                textAlign: TextAlign.center,
+                style: ks(
+                  KT.secondary - 1,
+                  w: FontWeight.w700,
+                  c: KP.ink,
+                  h: 1.25,
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 8),
-          Text(
-            label,
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              fontFamily: kFont,
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: AppColors.brownDark,
-              height: 1.25,
-            ),
-          ),
-        ],
+        ),
       ),
-    ),
     );
   }
 }
 
 // ============================ SUMMARY CARDS ============================
 class _SummaryCards extends StatelessWidget {
-  const _SummaryCards();
+  final int requestCount;
+  final int poMenungguCount;
+
+  const _SummaryCards({
+    required this.requestCount,
+    required this.poMenungguCount,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -193,21 +340,32 @@ class _SummaryCards extends StatelessWidget {
         Expanded(
           child: GestureDetector(
             onTap: () => Navigator.push(context,
-                MaterialPageRoute(builder: (_) => const StokPage())),
-            child: const _SummaryCard(
-              value: '80',
-              label: 'Request Restock\nbelum di PO',
+                MaterialPageRoute(builder: (_) => const PurchasePage())),
+            child: _SummaryCard(
+              value: '$requestCount',
+              label: 'Request Restock',
+              caption: 'belum di PO',
+              icon: Icons.inventory_2_outlined,
+              accent: KP.orange,
+              tint: KP.yellow.withValues(alpha: 0.45),
             ),
           ),
         ),
-        const SizedBox(width: 16),
+        const SizedBox(width: 12),
         Expanded(
           child: GestureDetector(
-            onTap: () => Navigator.push(context,
-                MaterialPageRoute(builder: (_) => const PurchasePage())),
-            child: const _SummaryCard(
-              value: '80',
-              label: 'PO menunggu\nApproval Owner',
+            onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                    builder: (_) =>
+                        const PurchasePage(initialFilter: PoStatus.menunggu))),
+            child: _SummaryCard(
+              value: '$poMenungguCount',
+              label: 'PO Menunggu',
+              caption: 'approval Owner',
+              icon: Icons.hourglass_bottom_rounded,
+              accent: KP.brown,
+              tint: KP.sand,
             ),
           ),
         ),
@@ -219,42 +377,54 @@ class _SummaryCards extends StatelessWidget {
 class _SummaryCard extends StatelessWidget {
   final String value;
   final String label;
+  final String caption;
+  final IconData icon;
+  final Color accent;
+  final Color tint;
 
-  const _SummaryCard({required this.value, required this.label});
+  const _SummaryCard({
+    required this.value,
+    required this.label,
+    required this.caption,
+    required this.icon,
+    required this.accent,
+    required this.tint,
+  });
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.fromLTRB(24, 26, 12, 22),
-      decoration: BoxDecoration(
-        color: AppColors.cardWarnBg,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: AppColors.cardWarnBorder, width: 1),
-      ),
+      padding: const EdgeInsets.fromLTRB(16, 16, 14, 16),
+      decoration: kCardDecoration(color: tint),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            value,
-            style: const TextStyle(
-              fontFamily: kFont,
-              fontSize: 26,
-              fontWeight: FontWeight.w700,
-              color: AppColors.orange,
-              height: 1.2,
-            ),
+          Row(
+            children: [
+              Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(11),
+                ),
+                child: Icon(icon, color: accent, size: 20),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: ks(KT.secondary, w: FontWeight.w700, c: KP.ink),
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 8),
-          Text(
-            label,
-            style: const TextStyle(
-              fontFamily: kFont,
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: AppColors.brownDark,
-              height: 1.25,
-            ),
-          ),
+          const SizedBox(height: 12),
+          Text(value, style: ks(36, w: FontWeight.w800, c: accent, h: 1.0)),
+          const SizedBox(height: 6),
+          Text(caption, style: ks(KT.caption, c: KP.inkSoft)),
         ],
       ),
     );
@@ -263,32 +433,39 @@ class _SummaryCard extends StatelessWidget {
 
 // ============================ RESTOCK CARD ============================
 class _RestockCard extends StatelessWidget {
-  const _RestockCard();
+  final List<_RestockItem> items;
+
+  const _RestockCard({required this.items});
 
   @override
   Widget build(BuildContext context) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(22, 22, 22, 14),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: AppColors.cardBorder, width: 1),
-      ),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+      decoration: kCardDecoration(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Aktivitas Terbaru',
-            style: TextStyle(
-              fontFamily: kFont,
-              fontSize: 16,
-              fontWeight: FontWeight.w600,
-              color: AppColors.brown,
-            ),
-          ),
-          const SizedBox(height: 14),
-          for (final item in _dummyItems) _RestockRow(item: item),
+          if (items.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 16),
+              child: Center(
+                child: Text(
+                  'Belum ada aktivitas terbaru.',
+                  style: ks(KT.secondary, c: KP.inkSoft),
+                ),
+              ),
+            )
+          else
+            for (int i = 0; i < items.length; i++) ...[
+              if (i > 0)
+                const Divider(
+                  height: 18,
+                  thickness: 1,
+                  color: KP.line,
+                ),
+              _RestockRow(item: items[i]),
+            ],
         ],
       ),
     );
@@ -317,16 +494,21 @@ class _RestockRow extends StatelessWidget {
     final Widget page;
     switch (item.type) {
       case _ItemType.box:
-        page = const RiwayatRestockPage();
+        page = const PurchasePage();
         break;
       case _ItemType.po:
-        page = const DetailPoPage();
+        page = DetailPoPage(po: item.po);
         break;
       case _ItemType.opname:
-        page = HasilOpnamePage(waiting: item.status == AppStatus.menunggu);
+        page = HasilOpnamePage(
+          sessionId: item.sessionId,
+          waiting: item.status == AppStatus.menunggu,
+        );
         break;
       case _ItemType.terima:
-        page = const TerimaPage();
+        page = item.po != null
+            ? DetailPoPage(po: item.po)
+            : const TerimaPage();
         break;
     }
     Navigator.push(context, MaterialPageRoute(builder: (_) => page));
@@ -341,7 +523,7 @@ class _RestockRow extends StatelessWidget {
 
   Widget _content(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
+      padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
@@ -350,11 +532,11 @@ class _RestockRow extends StatelessWidget {
             height: 42,
             decoration: BoxDecoration(
               color: AppColors.iconTile,
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(12),
             ),
-            child: Icon(_icon, color: AppColors.iconBrown, size: 24),
+            child: Icon(_icon, color: AppColors.iconBrown, size: 22),
           ),
-          const SizedBox(width: 18),
+          const SizedBox(width: 14),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -363,30 +545,19 @@ class _RestockRow extends StatelessWidget {
                   item.title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontFamily: kFont,
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.brownDark,
-                    height: 1.25,
-                  ),
+                  style: ks(15, w: FontWeight.w700, c: KP.ink, h: 1.25),
                 ),
+                const SizedBox(height: 2),
                 Text(
                   item.subtitle,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontFamily: kFont,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w400,
-                    color: AppColors.subText,
-                    height: 1.3,
-                  ),
+                  style: ks(12, w: FontWeight.w400, c: KP.inkSoft, h: 1.3),
                 ),
               ],
             ),
           ),
-          const SizedBox(width: 6),
+          const SizedBox(width: 8),
           Column(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
@@ -395,23 +566,12 @@ class _RestockRow extends StatelessWidget {
               else
                 Text(
                   item.trailingText!,
-                  style: const TextStyle(
-                    fontFamily: kFont,
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.diprosesText,
-                    height: 1.25,
-                  ),
+                  style: ks(14, w: FontWeight.w700, c: KP.navy, h: 1.25),
                 ),
               const SizedBox(height: 4),
               Text(
                 item.time,
-                style: const TextStyle(
-                  fontFamily: kFont,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w400,
-                  color: AppColors.subText,
-                ),
+                style: ks(11.5, w: FontWeight.w400, c: KP.inkSoft),
               ),
             ],
           ),

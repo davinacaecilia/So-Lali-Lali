@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
 
+import '../../kasir/kasir_theme.dart' show ks;
+import '../../kitchen/kitchen_chrome.dart' show KP, KitchenTopBar;
 import '../../models/purchase_order.dart' show PoStatus, PurchaseOrder;
 import '../../models/receipt_data.dart';
 import '../../services/receipt_service.dart';
 import '../partials/colors.dart';
+import '../purchase/purchase_widgets.dart'
+    show PressScale, PurchaseStatusColors, PurchaseTokens, kPurchaseAccent;
 
 // ============================ MODEL ============================
 enum TerimaStatus { menunggu, sebagian, selesai }
@@ -85,11 +89,8 @@ String fmtDate(DateTime d) => '${d.day} ${_bulan[d.month - 1]} ${d.year}';
 TextStyle ts(double size, FontWeight w, Color c, {double? h}) =>
     TextStyle(fontFamily: kFont, fontSize: size, fontWeight: w, color: c, height: h);
 
-BoxDecoration cardDeco({Color color = Colors.white}) => BoxDecoration(
-  color: color,
-  borderRadius: BorderRadius.circular(8),
-  border: Border.all(color: AppColors.cardBorder, width: 1),
-);
+BoxDecoration cardDeco({Color color = Colors.white}) =>
+    PurchaseTokens.card(color: color);
 
 // ============================ WIDGETS ============================
 class TerimaTopBar extends StatelessWidget {
@@ -97,36 +98,7 @@ class TerimaTopBar extends StatelessWidget {
   const TerimaTopBar({super.key, required this.title});
 
   @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.only(
-          top: MediaQuery.of(context).padding.top + 24, bottom: 24, left: 20, right: 20),
-      decoration: BoxDecoration(
-        color: AppColors.headerBg,
-        boxShadow: [
-          BoxShadow(color: Colors.black.withOpacity(0.08), blurRadius: 4, offset: const Offset(0, 2)),
-        ],
-      ),
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          Align(
-            alignment: Alignment.centerLeft,
-            child: InkWell(
-              onTap: () => Navigator.maybePop(context),
-              customBorder: const CircleBorder(),
-              child: const Padding(
-                padding: EdgeInsets.all(4),
-                child: Icon(Icons.arrow_back, color: AppColors.brownDark, size: 24),
-              ),
-            ),
-          ),
-          Text(title, style: ts(16, FontWeight.w600, AppColors.brownDark)),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => KitchenTopBar(title: title);
 }
 
 class TBadge extends StatelessWidget {
@@ -135,22 +107,37 @@ class TBadge extends StatelessWidget {
   const TBadge(this.label, this.bg, this.fg, {super.key});
 
   factory TBadge.status(TerimaStatus s) {
+    const c = PurchaseStatusColors.standard;
     switch (s) {
       case TerimaStatus.menunggu:
-        return const TBadge('Menunggu', AppColors.menungguBg, AppColors.menungguText);
+        return TBadge('Menunggu', c.waitingBg, c.waitingFg);
       case TerimaStatus.sebagian:
-        return const TBadge('Diterima Sebagian', AppColors.diprosesBg, AppColors.diprosesText);
+        return TBadge('Diterima Sebagian', c.shippingBg, c.shippingFg);
       case TerimaStatus.selesai:
-        return const TBadge('Selesai', AppColors.disetujuiBg, AppColors.disetujuiText);
+        return TBadge('Selesai', c.receivedBg, c.receivedFg);
     }
   }
 
   @override
   Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
-    decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(6)),
-    child: Text(label, style: ts(11, FontWeight.w500, fg)),
-  );
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        decoration: BoxDecoration(
+          color: bg,
+          borderRadius: BorderRadius.circular(PurchaseTokens.pillRadius),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 7,
+              height: 7,
+              decoration: BoxDecoration(color: fg, shape: BoxShape.circle),
+            ),
+            const SizedBox(width: 6),
+            Text(label, style: ks(12, w: FontWeight.w600, c: fg)),
+          ],
+        ),
+      );
 }
 
 class TButton extends StatelessWidget {
@@ -158,39 +145,44 @@ class TButton extends StatelessWidget {
   final VoidCallback? onTap;
   final bool outlined;
   final bool arrow;
-  const TButton(this.label, {super.key, this.onTap, this.outlined = false, this.arrow = false});
+  const TButton(this.label,
+      {super.key, this.onTap, this.outlined = false, this.arrow = false});
 
   @override
   Widget build(BuildContext context) {
     final bool on = onTap != null;
     final Color bg = outlined
         ? Colors.white
-        : (on ? AppColors.orange : AppColors.orange.withOpacity(0.35));
-    final Color fg = outlined ? AppColors.primary : Colors.white;
-    return Material(
-      color: bg,
-      borderRadius: BorderRadius.circular(8),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(8),
-        child: Container(
-          height: 48,
-          width: double.infinity,
-          alignment: Alignment.center,
-          decoration: outlined
-              ? BoxDecoration(
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: AppColors.primary))
-              : null,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(label, style: ts(14, FontWeight.w600, fg)),
-              if (arrow) ...[
-                const SizedBox(width: 6),
-                Icon(Icons.arrow_forward, size: 18, color: fg),
+        : (on ? kPurchaseAccent : kPurchaseAccent.withValues(alpha: 0.35));
+    final Color fg = outlined ? KP.navy : Colors.white;
+    return PressScale(
+      child: Material(
+        color: bg,
+        borderRadius: BorderRadius.circular(PurchaseTokens.buttonRadius),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(PurchaseTokens.buttonRadius),
+          child: Container(
+            height: 50,
+            width: double.infinity,
+            alignment: Alignment.center,
+            decoration: outlined
+                ? BoxDecoration(
+                    borderRadius:
+                        BorderRadius.circular(PurchaseTokens.buttonRadius),
+                    border: Border.all(color: KP.navy),
+                  )
+                : null,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(label, style: ks(15, w: FontWeight.w700, c: fg)),
+                if (arrow) ...[
+                  const SizedBox(width: 6),
+                  Icon(Icons.arrow_forward_rounded, size: 18, color: fg),
+                ],
               ],
-            ],
+            ),
           ),
         ),
       ),
@@ -247,10 +239,5 @@ class TItemTile extends StatelessWidget {
   );
 }
 
-Widget sectionTitle(String t) => Container(
-  width: double.infinity,
-  padding: const EdgeInsets.only(bottom: 8),
-  decoration: const BoxDecoration(
-      border: Border(bottom: BorderSide(color: AppColors.divider))),
-  child: Text(t, style: ts(15, FontWeight.w600, AppColors.primary)),
-);
+Widget sectionTitle(String t) =>
+    Text(t, style: ks(17, w: FontWeight.w700, c: KP.navy));

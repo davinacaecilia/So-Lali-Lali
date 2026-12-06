@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 
+import '../../kitchen/kitchen_chrome.dart' show KP;
 import '../../models/ingredient.dart' show Ingredient;
 import '../../services/ingredient_service.dart' show IngredientService;
 import '../partials/colors.dart';
+import 'purchase_widgets.dart' show PurchaseSheetHeader;
 
 /// Popup "Pilih Bahan" (bottom sheet) - dipakai di halaman Buat PO manual
 /// (tombol "Tambah Bahan"). Hanya tampilan, data masih dummy.
@@ -55,14 +57,16 @@ Future<BahanOption?> showPilihBahan(
   return showModalBottomSheet<BahanOption>(
     context: context,
     isScrollControlled: true,
-    backgroundColor: Colors.white,
+    backgroundColor: KP.bg,
     shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
     ),
     builder: (ctx) => Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
-      child: FractionallySizedBox(
-        heightFactor: 0.8,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.of(ctx).size.height * 0.78,
+        ),
         child: _PilihBahanSheet(alreadyAdded: alreadyAdded),
       ),
     ),
@@ -97,49 +101,12 @@ class _PilihBahanSheetState extends State<_PilihBahanSheet> {
     return SafeArea(
       child: Column(
         children: [
-          const SizedBox(height: 10),
-          Container(
-            width: 40,
-            height: 4,
-            decoration: BoxDecoration(
-              color: AppColors.sheetHandle,
-              borderRadius: BorderRadius.circular(2),
-            ),
+          const PurchaseSheetHeader(
+            title: 'Pilih bahan',
+            subtitle: 'Tambahkan bahan ke daftar Purchase Order',
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(23, 14, 23, 0),
-            child: Row(
-              children: [
-                const Expanded(
-                  child: Text(
-                    'Pilih Bahan',
-                    style: TextStyle(
-                      fontFamily: 'Poppins',
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.brownDark,
-                    ),
-                  ),
-                ),
-                InkWell(
-                  onTap: () => Navigator.pop(context),
-                  borderRadius: BorderRadius.circular(6),
-                  child: Container(
-                    width: 30,
-                    height: 30,
-                    decoration: BoxDecoration(
-                      color: AppColors.tilePeach,
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: const Icon(Icons.close,
-                        size: 18, color: AppColors.sectionTitle),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(23, 14, 23, 8),
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
             child: _SearchBox(onChanged: (v) => setState(() => _query = v)),
           ),
           Expanded(
@@ -158,7 +125,7 @@ class _PilihBahanSheetState extends State<_PilihBahanSheet> {
                   child: Text(
                     'Bahan tidak ditemukan',
                     style: TextStyle(
-                      fontFamily: 'Poppins',
+                      fontFamily: kFont,
                       fontSize: 13,
                       color: AppColors.subText,
                     ),
@@ -210,7 +177,7 @@ class _SearchBox extends StatelessWidget {
             child: TextField(
               onChanged: onChanged,
               style: const TextStyle(
-                fontFamily: 'Poppins',
+                fontFamily: kFont,
                 fontSize: 14,
                 color: AppColors.brownDark,
               ),
@@ -219,7 +186,7 @@ class _SearchBox extends StatelessWidget {
                 border: InputBorder.none,
                 hintText: 'Cari nama bahan',
                 hintStyle: TextStyle(
-                  fontFamily: 'Poppins',
+                  fontFamily: kFont,
                   fontSize: 14,
                   color: AppColors.subText.withOpacity(0.7),
                 ),
@@ -273,7 +240,7 @@ class _BahanRow extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                      fontFamily: 'Poppins',
+                      fontFamily: kFont,
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
                       color: AppColors.brownDark,
@@ -282,7 +249,7 @@ class _BahanRow extends StatelessWidget {
                   Text(
                     '${bahan.category.split(' & ').first} · ${bahan.unit}',
                     style: const TextStyle(
-                      fontFamily: 'Poppins',
+                      fontFamily: kFont,
                       fontSize: 11,
                       color: AppColors.subText,
                     ),
@@ -306,7 +273,7 @@ class _BahanRow extends StatelessWidget {
                   Text(
                     bahan.stockText,
                     style: const TextStyle(
-                      fontFamily: 'Poppins',
+                      fontFamily: kFont,
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
                       color: AppColors.brownDark,
@@ -379,7 +346,7 @@ class _Chip extends StatelessWidget {
           Text(
             label,
             style: TextStyle(
-              fontFamily: 'Poppins',
+              fontFamily: kFont,
               fontSize: 10,
               fontWeight: FontWeight.w500,
               color: fg,

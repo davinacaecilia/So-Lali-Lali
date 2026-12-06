@@ -3,6 +3,7 @@ import '../../kasir/kasir_theme.dart' show ks;
 import 'package:flutter/material.dart';
 
 import '../../models/staff_data.dart';
+import '../../purchasing/purchase/purchase_widgets.dart' show SheetDropdownField;
 import '../../services/ingredient_service.dart' show ServiceException;
 import '../../services/staff_service.dart';
 import '../partials/colors.dart';
@@ -82,30 +83,22 @@ class _TambahStaffPageState extends State<TambahStaffPage> {
                 _label('Peran'),
                 Padding(
                   padding: const EdgeInsets.only(bottom: 18),
-                  child: Container(
+                  child: SheetDropdownField<String>(
+                    value: _peran,
+                    items: [for (final r in kStaffRoles) r.key],
+                    labelOf: (key) => kStaffRoles
+                        .firstWhere((r) => r.key == key,
+                            orElse: () => kStaffRoles.first)
+                        .label,
+                    sheetTitle: 'Pilih Peran Staff',
+                    hint: 'Pilih peran staff',
                     height: 52,
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: KP.brown, width: 1),
-                    ),
-                    child: DropdownButtonHideUnderline(
-                      child: DropdownButton<String>(
-                        value: _peran,
-                        isExpanded: true,
-                        hint: Text('Pilih peran staff',
-                            style: _t(14.5, FontWeight.w400, AppColors.mutedText)),
-                        icon: const Icon(Icons.keyboard_arrow_down, color: KP.brown),
-                        style: _t(14.5, FontWeight.w400, KP.ink),
-                        dropdownColor: Colors.white,
-                        items: [
-                          for (final r in kStaffRoles)
-                            DropdownMenuItem(value: r.key, child: Text(r.label)),
-                        ],
-                        onChanged: (v) => setState(() => _peran = v),
-                      ),
-                    ),
+                    borderRadius: 10,
+                    borderColor: KP.brown,
+                    iconColor: KP.brown,
+                    textStyle: _t(14.5, FontWeight.w400, KP.ink),
+                    hintStyle: _t(14.5, FontWeight.w400, AppColors.mutedText),
+                    onChanged: (v) => setState(() => _peran = v),
                   ),
                 ),
                 _label('Nama Akun'),

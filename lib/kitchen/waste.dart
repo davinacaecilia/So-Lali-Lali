@@ -46,13 +46,68 @@ class _WastePageState extends State<WastePage> {
                         ),
                       ),
                       const SizedBox(width: 10),
-                      KitchenFilterButton(onTap: () async {
-                        final res = await showFilterWasteSheet(context, _filter);
-                        if (res != null) setState(() => _filter = res);
-                      }),
+                      FilterButtonWithBadge(
+                        activeCount: _filter.activeCount,
+                        onTap: () async {
+                          final res =
+                              await showFilterWasteSheet(context, _filter);
+                          if (res != null) setState(() => _filter = res);
+                        },
+                      ),
                     ],
                   ),
                 ),
+                if (!_filter.isDefault)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: Wrap(
+                        spacing: 8,
+                        runSpacing: 6,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          for (final k in _filter.kategori)
+                            RemovableFilterChip(
+                              label: k,
+                              onRemove: () => setState(
+                                () => _filter = _filter.toggleKategori(k),
+                              ),
+                            ),
+                          if (_filter.periode != null)
+                            RemovableFilterChip(
+                              label:
+                                  '${formatTanggalPanjang(_filter.periode!.start)} - ${formatTanggalPanjang(_filter.periode!.end)}',
+                              onRemove: () => setState(
+                                () => _filter =
+                                    _filter.copyWith(clearPeriode: true),
+                              ),
+                            ),
+                          if (_filter.keterangan != null)
+                            RemovableFilterChip(
+                              label: _filter.keterangan!,
+                              onRemove: () => setState(
+                                () => _filter =
+                                    _filter.copyWith(clearKeterangan: true),
+                              ),
+                            ),
+                          TextButton(
+                            onPressed: () => setState(
+                                () => _filter = const WasteFilter()),
+                            style: TextButton.styleFrom(
+                              minimumSize: const Size(0, 34),
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 8),
+                            ),
+                            child: Text(
+                              'Hapus semua',
+                              style: ks(12, w: FontWeight.w700, c: KP.navy),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                 Container(
                   margin: const EdgeInsets.fromLTRB(20, 0, 20, 8),
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),

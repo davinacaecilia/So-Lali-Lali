@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import '../../constants/supplier_options.dart';
 import '../../models/ingredient.dart';
+import '../../purchasing/purchase/purchase_widgets.dart' show SheetDropdownField;
 import '../../services/ingredient_service.dart';
 import '../../services/supplier_service.dart';
 import '../partials/colors.dart';
@@ -242,11 +243,6 @@ class _TambahSupplier2PageState extends State<TambahSupplier2Page> {
     );
   }
 
-  OutlineInputBorder _border({double width = 1}) => OutlineInputBorder(
-    borderRadius: BorderRadius.circular(10),
-    borderSide: BorderSide(color: KP.brown, width: width),
-  );
-
   // ===== Indikator langkah =====
   Widget _buildProgress() {
     Widget bar() => Container(
@@ -295,25 +291,20 @@ class _TambahSupplier2PageState extends State<TambahSupplier2Page> {
         _label('Termin Pembayaran',
             subtitle: 'Kesepakatan waktu pelunasan transaksi'),
         const SizedBox(height: 2),
-        DropdownButtonFormField<String>(
+        SheetDropdownField<String>(
           value: _termin,
-          isExpanded: true,
-          icon: const Icon(Icons.keyboard_arrow_down,
-              color: KP.brown, size: 24),
-          dropdownColor: KP.bg,
-          borderRadius: BorderRadius.circular(10),
-          style: ks(14.5, c: KP.brown),
-          decoration: InputDecoration(
-            filled: true,
-            fillColor: KP.bg,
-            contentPadding:
-            const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-            enabledBorder: _border(),
-            focusedBorder: _border(width: 1.6),
-          ),
-          items: kPaymentTerms
-              .map((t) => DropdownMenuItem(value: t, child: Text(t)))
-              .toList(),
+          items: kPaymentTerms,
+          labelOf: (t) => t,
+          sheetTitle: 'Pilih Termin Pembayaran',
+          sheetSubtitle: 'Kesepakatan waktu pelunasan transaksi',
+          hint: 'Pilih termin pembayaran',
+          height: 54,
+          borderRadius: 10,
+          fillColor: KP.bg,
+          borderColor: KP.brown,
+          iconColor: KP.brown,
+          iconSize: 24,
+          textStyle: ks(14.5, c: KP.brown),
           onChanged: (v) => setState(() => _termin = v),
         ),
       ],
