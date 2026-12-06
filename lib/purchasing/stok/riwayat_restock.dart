@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 
+import '../../kitchen/kitchen_chrome.dart'
+    show KP, KitchenFilterButton, KitchenSearchField, KitchenTopBar;
 import '../partials/colors.dart';
+import '../purchase/purchase_widgets.dart'
+    show PurchaseSheetHeader, kPurchaseAccent;
 import '../partials/status_badge.dart';
 import '../../kitchen/kitchen_model.dart' show KitchenStore, RestockRequest, RestockStatus;
 import '../../models/purchase_order.dart' show poWaktu;
@@ -239,9 +243,9 @@ Future<RiwayatFilter?> showFilterRiwayat(
   return showModalBottomSheet<RiwayatFilter>(
     context: context,
     isScrollControlled: true,
-    backgroundColor: Colors.white,
+    backgroundColor: KP.bg,
     shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
     ),
     builder: (_) => _FilterRiwayatSheet(initial: initial),
   );
@@ -325,9 +329,9 @@ class _FilterRiwayatSheetState extends State<_FilterRiwayatSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const _SheetHeader(
-              title: 'Filter Riwayat',
-              subtitle: 'Pilih kategori untuk menyaring riwayat request',
+            const PurchaseSheetHeader(
+              title: 'Filter riwayat',
+              subtitle: 'Pilih rentang tanggal dan status request',
             ),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 23),
@@ -402,23 +406,28 @@ class _FilterRiwayatSheetState extends State<_FilterRiwayatSheet> {
                   // ---------- Tombol ----------
                   Row(
                     children: [
-                      Expanded(
-                        flex: 2,
-                        child: _SheetButton(
-                          label: 'Reset',
-                          icon: Icons.refresh_rounded,
-                          background: AppColors.filterItemBg,
-                          foreground: AppColors.brownDark,
-                          onTap: _reset,
+                      TextButton(
+                        onPressed: _reset,
+                        style: TextButton.styleFrom(
+                          minimumSize: const Size(64, 48),
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                        ),
+                        child: const Text(
+                          'Reset',
+                          style: TextStyle(
+                            fontFamily: kFont,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                            color: KP.navy,
+                          ),
                         ),
                       ),
-                      const SizedBox(width: 13),
+                      const SizedBox(width: 12),
                       Expanded(
-                        flex: 3,
                         child: _SheetButton(
-                          label: 'Terapkan Filter',
+                          label: 'Terapkan filter',
                           icon: Icons.check_rounded,
-                          background: AppColors.orange,
+                          background: kPurchaseAccent,
                           foreground: Colors.white,
                           onTap: _apply,
                         ),
@@ -514,53 +523,7 @@ class _TopBar extends StatelessWidget {
   const _TopBar({required this.title});
 
   @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.only(
-        top: MediaQuery.of(context).padding.top + 24,
-        bottom: 24,
-        left: 20,
-        right: 20,
-      ),
-      decoration: BoxDecoration(
-        color: AppColors.headerBg,
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.08),
-            blurRadius: 4,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          Align(
-            alignment: Alignment.centerLeft,
-            child: InkWell(
-              onTap: () => Navigator.maybePop(context),
-              customBorder: const CircleBorder(),
-              child: const Padding(
-                padding: EdgeInsets.all(4),
-                child: Icon(Icons.arrow_back,
-                    color: AppColors.brownDark, size: 24),
-              ),
-            ),
-          ),
-          Text(
-            title,
-            style: const TextStyle(
-              fontFamily: kFont,
-              fontSize: 16,
-              fontWeight: FontWeight.w600,
-              color: AppColors.brownDark,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => KitchenTopBar(title: title);
 }
 
 class _SearchBar extends StatelessWidget {
@@ -574,133 +537,9 @@ class _SearchBar extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        Expanded(
-          child: Container(
-            height: 44,
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            decoration: BoxDecoration(
-              color: AppColors.cardWarnBg,
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: AppColors.cardWarnBorder, width: 1),
-            ),
-            child: Row(
-              children: [
-                const Icon(Icons.search, color: AppColors.iconBrown, size: 22),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: TextField(
-                    onChanged: onChanged,
-                    style: const TextStyle(
-                      fontFamily: kFont,
-                      fontSize: 14,
-                      color: AppColors.brownDark,
-                    ),
-                    decoration: InputDecoration(
-                      isDense: true,
-                      border: InputBorder.none,
-                      hintText: hint,
-                      hintStyle: TextStyle(
-                        fontFamily: kFont,
-                        fontSize: 14,
-                        color: AppColors.subText.withOpacity(0.7),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(width: 8),
-        InkWell(
-          onTap: onFilterTap,
-          borderRadius: BorderRadius.circular(8),
-          child: Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              color: AppColors.cardWarnBg,
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: AppColors.cardWarnBorder, width: 1),
-            ),
-            child: const Icon(Icons.tune_rounded,
-                color: AppColors.iconBrown, size: 22),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _SheetHeader extends StatelessWidget {
-  final String title;
-  final String subtitle;
-
-  const _SheetHeader({required this.title, required this.subtitle});
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        const SizedBox(height: 10),
-        Center(
-          child: Container(
-            width: 40,
-            height: 4,
-            decoration: BoxDecoration(
-              color: AppColors.sheetHandle,
-              borderRadius: BorderRadius.circular(2),
-            ),
-          ),
-        ),
-        Container(
-          padding: const EdgeInsets.fromLTRB(23, 20, 23, 10),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: const TextStyle(
-                        fontFamily: kFont,
-                        fontSize: 20,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.brownDark,
-                        height: 1.2,
-                      ),
-                    ),
-                    Text(
-                      subtitle,
-                      style: const TextStyle(
-                        fontFamily: kFont,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w400,
-                        color: AppColors.subText,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              InkWell(
-                onTap: () => Navigator.pop(context),
-                borderRadius: BorderRadius.circular(12),
-                child: Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: AppColors.filterItemBg,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: const Icon(Icons.close_rounded,
-                      color: AppColors.brown, size: 22),
-                ),
-              ),
-            ],
-          ),
-        ),
+        Expanded(child: KitchenSearchField(hint: hint, onChanged: onChanged)),
+        const SizedBox(width: 10),
+        KitchenFilterButton(onTap: onFilterTap),
       ],
     );
   }

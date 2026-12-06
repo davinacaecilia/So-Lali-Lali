@@ -8,6 +8,7 @@ import 'package:image_picker/image_picker.dart';
 
 import '../../constants/ingredient_options.dart';
 import '../../models/ingredient.dart';
+import '../../purchasing/purchase/purchase_widgets.dart' show SheetDropdownField;
 import '../../services/cloudinary_service.dart';
 import '../../services/ingredient_service.dart';
 import '../partials/colors.dart';
@@ -320,6 +321,7 @@ class _EditInformasiBahanPageState extends State<EditInformasiBahanPage> {
                       value: _category,
                       items: kCategories.map((c) => c.key).toList(),
                       labelOf: (k) => categoryByKey(k).label,
+                      sheetTitle: 'Pilih Kategori Bahan',
                       onChanged: (v) => setState(() => _category = v!),
                     ),
                     const SizedBox(height: 20),
@@ -401,6 +403,7 @@ class _EditInformasiBahanPageState extends State<EditInformasiBahanPage> {
                             value: _expiryUnit,
                             items: kDurations.map((d) => d.key).toList(),
                             labelOf: (k) => k,
+                            sheetTitle: 'Pilih Satuan Durasi',
                             onChanged: (v) => setState(() => _expiryUnit = v!),
                             normalWeight: true,
                             horizontalPadding: 12,
@@ -626,37 +629,27 @@ class _EditInformasiBahanPageState extends State<EditInformasiBahanPage> {
     required T value,
     required List<T> items,
     required String Function(T) labelOf,
+    required String sheetTitle,
     required ValueChanged<T?> onChanged,
     bool normalWeight = false,
     double horizontalPadding = 16,
   }) {
-    return Container(
+    return SheetDropdownField<T>(
+      value: value,
+      items: items,
+      labelOf: labelOf,
+      sheetTitle: sheetTitle,
       height: 56,
+      borderRadius: 8,
+      borderColor: KP.brown,
+      iconColor: KP.brown,
       padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: KP.brown),
-        color: Colors.white,
+      textStyle: ks(
+        14,
+        w: normalWeight ? FontWeight.w400 : FontWeight.w700,
+        c: KP.ink,
       ),
-      child: DropdownButtonHideUnderline(
-        child: DropdownButton<T>(
-          value: value,
-          isExpanded: true,
-          dropdownColor: Colors.white,
-          borderRadius: BorderRadius.circular(8),
-          icon: const Icon(
-            Icons.keyboard_arrow_down_rounded,
-            color: KP.brown,
-          ),
-          style: ks(14, w: normalWeight ? FontWeight.w400 : FontWeight.w700, c: KP.ink),
-          items: items
-              .map(
-                (e) => DropdownMenuItem<T>(value: e, child: Text(labelOf(e))),
-          )
-              .toList(),
-          onChanged: onChanged,
-        ),
-      ),
+      onChanged: onChanged,
     );
   }
 }

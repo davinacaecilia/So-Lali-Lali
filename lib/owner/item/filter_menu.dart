@@ -1,9 +1,10 @@
-import '../../kitchen/kitchen_chrome.dart' show KP, KT, KitchenTopBar, KitchenSearchRow, kCardDecoration;
-import '../../kasir/kasir_theme.dart' show ks;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../constants/menu_options.dart';
-import '../partials/colors.dart';
+import '../../kitchen/kitchen_chrome.dart' show KP;
+import '../../kitchen/kitchen_widgets.dart'
+    show FilterChipX, FilterSectionLabel, FilterSheetFrame;
 
 // =====================================================
 // KOMPATIBILITAS (food cost sudah dihapus dari aplikasi)
@@ -34,34 +35,39 @@ class FilterMenu {
   /// Nilai khusus untuk "tanpa filter kategori".
   static const semuaKategori = 'semua';
 
-  /// Kunci kategori (mis. "minuman_kopi"), atau [semuaKategori].
-  final String category;
+  /// Kunci kategori yang dipilih (kosong = semua kategori).
+  final Set<String> categories;
 
-  const FilterMenu({this.category = semuaKategori});
+  const FilterMenu({this.categories = const {}});
 
-  bool get isDefault => category == semuaKategori;
+  String get category => categories.isEmpty ? semuaKategori : categories.first;
+
+  bool get isDefault => categories.isEmpty;
+
+  int get activeCount => categories.length;
+
+  FilterMenu toggleCategory(String key) {
+    final next = Set<String>.from(categories);
+    if (!next.add(key)) next.remove(key);
+    return FilterMenu(categories: next);
+  }
 }
 
 // =====================================================
 // FUNGSI PEMBUKA SHEET
 // =====================================================
 
-/// Membuka sheet "Filter Menu". Mengembalikan pilihan user,
-/// atau null jika ditutup tanpa menerapkan.
-///
-/// [counts] = jumlah menu per kategori (key = KUNCI kategori, termasuk
-/// [FilterMenu.semuaKategori]). Urutan key menentukan urutan baris.
 Future<FilterMenu?> showFilterMenuSheet(
-    BuildContext context, {
-      required FilterMenu current,
-      required Map<String, int> counts,
-    }) {
+  BuildContext context, {
+  required FilterMenu current,
+  required Map<String, int> counts,
+}) {
   return showModalBottomSheet<FilterMenu>(
     context: context,
     isScrollControlled: true,
-    backgroundColor: Colors.white,
+    backgroundColor: KP.bg,
     shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
     ),
     builder: (_) => _FilterMenuSheet(current: current, counts: counts),
   );
@@ -81,235 +87,67 @@ class _FilterMenuSheet extends StatefulWidget {
 }
 
 class _FilterMenuSheetState extends State<_FilterMenuSheet> {
-  // Warna khusus sheet ini (diambil dari desain).
-  static const _handle = Color(0xFFD9C9B8);
-  static const _rowBg = Color(0xFFFEEBDC);
-  static const _rowSelectedBg = Color(0xFFFDE3CE);
-  static const _radioOff = Color(0xFFF8D8BD);
-  static const _countBg = Color(0xFFFDDDC4);
-  static const _resetText = Color(0xFF334A7A);
-
-  late String _category;
+  late FilterMenu _draft;
 
   @override
   void initState() {
     super.initState();
-    _category = widget.current.category;
+    _draft = widget.current;
   }
 
-  /// Label tampilan untuk kunci kategori.
   String _categoryLabel(String key) => key == FilterMenu.semuaKategori
-      ? 'Semua Kategori'
+      ? 'Semua'
       : menuCategoryByKey(key).label;
 
-  void _reset() => setState(() => _category = FilterMenu.semuaKategori);
-
-  void _apply() => Navigator.pop(context, FilterMenu(category: _category));
+  int get _matchCount {
+    if (_draft.categories.isEmpty) {
+      return widget.counts[FilterMenu.semuaKategori] ?? 0;
+    }
+    return _draft.categories
+        .fold<int>(0, (sum, k) => sum + (widget.counts[k] ?? 0));
+  }
 
   @override
   Widget build(BuildContext context) {
     final keys = widget.counts.keys.toList();
-
-    return SafeArea(
-      top: false,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          _buildHeader(context),
-          Container(height: 1, color: AppColors.cardBorder),
-          Flexible(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(25, 12, 25, 0),
-              child: Column(
-                children: [
-                  for (final key in keys) ...[
-                    _buildCategoryRow(key),
-                    const SizedBox(height: 4),
-                  ],
-                ],
-              ),
-            ),
-          ),
-
-          // ----- Tombol -----
-          Padding(
-            padding: const EdgeInsets.fromLTRB(25, 22, 25, 24),
-            child: Row(
-              children: [
-                Expanded(
-                  flex: 7,
-                  child: SizedBox(
-                    height: 54,
-                    child: ElevatedButton.icon(
-                      onPressed: _reset,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: _rowBg,
-                        foregroundColor: _resetText,
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                      ),
-                      icon: const Icon(Icons.restart_alt_rounded, size: 18),
-                      label: Text(
-                        'Reset',
-                        style: ks(15, w: FontWeight.w600),
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  flex: 10,
-                  child: SizedBox(
-                    height: 54,
-                    child: ElevatedButton.icon(
-                      onPressed: _apply,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: KP.orange,
-                        foregroundColor: Colors.white,
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                      ),
-                      icon: const Icon(Icons.check, size: 20),
-                      label: Text(
-                        'Terapkan Filter',
-                        style: ks(15, w: FontWeight.w600),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // ================= HEADER =================
-  Widget _buildHeader(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(25, 10, 25, 12),
-      child: Column(
-        children: [
-          Container(
-            width: 40,
-            height: 4,
-            decoration: BoxDecoration(
-              color: _handle,
-              borderRadius: BorderRadius.circular(10),
-            ),
-          ),
-          const SizedBox(height: 14),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+    return FilterSheetFrame(
+      title: 'Filter menu',
+      subtitle: 'Pilih kategori (bisa lebih dari 1)',
+      canReset: !_draft.isDefault,
+      matchCount: _matchCount,
+      itemUnitLabel: 'menu',
+      onReset: () => setState(() => _draft = const FilterMenu()),
+      onApply: () => Navigator.pop(context, _draft),
+      children: [
+        const FilterSectionLabel('Kategori'),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 8,
             children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Filter Menu',
-                      style: ks(20, w: FontWeight.w700, c: KP.ink),
-                    ),
-                    SizedBox(height: 2),
-                    Text(
-                      'Pilih kategori untuk menyaring daftar menu',
-                      style: ks(12, c: AppColors.subtitle),
-                    ),
-                  ],
+              for (final key in keys)
+                FilterChipX(
+                  label: _categoryLabel(key),
+                  count: widget.counts[key] ?? 0,
+                  selected: key == FilterMenu.semuaKategori
+                      ? _draft.categories.isEmpty
+                      : _draft.categories.contains(key),
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    setState(() {
+                      if (key == FilterMenu.semuaKategori) {
+                        _draft = const FilterMenu();
+                      } else {
+                        _draft = _draft.toggleCategory(key);
+                      }
+                    });
+                  },
                 ),
-              ),
-              const SizedBox(width: 12),
-              Material(
-                color: _rowBg,
-                borderRadius: BorderRadius.circular(10),
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(10),
-                  onTap: () => Navigator.pop(context),
-                  child: const SizedBox(
-                    width: 38,
-                    height: 38,
-                    child: Icon(
-                      Icons.close,
-                      size: 20,
-                      color: KP.ink,
-                    ),
-                  ),
-                ),
-              ),
             ],
           ),
-        ],
-      ),
-    );
-  }
-
-  // ================= BARIS KATEGORI =================
-  Widget _buildCategoryRow(String key) {
-    final selected = _category == key;
-    final count = widget.counts[key] ?? 0;
-
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: () => setState(() => _category = key),
-      child: Container(
-        height: 48,
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        decoration: BoxDecoration(
-          color: selected ? _rowSelectedBg : _rowBg,
-          borderRadius: BorderRadius.circular(8),
         ),
-        child: Row(
-          children: [
-            // radio
-            Container(
-              width: 22,
-              height: 22,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: selected ? KP.orange : _radioOff,
-              ),
-              child: selected
-                  ? Center(
-                child: Container(
-                  width: 9,
-                  height: 9,
-                  decoration: const BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: KP.ink,
-                  ),
-                ),
-              )
-                  : null,
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Text(
-                _categoryLabel(key),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: ks(16, w: selected ? FontWeight.w700 : FontWeight.w400, c: KP.ink),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-              decoration: BoxDecoration(
-                color: _countBg,
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: Text(
-                '$count menu',
-                style: ks(11.5, w: FontWeight.w600, c: KP.ink),
-              ),
-            ),
-          ],
-        ),
-      ),
+      ],
     );
   }
 }

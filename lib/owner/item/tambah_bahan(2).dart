@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import '../../services/cloudinary_service.dart';
 
 import '../../constants/ingredient_options.dart';
+import '../../purchasing/purchase/purchase_widgets.dart' show SheetDropdownField;
 import '../../services/ingredient_service.dart';
 import '../partials/colors.dart';
 
@@ -406,32 +407,22 @@ class _TambahBahanLangkah2PageState extends State<TambahBahanLangkah2Page> {
 
   // ---------- Dropdown satuan waktu (hari / minggu / bulan) ----------
   Widget _buildExpiryDropdown() {
-    return Container(
+    return SizedBox(
       width: 101,
-      height: 56,
-      padding: const EdgeInsets.only(left: 14, right: 8),
-      decoration: BoxDecoration(
-        color: KP.bg,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: KP.brown, width: 1),
-      ),
-      child: DropdownButtonHideUnderline(
-        child: DropdownButton<String>(
-          value: _expiryUnit,
-          isExpanded: true,
-          icon: const Icon(
-            Icons.keyboard_arrow_down_rounded,
-            color: KP.brown,
-            size: 20,
-          ),
-          style: ks(15, c: KP.ink),
-          items: _expiryUnits
-              .map((e) => DropdownMenuItem<String>(value: e, child: Text(e)))
-              .toList(),
-          onChanged: (v) {
-            if (v != null) setState(() => _expiryUnit = v);
-          },
-        ),
+      child: SheetDropdownField<String>(
+        value: _expiryUnit,
+        items: _expiryUnits,
+        labelOf: (e) => e,
+        sheetTitle: 'Pilih Satuan Durasi',
+        height: 56,
+        borderRadius: 10,
+        fillColor: KP.bg,
+        borderColor: KP.brown,
+        iconColor: KP.brown,
+        iconSize: 20,
+        padding: const EdgeInsets.only(left: 14, right: 8),
+        textStyle: ks(15, c: KP.ink),
+        onChanged: (v) => setState(() => _expiryUnit = v),
       ),
     );
   }

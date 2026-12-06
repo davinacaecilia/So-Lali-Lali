@@ -1,23 +1,17 @@
 import 'package:flutter/material.dart';
 
-import '../partials/colors.dart';
+import '../../kasir/kasir_theme.dart' show ks;
+import '../../kitchen/kitchen_chrome.dart' show KP, KitchenTopBar;
 import '../../models/purchase_order.dart' show PoStatus, PurchaseOrder, poWaktu;
 import '../../services/po_service.dart' show PoService;
+import '../../services/receipt_service.dart' show ReceiptService;
+import '../partials/colors.dart';
+import '../terima/detail_terima.dart' show DetailTerimaPage;
+import '../terima/terima_common.dart' show terimaDariPo;
+import 'purchase_widgets.dart';
 import 'review_po.dart' show formatQty, formatRupiah;
 
 export '../../models/purchase_order.dart' show PoStatus;
-
-/// Halaman Detail Purchase Order - Staff Purchasing
-///
-/// Tampilan mengikuti [PoStatus]:
-/// - diterima : strip "PO diterima tanggal ..."
-/// - ditolak  : kotak "Alasan Penolakan"
-/// - menunggu : info "sedang direview oleh Owner"
-/// - diproses : info "sudah dikonfirmasi Owner & dalam proses pengiriman"
-/// - draft    : info + qty/harga bisa diedit + tombol "Ajukan Purchase Order"
-
-/// Status PO sekarang ada di models/purchase_order.dart; di-export ulang
-/// supaya file lain yang mengimpor PoStatus dari sini tetap jalan.
 
 // ============================ MODEL ============================
 class _PoItem {
@@ -37,7 +31,7 @@ class DetailPoPage extends StatelessWidget {
   final PoStatus status;
   final String? rejectReason;
   final String receivedAt;
-  final PurchaseOrder? po; // kalau diisi, data asli dipakai
+  final PurchaseOrder? po;
 
   const DetailPoPage({
     super.key,
@@ -57,123 +51,192 @@ class DetailPoPage extends StatelessWidget {
   List<_PoItem> get _items => po == null
       ? const <_PoItem>[]
       : [
-    for (final l in po!.items)
-      _PoItem(l.name, '${formatQty(l.qty)} ${l.unit}', formatRupiah(l.price), formatRupiah(l.subtotal)),
-  ];
+          for (final l in po!.items)
+            _PoItem(
+              l.name,
+              '${formatQty(l.qty)} ${l.unit}',
+              formatRupiah(l.price),
+              formatRupiah(l.subtotal),
+            ),
+        ];
 
-  String? get _infoText {
+  String get _statusDescription {
     switch (_status) {
-      case PoStatus.menunggu:
-        return 'Permintaan Purchase Order sedang direview oleh Owner';
-      case PoStatus.diproses:
-        return 'Permintaan Purchase Order sudah dikonfirmasi oleh Owner dan dalam proses pengiriman';
       case PoStatus.draft:
-        return 'Pastikan jumlah setiap item sudah sesuai sebelum diajukan kepada Owner.';
-      default:
-        return null;
+        return 'Pastikan jumlah setiap item sudah sesuai sebelum diajukan.';
+      case PoStatus.menunggu:
+        return 'Owner sedang mereview PO ini.';
+      case PoStatus.diproses:
+        return 'Owner sudah menyetujui. Pesanan sedang dikirim.';
+      case PoStatus.diterima:
+        return 'Barang sudah diterima dan stok diperbarui.';
+      case PoStatus.ditolak:
+        final r = po?.rejectReason ?? rejectReason ?? 'Ditolak oleh Owner';
+        return 'PO ditolak: $r';
     }
   }
 
+  String _shortTime(DateTime d) =>
+      '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
+
   @override
   Widget build(BuildContext context) {
-    final String? info = _infoText;
+    final displayCode = po?.code ?? code;
+    final displayDate = po != null ? poWaktu(po!.createdAt) : date;
+    final displayRequester = po?.requestedBy ?? requestedBy;
+    final displaySupplier = po?.supplier ?? supplier;
+    final displayTotal = po != null ? formatRp(po!.total) : 'Rp 0';
 
     return Scaffold(
       backgroundColor: AppColors.background,
       body: Column(
         children: [
-          const _TopBar(title: 'Detail Purchase Order'),
+          const KitchenTopBar(title: 'Detail Purchase Order'),
           Expanded(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(25, 22, 25, 24),
+              padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _PoHeader(
-                    code: po?.code ?? code,
-                    date: po != null ? poWaktu(po!.createdAt) : date,
-                    requestedBy: po?.requestedBy ?? requestedBy,
-                    status: _status,
+                  // ---------- HERO STATUS CARD ----------
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(16),
+                    decoration: PurchaseTokens.card(),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                displayCode.isEmpty ? 'PO' : displayCode,
+                                style: ks(20, w: FontWeight.w700, c: KP.ink),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            StatusPill(status: _status, short: true),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          _statusDescription,
+                          style: ks(13, w: FontWeight.w400, c: KP.inkSoft, h: 1.4),
+                        ),
+                        if (_status == PoStatus.menunggu ||
+                            _status == PoStatus.diproses ||
+                            _status == PoStatus.diterima) ...[
+                          const SizedBox(height: 12),
+                          DeliveryTrack(status: _status),
+                        ],
+                        const SizedBox(height: 16),
+                        OrderStepper(
+                          status: _status,
+                          submittedTime:
+                              po != null ? _shortTime(po!.createdAt) : null,
+                          receivedTime: po?.receivedAt != null
+                              ? _shortTime(po!.receivedAt!)
+                              : null,
+                        ),
+                      ],
+                    ),
                   ),
-                  if (_status == PoStatus.diterima) ...[
-                    const SizedBox(height: 8),
-                    _ReceivedStrip(text: 'PO diterima tanggal ${po?.receivedAt != null ? poWaktu(po!.receivedAt!) : receivedAt}'),
-                  ],
-                  if (_status == PoStatus.ditolak) ...[
-                    const SizedBox(height: 12),
-                    _RejectBox(reason: po?.rejectReason ?? rejectReason ?? 'Masih Banyak Stok'),
-                  ],
-                  if (info != null) ...[
-                    const SizedBox(height: 12),
-                    _InfoBanner(text: info),
-                  ],
-                  const SizedBox(height: 14),
-                  _SupplierCard(
-                    supplier: po?.supplier ?? supplier,
+                  const SizedBox(height: 12),
+
+                  // ---------- INFO META ----------
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(16),
+                    decoration: PurchaseTokens.card(),
+                    child: Column(
+                      children: [
+                        _MetaRow(label: 'Tanggal & waktu', value: displayDate),
+                        const Divider(height: 20, color: KP.line),
+                        _MetaRow(label: 'Diajukan oleh', value: displayRequester),
+                        if (displaySupplier.trim().isNotEmpty) ...[
+                          const Divider(height: 20, color: KP.line),
+                          _MetaRow(label: 'Supplier', value: displaySupplier),
+                        ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+
+                  // ---------- BARANG DIPESAN ----------
+                  _ItemsCard(
                     items: _items,
-                    total: po != null ? formatRupiah(po!.total) : 'Rp 240.000',
+                    total: displayTotal,
                     editable: _isDraft,
-                    showDraftChip: _isDraft,
                   ),
                 ],
               ),
             ),
           ),
           if (_isDraft)
-            Padding(
-              padding: EdgeInsets.fromLTRB(
-                25,
-                8,
-                25,
-                MediaQuery.of(context).padding.bottom + 20,
-              ),
-              child: _PrimaryButton(
-                label: 'Ajukan Purchase Order',
-                onTap: () async {
-                  final messenger = ScaffoldMessenger.of(context);
-                  final nav = Navigator.of(context);
-                  final ok = await showDialog<bool>(
-                    context: context,
-                    builder: (c) => AlertDialog(
-                      backgroundColor: Colors.white,
-                      surfaceTintColor: Colors.transparent,
-                      title: const Text('Ajukan Purchase Order?'),
-                      content: const Text('PO akan dikirim ke Owner untuk direview.'),
-                      actions: [
-                        TextButton(
-                            onPressed: () => Navigator.pop(c, false),
-                            child: const Text('Batal')),
-                        TextButton(
-                            onPressed: () => Navigator.pop(c, true),
-                            child: const Text('Ajukan')),
-                      ],
-                    ),
-                  );
-                  if (ok == true && po != null) {
-                    try {
-                      await PoService.instance.ajukanDraft(po!);
-                    } catch (e) {
-                      messenger.showSnackBar(SnackBar(content: Text('Gagal mengajukan PO: $e')));
-                      return;
-                    }
-                  }
-                  if (ok == true) {
-                    messenger.showSnackBar(const SnackBar(
-                        content: Text('PO berhasil diajukan ke Owner')));
-                    nav.maybePop();
-                  }
-                },
-              ),
+            _StickyFooter(
+              label: 'Ajukan Purchase Order',
+              onTap: () => _ajukanDraft(context),
+            )
+          else if (_status == PoStatus.diproses && po != null)
+            _StickyFooter(
+              label: 'Terima Barang',
+              onTap: () {
+                final terimaPo =
+                    terimaDariPo(po!, ReceiptService.instance.of(po!.code));
+                Navigator.push(
+                  context,
+                  slideFromRightRoute(DetailTerimaPage(po: terimaPo)),
+                );
+              },
             ),
         ],
       ),
     );
   }
+
+  Future<void> _ajukanDraft(BuildContext context) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final nav = Navigator.of(context);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        backgroundColor: Colors.white,
+        surfaceTintColor: Colors.transparent,
+        title: const Text('Ajukan Purchase Order?'),
+        content: const Text('PO akan dikirim ke Owner untuk direview.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(c, false),
+            child: const Text('Batal'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(c, true),
+            child: const Text('Ajukan'),
+          ),
+        ],
+      ),
+    );
+    if (ok == true && po != null) {
+      try {
+        await PoService.instance.ajukanDraft(po!);
+      } catch (e) {
+        messenger.showSnackBar(
+          SnackBar(content: Text('Gagal mengajukan PO: $e')),
+        );
+        return;
+      }
+    }
+    if (ok == true) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('PO diajukan ke Owner')),
+      );
+      nav.maybePop();
+    }
+  }
 }
 
 // ============================ BADGE STATUS PO ============================
-/// Badge status PO (dipakai juga oleh purchase_page.dart).
-/// [short] = true menampilkan "Menunggu" (bukan "Menunggu Review Owner").
+/// Badge status PO (dipakai juga oleh review_po.dart).
 class PoBadge extends StatelessWidget {
   final PoStatus status;
   final bool short;
@@ -181,195 +244,27 @@ class PoBadge extends StatelessWidget {
   const PoBadge({super.key, required this.status, this.short = false});
 
   @override
-  Widget build(BuildContext context) {
-    late final String label;
-    late final Color bg;
-    late final Color fg;
-
-    switch (status) {
-      case PoStatus.draft:
-        label = 'Draft';
-        bg = const Color(0xFFE8D9C0);
-        fg = const Color(0xFF6B4A1E);
-        break;
-      case PoStatus.menunggu:
-        label = short ? 'Menunggu' : 'Menunggu Review Owner';
-        bg = AppColors.menungguBg;
-        fg = AppColors.menungguText;
-        break;
-      case PoStatus.diproses:
-        label = 'Diproses';
-        bg = AppColors.diprosesBg;
-        fg = AppColors.diprosesText;
-        break;
-      case PoStatus.ditolak:
-        label = short ? 'Ditolak' : 'Ditolak';
-        bg = AppColors.ditolakBg;
-        fg = AppColors.ditolakText;
-        break;
-      case PoStatus.diterima:
-        label = 'Diterima';
-        bg = AppColors.disetujuiBg;
-        fg = AppColors.disetujuiText;
-        break;
-    }
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(4),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(
-          fontFamily: kFont,
-          fontSize: 12,
-          fontWeight: FontWeight.w500,
-          color: fg,
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) =>
+      StatusPill(status: status, short: short);
 }
 
-// ============================ TOP BAR ============================
-class _TopBar extends StatelessWidget {
-  final String title;
-
-  const _TopBar({required this.title});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.only(
-        top: MediaQuery.of(context).padding.top + 24,
-        bottom: 24,
-        left: 20,
-        right: 20,
-      ),
-      decoration: BoxDecoration(
-        color: AppColors.headerBg,
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.08),
-            blurRadius: 4,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          Align(
-            alignment: Alignment.centerLeft,
-            child: InkWell(
-              onTap: () => Navigator.maybePop(context),
-              customBorder: const CircleBorder(),
-              child: const Padding(
-                padding: EdgeInsets.all(4),
-                child: Icon(Icons.arrow_back,
-                    color: AppColors.brownDark, size: 24),
-              ),
-            ),
-          ),
-          Text(
-            title,
-            style: const TextStyle(
-              fontFamily: kFont,
-              fontSize: 16,
-              fontWeight: FontWeight.w600,
-              color: AppColors.brownDark,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// ============================ HEADER PO ============================
-class _PoHeader extends StatelessWidget {
-  final String code;
-  final String date;
-  final String requestedBy;
-  final PoStatus status;
-
-  const _PoHeader({
-    required this.code,
-    required this.date,
-    required this.requestedBy,
-    required this.status,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Row(
-          children: [
-            Container(
-              width: 38,
-              height: 38,
-              decoration: BoxDecoration(
-                color: AppColors.iconTile,
-                borderRadius: BorderRadius.circular(6),
-              ),
-              child: const Icon(Icons.monetization_on_outlined,
-                  color: AppColors.iconBrown, size: 22),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                code,
-                style: const TextStyle(
-                  fontFamily: kFont,
-                  fontSize: 20,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.iconBrown,
-                ),
-              ),
-            ),
-            PoBadge(status: status, short: true),
-          ],
-        ),
-        const SizedBox(height: 8),
-        _InfoLine(label: 'Tanggal & Waktu', value: date),
-        const SizedBox(height: 2),
-        _InfoLine(label: 'Diajukan Oleh', value: requestedBy),
-      ],
-    );
-  }
-}
-
-class _InfoLine extends StatelessWidget {
+class _MetaRow extends StatelessWidget {
   final String label;
   final String value;
 
-  const _InfoLine({required this.label, required this.value});
+  const _MetaRow({required this.label, required this.value});
 
   @override
   Widget build(BuildContext context) {
     return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(
-          label,
-          style: const TextStyle(
-            fontFamily: kFont,
-            fontSize: 11,
-            fontWeight: FontWeight.w600,
-            color: AppColors.sectionTitle,
-          ),
-        ),
-        Text(
-          value,
-          style: const TextStyle(
-            fontFamily: kFont,
-            fontSize: 11,
-            fontWeight: FontWeight.w400,
-            color: AppColors.brownDark,
+        Text(label, style: ks(13, w: FontWeight.w400, c: KP.inkSoft)),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Text(
+            value.isEmpty ? '-' : value,
+            textAlign: TextAlign.right,
+            style: ks(13, w: FontWeight.w600, c: KP.ink),
           ),
         ),
       ],
@@ -377,205 +272,115 @@ class _InfoLine extends StatelessWidget {
   }
 }
 
-// ============================ BANNER / NOTIFIKASI ============================
-class _ReceivedStrip extends StatelessWidget {
-  final String text;
-
-  const _ReceivedStrip({required this.text});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-      decoration: BoxDecoration(
-        color: AppColors.filterItemSelectedBg,
-        borderRadius: BorderRadius.circular(4),
-      ),
-      child: Text(
-        text,
-        style: const TextStyle(
-          fontFamily: kFont,
-          fontSize: 11,
-          fontWeight: FontWeight.w600,
-          color: AppColors.brown,
-        ),
-      ),
-    );
-  }
-}
-
-class _InfoBanner extends StatelessWidget {
-  final String text;
-
-  const _InfoBanner({required this.text});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-      decoration: BoxDecoration(
-        color: AppColors.filterItemSelectedBg,
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Padding(
-            padding: EdgeInsets.only(top: 1),
-            child: Icon(Icons.info_outline_rounded,
-                color: AppColors.brown, size: 20),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              text,
-              style: const TextStyle(
-                fontFamily: kFont,
-                fontSize: 12,
-                fontWeight: FontWeight.w400,
-                color: AppColors.brown,
-                height: 1.35,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _RejectBox extends StatelessWidget {
-  final String reason;
-
-  const _RejectBox({required this.reason});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(
-        color: AppColors.ditolakBg,
-        borderRadius: BorderRadius.circular(6),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Row(
-            children: [
-              Icon(Icons.error, color: Color(0xFFD32020), size: 18),
-              SizedBox(width: 6),
-              Text(
-                'Alasan Penolakan',
-                style: TextStyle(
-                  fontFamily: kFont,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: Color(0xFFD32020),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(4),
-            ),
-            child: Text(
-              reason,
-              style: const TextStyle(
-                fontFamily: kFont,
-                fontSize: 11,
-                fontWeight: FontWeight.w400,
-                color: AppColors.brownDark,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// ============================ KARTU SUPPLIER ============================
-class _SupplierCard extends StatelessWidget {
-  final String supplier;
+// ============================ KARTU BARANG DIPESAN ============================
+class _ItemsCard extends StatelessWidget {
   final List<_PoItem> items;
   final String total;
   final bool editable;
-  final bool showDraftChip;
 
-  const _SupplierCard({
-    required this.supplier,
+  const _ItemsCard({
     required this.items,
     required this.total,
     required this.editable,
-    required this.showDraftChip,
   });
 
   @override
   Widget build(BuildContext context) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: AppColors.cardBorder, width: 1),
-      ),
+      clipBehavior: Clip.antiAlias,
+      decoration: PurchaseTokens.card(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  supplier,
-                  style: const TextStyle(
-                    fontFamily: kFont,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.brown,
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+            child: Text(
+              'Barang dipesan',
+              style: ks(16, w: FontWeight.w700, c: KP.navy),
+            ),
+          ),
+          const Divider(height: 1, color: KP.line),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Column(
+              children: [
+                if (items.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 20),
+                    child: Text(
+                      'Belum ada item pada PO ini.',
+                      style: ks(13, c: KP.inkSoft),
+                    ),
+                  )
+                else
+                  for (int i = 0; i < items.length; i++) ...[
+                    if (i > 0) const Divider(height: 1, color: KP.line),
+                    editable
+                        ? Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            child: _DraftItemBlock(item: items[i]),
+                          )
+                        : Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.center,
+                              children: [
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        items[i].name,
+                                        style: ks(14,
+                                            w: FontWeight.w600, c: KP.ink),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        '${items[i].qty} × ${items[i].price}',
+                                        style: ks(13,
+                                            w: FontWeight.w400, c: KP.inkSoft),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Text(
+                                  items[i].subtotal,
+                                  textAlign: TextAlign.right,
+                                  style: rupiahTextStyle(14,
+                                      w: FontWeight.w700, c: KP.ink),
+                                ),
+                              ],
+                            ),
+                          ),
+                  ],
+              ],
+            ),
+          ),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            decoration: const BoxDecoration(
+              color: KP.cream,
+              border: Border(top: BorderSide(color: KP.line)),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Total PO',
+                    style: ks(14, w: FontWeight.w700, c: KP.brown),
                   ),
                 ),
-              ),
-              if (showDraftChip) const PoBadge(status: PoStatus.draft),
-            ],
-          ),
-          const SizedBox(height: 10),
-          for (final item in items) ...[
-            _ItemBlock(item: item, editable: editable),
-            const SizedBox(height: 10),
-          ],
-          const _DashedLine(),
-          const SizedBox(height: 10),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Text(
-                'Total PO',
-                style: TextStyle(
-                  fontFamily: kFont,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w400,
-                  color: AppColors.brownDark,
+                Text(
+                  total,
+                  textAlign: TextAlign.right,
+                  style: rupiahTextStyle(17, w: FontWeight.w700, c: KP.brown),
                 ),
-              ),
-              Text(
-                total,
-                style: TextStyle(
-                  fontFamily: kFont,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.brownDark,
-                ),
-              ),
-            ],
+              ],
+            ),
           ),
         ],
       ),
@@ -583,11 +388,9 @@ class _SupplierCard extends StatelessWidget {
   }
 }
 
-class _ItemBlock extends StatelessWidget {
+class _DraftItemBlock extends StatelessWidget {
   final _PoItem item;
-  final bool editable;
-
-  const _ItemBlock({required this.item, required this.editable});
+  const _DraftItemBlock({required this.item});
 
   @override
   Widget build(BuildContext context) {
@@ -596,38 +399,22 @@ class _ItemBlock extends StatelessWidget {
       children: [
         Text(
           item.name,
-          style: const TextStyle(
-            fontFamily: kFont,
-            fontSize: 12,
-            fontWeight: FontWeight.w500,
-            color: AppColors.brown,
-          ),
+          style: ks(14, w: FontWeight.w600, c: KP.ink),
         ),
-        const SizedBox(height: 4),
+        const SizedBox(height: 8),
         Row(
           children: [
-            _AmountField(text: item.qty, editable: editable, width: 62),
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 8),
-              child: Text(
-                'x',
-                style: TextStyle(
-                  fontFamily: kFont,
-                  fontSize: 11,
-                  color: AppColors.subText,
-                ),
-              ),
+            _DraftField(text: item.qty, width: 72),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Text('×', style: ks(13, c: KP.inkSoft)),
             ),
-            _AmountField(text: item.price, editable: editable, width: 104),
+            _DraftField(text: item.price, width: 112),
             const Spacer(),
             Text(
               item.subtotal,
-              style: const TextStyle(
-                fontFamily: kFont,
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-                color: AppColors.brownDark,
-              ),
+              textAlign: TextAlign.right,
+              style: rupiahTextStyle(14, w: FontWeight.w700, c: KP.ink),
             ),
           ],
         ),
@@ -636,102 +423,68 @@ class _ItemBlock extends StatelessWidget {
   }
 }
 
-/// Kotak qty / harga. Read-only (bg krem) atau bisa diedit (bg putih, mode Draft).
-class _AmountField extends StatelessWidget {
+class _DraftField extends StatelessWidget {
   final String text;
-  final bool editable;
   final double width;
-
-  const _AmountField({
-    required this.text,
-    required this.editable,
-    required this.width,
-  });
+  const _DraftField({required this.text, required this.width});
 
   @override
   Widget build(BuildContext context) {
-    const TextStyle style = TextStyle(
-      fontFamily: kFont,
-      fontSize: 12,
-      fontWeight: FontWeight.w500,
-      color: AppColors.brownDark,
-    );
-
     return Container(
       width: width,
-      height: 32,
+      height: 36,
       padding: const EdgeInsets.symmetric(horizontal: 10),
       alignment: Alignment.centerLeft,
       decoration: BoxDecoration(
-        color: editable ? Colors.white : AppColors.navActiveBg,
-        borderRadius: BorderRadius.circular(4),
-        border: Border.all(
-          color: editable ? AppColors.brown : AppColors.cardBorder,
-          width: 1,
-        ),
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: KP.line),
       ),
-      child: editable
-          ? TextFormField(
+      child: TextFormField(
         initialValue: text,
-        style: style,
+        style: ks(13, w: FontWeight.w500, c: KP.ink),
         decoration: const InputDecoration(
           isDense: true,
           border: InputBorder.none,
           contentPadding: EdgeInsets.zero,
         ),
-      )
-          : Text(text, style: style),
+      ),
     );
   }
 }
 
-class _DashedLine extends StatelessWidget {
-  const _DashedLine();
-
-  @override
-  Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (_, constraints) {
-        final int count = (constraints.maxWidth / 6).floor();
-        return Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: List.generate(
-            count,
-                (_) => Container(width: 3, height: 1, color: AppColors.cardBorder),
-          ),
-        );
-      },
-    );
-  }
-}
-
-// ============================ TOMBOL ============================
-class _PrimaryButton extends StatelessWidget {
+class _StickyFooter extends StatelessWidget {
   final String label;
   final VoidCallback onTap;
 
-  const _PrimaryButton({required this.label, required this.onTap});
+  const _StickyFooter({required this.label, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(6),
-      child: Container(
-        width: double.infinity,
-        height: 48,
-        decoration: BoxDecoration(
-          color: AppColors.orange,
-          borderRadius: BorderRadius.circular(6),
-        ),
-        alignment: Alignment.center,
-        child: Text(
-          label,
-          style: const TextStyle(
-            fontFamily: kFont,
-            fontSize: 14,
-            fontWeight: FontWeight.w600,
-            color: Colors.white,
+    return Container(
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        border: Border(top: BorderSide(color: KP.line)),
+      ),
+      padding: EdgeInsets.fromLTRB(
+        20,
+        12,
+        20,
+        MediaQuery.of(context).padding.bottom + 14,
+      ),
+      child: PressScale(
+        onTap: onTap,
+        child: Container(
+          width: double.infinity,
+          height: 50,
+          decoration: BoxDecoration(
+            color: kPurchaseAccent,
+            borderRadius: BorderRadius.circular(PurchaseTokens.buttonRadius),
+          ),
+          alignment: Alignment.center,
+          child: Text(
+            label,
+            style: ks(15, w: FontWeight.w700, c: Colors.white),
           ),
         ),
       ),

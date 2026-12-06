@@ -1,15 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../partials/colors.dart';
-import 'pilih_bahan.dart';
-import '../../models/purchase_order.dart' show PoSupplier;
+import '../../kasir/kasir_theme.dart' show ks;
+import '../../kitchen/kitchen_chrome.dart' show KP;
+import '../../models/purchase_order.dart'
+    show PoDraft, PoLine, PoStatus, PoSupplier, PurchaseOrder;
 import '../../services/po_service.dart' show PoService;
-import 'review_po.dart';
+import 'detail_po.dart' show DetailPoPage;
+import 'pilih_bahan.dart';
+import 'po_draft_state.dart';
+import 'po_flow_widgets.dart';
+import 'purchase_page.dart' show PurchasePage;
+import 'purchase_widgets.dart' show PressScale, PurchaseTokens, kPurchaseAccent;
 
 enum BuatPoMode { dariRequest, manual }
 
-// ============================ MODEL ============================
 /// Item yang dikirim dari Detail Request (mode dariRequest).
 class BuatPoItem {
   final String ingredientId;
@@ -29,41 +34,6 @@ class BuatPoItem {
   });
 }
 
-/// Diisi dari koleksi `suppliers` di Firestore (lihat initState).
-List<PoSupplier> _supplierList = [];
-
-/// nama supplier -> id bahan yang disupply (dari suppliers/{id}/items).
-Map<String, Set<String>> _bahanSupplier = {};
-
-/// Supplier yang benar-benar menyuplai bahan ini.
-List<String> _suppliersUntuk(String ingredientId) => [
-  for (final s in _supplierList)
-    if (ingredientId.isEmpty || (_bahanSupplier[s.name]?.contains(ingredientId) ?? false))
-      s.name,
-];
-
-/// State baris item di halaman ini.
-class _Row {
-  final String ingredientId;
-  final String name;
-  final String unit;
-  final bool sudahPo;
-  double qty;
-  String? supplier;
-  bool checked;
-
-  _Row({
-    this.ingredientId = '',
-    required this.name,
-    required this.unit,
-    required this.qty,
-    this.sudahPo = false,
-    this.supplier,
-    this.checked = true,
-  });
-}
-
-// ============================ PAGE ============================
 class BuatPoPage extends StatefulWidget {
   final BuatPoMode mode;
   final String? requestCode;
@@ -87,439 +57,731 @@ class BuatPoPage extends StatefulWidget {
 }
 
 class _BuatPoPageState extends State<BuatPoPage> {
-  late final List<_Row> _rows;
+  final PageController _pageCtrl = PageController();
+  final Map<String, GlobalKey> _cardKeys = {};
+
+  late PoDraftState _state;
+  List<PoSupplier> _supplierList = [];
+  Map<String, Map<String, int>> _hargaBySupplier = {};
+  bool _loadingSuppliers = true;
+  int _uidSeq = 0;
 
   bool get _fromRequest => widget.mode == BuatPoMode.dariRequest;
 
   @override
   void initState() {
     super.initState();
+    _state = PoDraftState(
+      isFromRequest: _fromRequest,
+      requestCode: widget.requestCode,
+      items: [
+        for (final e in widget.items)
+          PoDraftItem(
+            uid: 'item_${_uidSeq++}',
+            ingredientId: e.ingredientId,
+            name: e.name,
+            unit: e.unit,
+            qty: e.qty,
+            sudahPo: e.sudahPo,
+            supplier: e.supplier,
+            checked: !e.sudahPo,
+          ),
+      ],
+    );
     _muatSupplier();
-    _rows = [
-      for (final e in widget.items)
-        _Row(
-          ingredientId: e.ingredientId,
-          name: e.name,
-          unit: e.unit,
-          qty: e.qty,
-          sudahPo: e.sudahPo,
-          supplier: e.supplier,
-          checked: !e.sudahPo, // default: semua item "Belum PO" tercentang
-        ),
-    ];
+  }
+
+  @override
+  void dispose() {
+    _pageCtrl.dispose();
+    super.dispose();
+  }
+
+  GlobalKey _keyFor(String uid) =>
+      _cardKeys.putIfAbsent(uid, () => GlobalKey());
+
+  List<String> _suppliersUntuk(String ingredientId) => [
+        for (final s in _supplierList)
+          if (ingredientId.isEmpty ||
+              (_hargaBySupplier[s.name]?.containsKey(ingredientId) ?? false))
+            s.name,
+      ];
+
+  int? _lookupHarga(String? supplierName, String ingredientId) {
+    if (supplierName == null || ingredientId.isEmpty) return null;
+    final map = _hargaBySupplier[supplierName];
+    return map?[ingredientId];
+  }
+
+  /// Mencari supplier terakhir yang pernah dipakai untuk bahan ini dari riwayat PO.
+  String? _lastSupplierFor(String ingredientId) {
+    if (ingredientId.isEmpty) return null;
+    final allowed = _suppliersUntuk(ingredientId).toSet();
+    final sorted = [...PoService.instance.orders]
+      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    for (final po in sorted) {
+      for (final line in po.items) {
+        if (line.ingredientId == ingredientId &&
+            allowed.contains(po.supplier)) {
+          return po.supplier;
+        }
+      }
+    }
+    return null;
   }
 
   Future<void> _muatSupplier() async {
     try {
-      final v = await PoService.instance.loadSuppliers();
-      final peta = <String, Set<String>>{};
+      final list = await PoService.instance.loadSuppliers();
+      final hargaMap = <String, Map<String, int>>{};
       await Future.wait([
-        for (final s in v)
-          PoService.instance.loadHarga(s.id).then((h) => peta[s.name] = h.keys.toSet()),
+        for (final s in list)
+          PoService.instance
+              .loadHarga(s.id)
+              .then((h) => hargaMap[s.name] = h),
       ]);
-      if (mounted) {
-        setState(() {
-          _supplierList = v;
-          _bahanSupplier = peta;
-        });
+      if (!mounted) return;
+      _supplierList = list;
+      _hargaBySupplier = hargaMap;
+      _loadingSuppliers = false;
+
+      // Isi otomatis supplier terakhir & harga terakhir bila tersedia.
+      final updated = <PoDraftItem>[];
+      for (final item in _state.items) {
+        if (item.sudahPo) {
+          updated.add(item);
+          continue;
+        }
+        var sup = item.supplier;
+        if (sup == null || sup.isEmpty) {
+          sup = _lastSupplierFor(item.ingredientId);
+        }
+        final lastPrice = _lookupHarga(sup, item.ingredientId);
+        updated.add(
+          item.copyWith(
+            supplier: sup,
+            lastPrice: lastPrice,
+            price: item.price > 0 ? item.price : (lastPrice ?? 0),
+          ),
+        );
       }
+      setState(() {
+        _state = _state.copyWith(items: updated);
+      });
     } catch (e) {
       debugPrint('Gagal memuat supplier: $e');
+      if (mounted) {
+        setState(() => _loadingSuppliers = false);
+      }
     }
   }
 
-  /// Item yang akan masuk PO baru.
-  List<_Row> get _selected => _rows
-      .where((r) => !r.sudahPo && (_fromRequest ? r.checked : true))
-      .toList();
+  void _updateItem(String uid, PoDraftItem Function(PoDraftItem) transform) {
+    setState(() {
+      _state = _state.copyWith(
+        items: [
+          for (final item in _state.items)
+            if (item.uid == uid) transform(item) else item,
+        ],
+      );
+    });
+  }
 
-  bool get _valid =>
-      _selected.isNotEmpty &&
-          _selected.every((r) => r.supplier != null && r.qty > 0);
+  void _toggleAll() {
+    final selectable = _state.selectableItems;
+    if (selectable.isEmpty) return;
+    final allChecked = selectable.every((e) => e.checked);
+    HapticFeedback.selectionClick();
+    setState(() {
+      _state = _state.copyWith(
+        showValidationErrors: false,
+        items: [
+          for (final item in _state.items)
+            item.sudahPo ? item : item.copyWith(checked: !allChecked),
+        ],
+      );
+    });
+  }
 
-  /// supplier -> jumlah item (1 supplier = 1 PO)
-  Map<String, int> get _perSupplier {
-    final m = <String, int>{};
-    for (final r in _selected) {
-      if (r.supplier == null) continue;
-      m[r.supplier!] = (m[r.supplier!] ?? 0) + 1;
-    }
-    return m;
+  void _applySameSupplierToAll(String supplierName) {
+    HapticFeedback.selectionClick();
+    setState(() {
+      _state = _state.copyWith(
+        showValidationErrors: false,
+        items: [
+          for (final item in _state.items)
+            if (item.sudahPo || (_fromRequest && !item.checked))
+              item
+            else if (_suppliersUntuk(item.ingredientId).contains(supplierName))
+              _applySupplier(item, supplierName)
+            else
+              item,
+        ],
+      );
+    });
+  }
+
+  PoDraftItem _applySupplier(PoDraftItem item, String supplierName) {
+    final lastPrice = _lookupHarga(supplierName, item.ingredientId);
+    return item.copyWith(
+      supplier: supplierName,
+      lastPrice: lastPrice,
+      clearLastPrice: lastPrice == null,
+      price: lastPrice ?? 0,
+    );
+  }
+
+  Future<void> _pickSupplier(PoDraftItem item) async {
+    final all = _suppliersUntuk(item.ingredientId);
+    final picked = await showSupplierPickerSheet(
+      context: context,
+      itemName: item.name,
+      allSuppliers: all,
+      selectedSupplier: item.supplier,
+      lastUsedSupplier: _lastSupplierFor(item.ingredientId),
+    );
+    if (picked == null || !mounted) return;
+    _updateItem(item.uid, (curr) => _applySupplier(curr, picked));
   }
 
   Future<void> _tambahBahan() async {
     final picked = await showPilihBahan(
       context,
-      alreadyAdded: _rows.map((r) => r.name).toSet(),
+      alreadyAdded: _state.items.map((e) => e.name).toSet(),
     );
-    if (picked == null) return;
-    setState(() => _rows.add(_Row(ingredientId: picked.id, name: picked.name, unit: picked.unit, qty: 1)));
-  }
-
-  bool _menyiapkan = false;
-
-  Future<void> _next() async {
-    if (_menyiapkan) return;
-    setState(() => _menyiapkan = true);
-    final groups = <String, List<PoReviewItem>>{};
-    for (final r in _selected) {
-      groups
-          .putIfAbsent(r.supplier!, () => [])
-          .add(PoReviewItem(ingredientId: r.ingredientId, name: r.name, unit: r.unit, qty: r.qty));
-    }
-    // Isi harga otomatis dari suppliers/{id}/items (kalau ada).
-    final hasil = <PoReviewGroup>[];
-    for (final e in groups.entries) {
-      final sup = _supplierList.where((s) => s.name == e.key).firstOrNull;
-      if (sup != null) {
-        try {
-          final harga = await PoService.instance.loadHarga(sup.id);
-          for (final it in e.value) {
-            it.price = harga[it.ingredientId] ?? 0;
-          }
-        } catch (err) {
-          debugPrint('Gagal memuat harga ${e.key}: $err');
-        }
-      }
-      hasil.add(PoReviewGroup(supplierId: sup?.id ?? '', supplier: e.key, items: e.value));
-    }
-    if (!mounted) return;
-    setState(() => _menyiapkan = false);
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => ReviewPoPage(requestCode: widget.requestCode, groups: hasil),
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      body: Column(
-        children: [
-          const _TopBar(title: 'Buat Purchase Order'),
-          Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(25, 20, 25, 20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (_fromRequest) ...[
-                    _RequestBanner(code: widget.requestCode!),
-                    const SizedBox(height: 18),
-                  ],
-                  const _SectionTitle('Pilih Item'),
-                  const SizedBox(height: 12),
-                  if (_rows.isEmpty)
-                    const _EmptyState(),
-                  for (final r in _rows) ...[
-                    _ItemCard(
-                      key: ObjectKey(r),
-                      row: r,
-                      showCheckbox: _fromRequest,
-                      editableQty: !_fromRequest,
-                      onChecked: (v) => setState(() => r.checked = v),
-                      onSupplier: (v) => setState(() => r.supplier = v),
-                      onQty: (v) => setState(() => r.qty = v),
-                      onDelete: _fromRequest
-                          ? null
-                          : () => setState(() => _rows.remove(r)),
-                    ),
-                    const SizedBox(height: 12),
-                  ],
-                  if (!_fromRequest) _AddBahanButton(onTap: _tambahBahan),
-                ],
-              ),
-            ),
+    if (picked == null || !mounted) return;
+    final lastSup = _lastSupplierFor(picked.id);
+    final lastPrice = _lookupHarga(lastSup, picked.id);
+    setState(() {
+      _state = _state.copyWith(
+        showValidationErrors: false,
+        items: [
+          ..._state.items,
+          PoDraftItem(
+            uid: 'item_${_uidSeq++}',
+            ingredientId: picked.id,
+            name: picked.name,
+            unit: picked.unit,
+            qty: 1,
+            supplier: lastSup,
+            lastPrice: lastPrice,
+            price: lastPrice ?? 0,
           ),
-          // ---------- Ringkasan + tombol (nempel di bawah) ----------
-          Padding(
-            padding: EdgeInsets.fromLTRB(
-              25,
-              8,
-              25,
-              MediaQuery.of(context).padding.bottom + 16,
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                _Summary(perSupplier: _perSupplier),
-                const SizedBox(height: 12),
-                _NextButton(enabled: _valid, onTap: _next),
+        ],
+      );
+    });
+  }
+
+  void _goToStep(int target) {
+    FocusScope.of(context).unfocus();
+    setState(() => _state = _state.copyWith(step: target));
+    final dur = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 300);
+    if (_pageCtrl.hasClients) {
+      if (dur == Duration.zero) {
+        _pageCtrl.jumpToPage(target);
+      } else {
+        _pageCtrl.animateToPage(
+          target,
+          duration: dur,
+          curve: PurchaseTokens.ease,
+        );
+      }
+    }
+  }
+
+  void _onStep1DisabledTap() {
+    final missing = _state.firstMissingSupplier;
+    if (missing == null) return;
+    setState(() => _state = _state.copyWith(showValidationErrors: true));
+    final key = _cardKeys[missing.uid];
+    final ctx = key?.currentContext;
+    if (ctx != null) {
+      Scrollable.ensureVisible(
+        ctx,
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 260),
+        curve: PurchaseTokens.ease,
+        alignment: 0.2,
+      );
+    }
+  }
+
+  List<PoDraftGroup> _buildGroups() {
+    final grouped = _state.groupedItems;
+    return [
+      for (final entry in grouped.entries)
+        PoDraftGroup(
+          supplierId: _supplierList
+                  .where((s) => s.name == entry.key)
+                  .firstOrNull
+                  ?.id ??
+              '',
+          supplier: entry.key,
+          items: entry.value,
+        ),
+    ];
+  }
+
+  Future<void> _confirmAndSubmit() async {
+    if (_state.submitting || !_state.isStep2Valid) return;
+    FocusScope.of(context).unfocus();
+    final groups = _buildGroups();
+    final confirmed = await showConfirmSubmitSheet(
+      context: context,
+      groups: groups,
+      grandTotal: _state.grandTotal,
+    );
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _state = _state.copyWith(submitting: true));
+    final existingCodes = PoService.instance.orders.map((e) => e.code).toSet();
+
+    try {
+      await PoService.instance.ajukan(
+        [
+          for (final g in groups)
+            PoDraft(
+              supplierId: g.supplierId,
+              supplierName: g.supplier,
+              items: [
+                for (final i in g.items)
+                  PoLine(
+                    i.name,
+                    i.unit,
+                    i.qty,
+                    i.price,
+                    ingredientId: i.ingredientId,
+                  ),
               ],
             ),
-          ),
         ],
-      ),
+        requestCode: widget.requestCode,
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _state = _state.copyWith(submitting: false));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Gagal mengajukan PO: $e')),
+      );
+      return;
+    }
+
+    if (!mounted) return;
+    PurchaseOrder? createdSinglePo;
+    if (groups.length == 1) {
+      createdSinglePo = PoService.instance.orders
+          .where((o) =>
+              !existingCodes.contains(o.code) &&
+              o.status == PoStatus.menunggu &&
+              o.supplier == groups.first.supplier)
+          .firstOrNull;
+    }
+
+    setState(() {
+      _state = _state.copyWith(
+        submitting: false,
+        submittedCount: groups.length,
+        submittedPo: createdSinglePo,
+      );
+    });
+    _goToStep(2);
+  }
+
+  void _handleBack() {
+    if (_state.step == 1) {
+      _goToStep(0);
+    } else if (_state.step == 2) {
+      _backToPurchase();
+    } else {
+      Navigator.pop(context);
+    }
+  }
+
+  void _backToPurchase() {
+    Navigator.of(context).popUntil((r) => r.isFirst);
+  }
+
+  void _viewSubmittedPo() {
+    final single = _state.submittedPo;
+    if (single != null) {
+      Navigator.pushAndRemoveUntil(
+        context,
+        MaterialPageRoute(builder: (_) => DetailPoPage(po: single)),
+        (r) => r.isFirst,
+      );
+      return;
+    }
+    Navigator.pushAndRemoveUntil(
+      context,
+      MaterialPageRoute(builder: (_) => const PurchasePage()),
+      (r) => r.isFirst,
     );
   }
-}
-
-// ============================ TOP BAR ============================
-class _TopBar extends StatelessWidget {
-  final String title;
-
-  const _TopBar({required this.title});
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.only(
-        top: MediaQuery.of(context).padding.top + 24,
-        bottom: 24,
-        left: 20,
-        right: 20,
-      ),
-      decoration: BoxDecoration(
-        color: AppColors.headerBg,
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.08),
-            blurRadius: 4,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          Align(
-            alignment: Alignment.centerLeft,
-            child: InkWell(
-              onTap: () => Navigator.maybePop(context),
-              customBorder: const CircleBorder(),
-              child: const Padding(
-                padding: EdgeInsets.all(4),
-                child: Icon(Icons.arrow_back,
-                    color: AppColors.brownDark, size: 24),
+    final baseTheme = Theme.of(context);
+    return Theme(
+      data: baseTheme.copyWith(extensions: const [PoFlowTheme.standard]),
+      child: PopScope(
+        canPop: _state.step == 0,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) _handleBack();
+        },
+        child: Scaffold(
+          backgroundColor: KP.bg,
+          body: Column(
+            children: [
+              if (_state.step < 2)
+                StepperHeader(
+                  activeStep: _state.step,
+                  onBack: _handleBack,
+                ),
+              Expanded(
+                child: PageView(
+                  controller: _pageCtrl,
+                  physics: const NeverScrollableScrollPhysics(),
+                  children: [
+                    _buildStep1(),
+                    _buildStep2(),
+                    SuccessView(
+                      poCount: _state.submittedCount,
+                      onViewPo: _viewSubmittedPo,
+                      onBackToPurchase: _backToPurchase,
+                    ),
+                  ],
+                ),
               ),
-            ),
+            ],
           ),
-          Text(
-            title,
-            style: const TextStyle(
-              fontFamily: 'Poppins',
-              fontSize: 16,
-              fontWeight: FontWeight.w600,
-              color: AppColors.brownDark,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// ============================ BANNER & JUDUL ============================
-class _RequestBanner extends StatelessWidget {
-  final String code;
-
-  const _RequestBanner({required this.code});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(
-        color: AppColors.navActiveBg,
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Text.rich(
-        TextSpan(
-          style: const TextStyle(
-            fontFamily: 'Poppins',
-            fontSize: 12,
-            color: AppColors.brown,
-          ),
-          children: [
-            const TextSpan(text: 'Dari Request '),
-            TextSpan(
-              text: code,
-              style: const TextStyle(fontWeight: FontWeight.w700),
-            ),
-          ],
         ),
       ),
     );
   }
-}
 
-class _SectionTitle extends StatelessWidget {
-  final String text;
+  Widget _buildStep1() {
+    final theme = PoFlowTheme.standard;
+    final selectable = _state.selectableItems;
+    final selected = _state.selectedItems;
+    final allChecked =
+        selectable.isNotEmpty && selectable.every((e) => e.checked);
+    final firstSupplier = selected
+        .map((e) => e.supplier)
+        .whereType<String>()
+        .where((s) => s.isNotEmpty)
+        .firstOrNull;
+    final showSameSupplierBtn =
+        selected.length >= 2 && firstSupplier != null;
+    final missingItem =
+        _state.showValidationErrors ? _state.firstMissingSupplier : null;
 
-  const _SectionTitle(this.text);
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: double.infinity,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            text,
-            style: const TextStyle(
-              fontFamily: 'Poppins',
-              fontSize: 16,
-              fontWeight: FontWeight.w700,
-              color: AppColors.primary,
+    return Column(
+      children: [
+        Expanded(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (_fromRequest && widget.requestCode != null) ...[
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.description_outlined,
+                        size: 16,
+                        color: KP.inkSoft,
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        'Dari request ${widget.requestCode}',
+                        style: ks(13, w: FontWeight.w500, c: KP.inkSoft),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                ],
+                Row(
+                  children: [
+                    Text(
+                      'Pilih item',
+                      style: ks(16, w: FontWeight.w700, c: KP.ink),
+                    ),
+                    const Spacer(),
+                    if (_fromRequest && selectable.isNotEmpty) ...[
+                      Text(
+                        '${selected.length} dari ${selectable.length} dipilih',
+                        style: ks(12.5, w: FontWeight.w500, c: KP.inkSoft),
+                      ),
+                      const SizedBox(width: 6),
+                      TextButton(
+                        onPressed: _toggleAll,
+                        style: TextButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
+                          minimumSize: const Size(44, 36),
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                        child: Text(
+                          allChecked ? 'Batal semua' : 'Pilih semua',
+                          style: ks(12.5, w: FontWeight.w700, c: theme.navy),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+                if (showSameSupplierBtn) ...[
+                  const SizedBox(height: 2),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      onPressed: () => _applySameSupplierToAll(firstSupplier),
+                      style: TextButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 4,
+                        ),
+                        minimumSize: const Size(44, 36),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      icon: Icon(
+                        Icons.copy_all_rounded,
+                        size: 16,
+                        color: theme.navy,
+                      ),
+                      label: Text(
+                        'Pakai supplier yang sama untuk semua',
+                        style: ks(12.5, w: FontWeight.w700, c: theme.navy),
+                      ),
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 10),
+                if (_loadingSuppliers && _state.items.isNotEmpty)
+                  const Padding(
+                    padding: EdgeInsets.only(bottom: 10),
+                    child: LinearProgressIndicator(
+                      minHeight: 2,
+                      color: kPurchaseAccent,
+                      backgroundColor: KP.line,
+                    ),
+                  ),
+                if (_state.items.isEmpty)
+                  _EmptyState(onAdd: _fromRequest ? null : _tambahBahan)
+                else
+                  for (final item in _state.items) ...[
+                    ItemSupplierCard(
+                      key: _keyFor(item.uid),
+                      item: item,
+                      showCheckbox: _fromRequest,
+                      editableQty: !_fromRequest,
+                      hasError: _state.showValidationErrors,
+                      onChecked: (v) => _updateItem(
+                        item.uid,
+                        (curr) => curr.copyWith(checked: v),
+                      ),
+                      onPickSupplier: () => _pickSupplier(item),
+                      onQtyChanged: (q) => _updateItem(
+                        item.uid,
+                        (curr) => curr.copyWith(qty: q),
+                      ),
+                      onDelete: _fromRequest
+                          ? null
+                          : () => setState(() {
+                                _state = _state.copyWith(
+                                  items: _state.items
+                                      .where((e) => e.uid != item.uid)
+                                      .toList(),
+                                );
+                              }),
+                    ),
+                    const SizedBox(height: 12),
+                  ],
+                if (!_fromRequest && _state.items.isNotEmpty)
+                  _AddBahanButton(onTap: _tambahBahan),
+              ],
             ),
           ),
-          const SizedBox(height: 4),
-          const Divider(height: 1, thickness: 1, color: AppColors.cardBorder),
-        ],
-      ),
+        ),
+        OrderSummaryBar(
+          perSupplier: _state.countPerSupplier,
+          selectedCount: selected.length,
+          missingSupplierItemName: missingItem?.name,
+          enabled: _state.isStep1Valid,
+          onContinue: () {
+            HapticFeedback.selectionClick();
+            _goToStep(1);
+          },
+          onDisabledTap: _onStep1DisabledTap,
+        ),
+      ],
+    );
+  }
+
+  Widget _buildStep2() {
+    final theme = PoFlowTheme.standard;
+    final groups = _buildGroups();
+    final valid = _state.isStep2Valid;
+
+    return Column(
+      children: [
+        Expanded(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Periksa jumlah dan harga sebelum diajukan ke Owner',
+                  style: ks(13, w: FontWeight.w500, c: KP.inkSoft),
+                ),
+                const SizedBox(height: 14),
+                for (int i = 0; i < groups.length; i++) ...[
+                  PoReviewCard(
+                    group: groups[i],
+                    index: i,
+                    totalCount: groups.length,
+                    onQtyChanged: (uid, qty) => _updateItem(
+                      uid,
+                      (curr) => curr.copyWith(qty: qty),
+                    ),
+                    onPriceChanged: (uid, price) => _updateItem(
+                      uid,
+                      (curr) => curr.copyWith(price: price),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                ],
+              ],
+            ),
+          ),
+        ),
+        Container(
+          decoration: BoxDecoration(
+            color: theme.surface,
+            border: Border(top: BorderSide(color: theme.border)),
+          ),
+          child: SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 14),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Total (${groups.length} PO)',
+                          style: ks(12, w: FontWeight.w600, c: KP.inkSoft),
+                        ),
+                        const SizedBox(height: 2),
+                        AnimatedNumericText(
+                          text: formatPoRupiah(_state.grandTotal),
+                          style: ks(19, w: FontWeight.w700, c: KP.ink),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 14),
+                  PressScale(
+                    onTap: valid && !_state.submitting
+                        ? _confirmAndSubmit
+                        : null,
+                    child: Container(
+                      height: 52,
+                      padding: const EdgeInsets.symmetric(horizontal: 22),
+                      decoration: BoxDecoration(
+                        color: valid ? theme.accent : const Color(0xFFE5DFD3),
+                        borderRadius:
+                            BorderRadius.circular(PurchaseTokens.buttonRadius),
+                      ),
+                      alignment: Alignment.center,
+                      child: _state.submitting
+                          ? const SizedBox(
+                              width: 22,
+                              height: 22,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2.2,
+                                color: Colors.white,
+                              ),
+                            )
+                          : Text(
+                              'Ajukan ${groups.length} PO',
+                              style: ks(
+                                15,
+                                w: FontWeight.w700,
+                                c: valid ? Colors.white : KP.inkSoft,
+                              ),
+                            ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
 
 class _EmptyState extends StatelessWidget {
-  const _EmptyState();
+  final VoidCallback? onAdd;
 
-  @override
-  Widget build(BuildContext context) {
-    return const Padding(
-      padding: EdgeInsets.symmetric(vertical: 20),
-      child: Center(
-        child: Text(
-          'Belum ada bahan. Tekan "Tambah Bahan" untuk memilih.',
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            fontFamily: 'Poppins',
-            fontSize: 12,
-            color: AppColors.subText,
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-// ============================ KARTU ITEM ============================
-class _ItemCard extends StatelessWidget {
-  final _Row row;
-  final bool showCheckbox; // true = dari request
-  final bool editableQty; // true = manual
-  final ValueChanged<bool> onChecked;
-  final ValueChanged<String?> onSupplier;
-  final ValueChanged<double> onQty;
-  final VoidCallback? onDelete;
-
-  const _ItemCard({
-    super.key,
-    required this.row,
-    required this.showCheckbox,
-    required this.editableQty,
-    required this.onChecked,
-    required this.onSupplier,
-    required this.onQty,
-    required this.onDelete,
-  });
-
-  // Dropdown aktif hanya jika item ikut dibuat PO.
-  bool get _active => !row.sudahPo && (!showCheckbox || row.checked);
+  const _EmptyState({this.onAdd});
 
   @override
   Widget build(BuildContext context) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 32),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: AppColors.cardBorder, width: 1),
+        borderRadius: BorderRadius.circular(PurchaseTokens.cardRadius),
+        border: Border.all(color: KP.line),
       ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // ---------- Baris nama ----------
-          Row(
-            children: [
-              if (showCheckbox) ...[
-                _Checkbox(
-                  value: row.checked,
-                  disabled: row.sudahPo,
-                  onChanged: onChecked,
-                ),
-                const SizedBox(width: 8),
-              ],
-              Flexible(
-                child: Text(
-                  row.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontFamily: 'Poppins',
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: _active || !showCheckbox
-                        ? AppColors.brownDark
-                        : AppColors.subText,
-                  ),
+          const Icon(
+            Icons.inventory_2_outlined,
+            size: 40,
+            color: KP.inkSoft,
+          ),
+          const SizedBox(height: 10),
+          Text(
+            onAdd == null
+                ? 'Semua item request sudah dibuatkan PO'
+                : 'Belum ada bahan dipilih',
+            textAlign: TextAlign.center,
+            style: ks(14, w: FontWeight.w700, c: KP.ink),
+          ),
+          if (onAdd != null) ...[
+            const SizedBox(height: 6),
+            Text(
+              'Tambah bahan yang ingin dipesan ke supplier.',
+              textAlign: TextAlign.center,
+              style: ks(12.5, c: KP.inkSoft),
+            ),
+            const SizedBox(height: 14),
+            OutlinedButton.icon(
+              onPressed: onAdd,
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size(0, 44),
+                side: const BorderSide(color: KP.navy),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
                 ),
               ),
-              if (row.sudahPo) ...[
-                const SizedBox(width: 6),
-                const _SudahPoChip(),
-              ],
-              const Spacer(),
-              if (editableQty)
-                Transform.translate(
-                  offset: const Offset(8, 0),
-                  child: _QtyField(row: row, onChanged: onQty),
-                )
-              else
-                _QtyChip(text: '${formatQty(row.qty)} ${row.unit}'),
-            ],
-          ),
-          const SizedBox(height: 8),
-          const Text(
-            'Supplier',
-            style: TextStyle(
-              fontFamily: 'Poppins',
-              fontSize: 10,
-              fontWeight: FontWeight.w500,
-              color: AppColors.menungguText,
-            ),
-          ),
-          const SizedBox(height: 3),
-          _SupplierDropdown(
-            value: row.supplier,
-            options: _suppliersUntuk(row.ingredientId),
-            enabled: _active,
-            onChanged: onSupplier,
-          ),
-          if (onDelete != null) ...[
-            const SizedBox(height: 8),
-            Align(
-              alignment: Alignment.centerRight,
-              child: InkWell(
-                onTap: onDelete,
-                borderRadius: BorderRadius.circular(4),
-                child: const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.delete_outline_rounded,
-                          size: 15, color: AppColors.red),
-                      SizedBox(width: 4),
-                      Text(
-                        'Hapus',
-                        style: TextStyle(
-                          fontFamily: 'Poppins',
-                          fontSize: 11,
-                          fontWeight: FontWeight.w500,
-                          color: AppColors.red,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+              icon: const Icon(Icons.add_rounded, size: 18, color: KP.navy),
+              label: Text(
+                'Pilih bahan',
+                style: ks(13.5, w: FontWeight.w700, c: KP.navy),
               ),
             ),
           ],
@@ -529,199 +791,6 @@ class _ItemCard extends StatelessWidget {
   }
 }
 
-class _Checkbox extends StatelessWidget {
-  final bool value;
-  final bool disabled;
-  final ValueChanged<bool> onChanged;
-
-  const _Checkbox({
-    required this.value,
-    required this.disabled,
-    required this.onChanged,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final bool on = value && !disabled;
-    return GestureDetector(
-      onTap: disabled ? null : () => onChanged(!value),
-      child: Container(
-        width: 22,
-        height: 22,
-        decoration: BoxDecoration(
-          color: disabled
-              ? const Color(0xFFE3E0DA)
-              : (on ? AppColors.brown : Colors.white),
-          borderRadius: BorderRadius.circular(5),
-          border: Border.all(
-            color: disabled ? const Color(0xFFCFCBC3) : AppColors.brown,
-            width: 1.2,
-          ),
-        ),
-        child: on
-            ? const Icon(Icons.check, size: 16, color: Colors.white)
-            : null,
-      ),
-    );
-  }
-}
-
-class _SudahPoChip extends StatelessWidget {
-  const _SudahPoChip();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-      decoration: BoxDecoration(
-        color: AppColors.disetujuiBg,
-        borderRadius: BorderRadius.circular(3),
-        border: Border.all(
-          color: AppColors.disetujuiText.withOpacity(0.35),
-          width: 0.8,
-        ),
-      ),
-      child: const Text(
-        'Sudah PO',
-        style: TextStyle(
-          fontFamily: 'Poppins',
-          fontSize: 9,
-          fontWeight: FontWeight.w500,
-          color: AppColors.disetujuiText,
-        ),
-      ),
-    );
-  }
-}
-
-/// Qty read-only (mode dari request).
-class _QtyChip extends StatelessWidget {
-  final String text;
-
-  const _QtyChip({required this.text});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-      decoration: BoxDecoration(
-        color: AppColors.navActiveBg,
-        borderRadius: BorderRadius.circular(4),
-        border: Border.all(color: AppColors.cardBorder, width: 1),
-      ),
-      child: Text(
-        text,
-        style: const TextStyle(
-          fontFamily: 'Poppins',
-          fontSize: 11,
-          fontWeight: FontWeight.w600,
-          color: AppColors.brownDark,
-        ),
-      ),
-    );
-  }
-}
-
-/// Qty bisa diisi (mode manual).
-class _QtyField extends StatelessWidget {
-  final _Row row;
-  final ValueChanged<double> onChanged;
-
-  const _QtyField({required this.row, required this.onChanged});
-
-  @override
-  Widget build(BuildContext context) {
-    const TextStyle style = TextStyle(
-      fontFamily: 'Poppins',
-      fontSize: 12,
-      fontWeight: FontWeight.w500,
-      color: AppColors.brownDark,
-    );
-
-    return Container(
-      width: 84,
-      height: 32,
-      padding: const EdgeInsets.symmetric(horizontal: 8),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(4),
-        border: Border.all(color: AppColors.brown, width: 1),
-      ),
-      child: TextFormField(
-        initialValue: formatQty(row.qty),
-        keyboardType: const TextInputType.numberWithOptions(decimal: true),
-        inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
-        style: style,
-        onChanged: (v) => onChanged(double.tryParse(v.replaceAll(',', '.')) ?? 0),
-        decoration: InputDecoration(
-          isDense: true,
-          border: InputBorder.none,
-          contentPadding: const EdgeInsets.symmetric(vertical: 8),
-          suffixText: row.unit,
-          suffixStyle: style.copyWith(color: AppColors.subText),
-        ),
-      ),
-    );
-  }
-}
-
-class _SupplierDropdown extends StatelessWidget {
-  final String? value;
-  final List<String> options;
-  final bool enabled;
-  final ValueChanged<String?> onChanged;
-
-  const _SupplierDropdown({
-    required this.value,
-    required this.options,
-    required this.enabled,
-    required this.onChanged,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    const TextStyle style = TextStyle(
-      fontFamily: 'Poppins',
-      fontSize: 12,
-      fontWeight: FontWeight.w500,
-      color: AppColors.brownDark,
-    );
-    final items = <String>{...options, if (value != null) value!}.toList();
-
-    return Container(
-      height: 38,
-      padding: const EdgeInsets.symmetric(horizontal: 10),
-      decoration: BoxDecoration(
-        color: enabled ? Colors.white : AppColors.navActiveBg,
-        borderRadius: BorderRadius.circular(4),
-        border: Border.all(
-          color: enabled ? AppColors.brown : AppColors.cardBorder,
-          width: 1,
-        ),
-      ),
-      child: DropdownButtonHideUnderline(
-        child: DropdownButton<String>(
-          isExpanded: true,
-          value: value,
-          style: style,
-          icon: const Icon(Icons.keyboard_arrow_down_rounded,
-              color: AppColors.brown),
-          hint: Text(
-            items.isEmpty ? 'Belum ada supplier untuk bahan ini' : 'Pilih supplier',
-            style: style.copyWith(color: AppColors.subText.withOpacity(0.7)),
-          ),
-          items: [
-            for (final s in items)
-              DropdownMenuItem(value: s, child: Text(s, style: style)),
-          ],
-          onChanged: enabled ? onChanged : null,
-        ),
-      ),
-    );
-  }
-}
-
-// ============================ TAMBAH BAHAN ============================
 class _AddBahanButton extends StatelessWidget {
   final VoidCallback onTap;
 
@@ -729,136 +798,20 @@ class _AddBahanButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(8),
-      child: Container(
-        width: double.infinity,
-        height: 44,
-        decoration: BoxDecoration(
-          color: AppColors.iconTile.withOpacity(0.7),
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: AppColors.cardBorder, width: 1),
-        ),
-        child: const Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(Icons.add_circle_outline, size: 18, color: AppColors.brown),
-            SizedBox(width: 8),
-            Text(
-              'Tambah Bahan',
-              style: TextStyle(
-                fontFamily: 'Poppins',
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: AppColors.brown,
-              ),
-            ),
-          ],
+    return OutlinedButton.icon(
+      onPressed: onTap,
+      style: OutlinedButton.styleFrom(
+        minimumSize: const Size.fromHeight(48),
+        backgroundColor: Colors.white,
+        side: const BorderSide(color: KP.navy),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(PurchaseTokens.buttonRadius),
         ),
       ),
-    );
-  }
-}
-
-// ============================ RINGKASAN & TOMBOL ============================
-class _Summary extends StatelessWidget {
-  final Map<String, int> perSupplier;
-
-  const _Summary({required this.perSupplier});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      constraints: const BoxConstraints(maxHeight: 130),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: AppColors.filterItemBg,
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: SingleChildScrollView(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              perSupplier.isEmpty
-                  ? 'Belum ada PO yang akan dibuat'
-                  : '${perSupplier.length} PO akan Dibuat',
-              style: const TextStyle(
-                fontFamily: 'Poppins',
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-                color: AppColors.brownDark,
-              ),
-            ),
-            for (final e in perSupplier.entries) ...[
-              const SizedBox(height: 4),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    e.key,
-                    style: const TextStyle(
-                      fontFamily: 'Poppins',
-                      fontSize: 11,
-                      color: AppColors.brown,
-                    ),
-                  ),
-                  Text(
-                    '${e.value} item',
-                    style: const TextStyle(
-                      fontFamily: 'Poppins',
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.brown,
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _NextButton extends StatelessWidget {
-  final bool enabled;
-  final VoidCallback onTap;
-
-  const _NextButton({required this.enabled, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    final Color fg = enabled ? Colors.white : AppColors.brown;
-    return InkWell(
-      onTap: enabled ? onTap : null,
-      borderRadius: BorderRadius.circular(6),
-      child: Container(
-        width: double.infinity,
-        height: 48,
-        decoration: BoxDecoration(
-          color: enabled ? AppColors.orange : AppColors.tilePeach,
-          borderRadius: BorderRadius.circular(6),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Text(
-              'Berikutnya',
-              style: TextStyle(
-                fontFamily: 'Poppins',
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
-                color: fg,
-              ),
-            ),
-            const SizedBox(width: 6),
-            Icon(Icons.arrow_forward, size: 16, color: fg),
-          ],
-        ),
+      icon: const Icon(Icons.add_rounded, size: 20, color: KP.navy),
+      label: Text(
+        'Tambah bahan',
+        style: ks(14, w: FontWeight.w700, c: KP.navy),
       ),
     );
   }

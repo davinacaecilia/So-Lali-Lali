@@ -2,11 +2,11 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 
+import '../../kitchen/review_hasil_opname.dart' show HasilOpnameView;
 import '../../models/opname_data.dart';
 import '../../services/cloudinary_service.dart';
 import '../../services/ingredient_service.dart' show ServiceException;
 import '../../services/opname_service.dart';
-import '../../widgets/opname_detail_body.dart';
 import '../../widgets/opname_photo.dart';
 import '../dashboard.dart';
 import '../partials/colors.dart';
@@ -44,84 +44,85 @@ class _HasilOpnamePageState extends State<HasilOpnamePage> {
 
   Future<void> _kirim(OpnameSession session) async {
     if (_submitting) return;
-    final hasPhoto = _fotoFile != null ||
-        (session.photoUrl != null && session.photoUrl!.isNotEmpty);
-    if (!hasPhoto) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Lampirkan foto bukti opname terlebih dahulu.'),
+    File? pickedFile = _fotoFile;
+    final hasExistingUrl =
+        session.photoUrl != null && session.photoUrl!.isNotEmpty;
+
+    if (pickedFile == null && !hasExistingUrl) {
+      pickedFile =
+          await pickOpnameProofPhoto(context, iconColor: AppColors.iconBrown);
+      if (pickedFile == null || !mounted) return;
+      setState(() => _fotoFile = pickedFile);
+    } else {
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (_) => Dialog(
+          backgroundColor: Colors.white,
+          surfaceTintColor: Colors.transparent,
+          insetPadding: const EdgeInsets.symmetric(horizontal: 50),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(24, 24, 24, 24),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Container(
+                width: 76,
+                height: 76,
+                decoration: BoxDecoration(
+                  color: AppColors.iconTile,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Icon(
+                  Icons.help_outline_rounded,
+                  color: AppColors.orange,
+                  size: 34,
+                ),
+              ),
+              const SizedBox(height: 18),
+              Text.rich(
+                TextSpan(
+                  style: ts(16, FontWeight.w600, AppColors.brownDark, h: 1.4),
+                  children: [
+                    const TextSpan(text: 'Kirim Hasil '),
+                    TextSpan(
+                      text: '${session.title}\n(${session.dateRangeLabel})',
+                      style: ts(16, FontWeight.w600, AppColors.orange, h: 1.4),
+                    ),
+                    const TextSpan(text: '?'),
+                  ],
+                ),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 14),
+              Text(
+                'Tindakan ini tidak dapat\ndiulang kembali',
+                textAlign: TextAlign.center,
+                style: ts(14, FontWeight.w400, AppColors.subText, h: 1.4),
+              ),
+              const SizedBox(height: 24),
+              Row(children: [
+                Expanded(
+                  child: _DlgBtn(
+                      'Batal', false, () => Navigator.pop(context, false)),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: _DlgBtn(
+                      'Kirim', true, () => Navigator.pop(context, true)),
+                ),
+              ]),
+            ]),
+          ),
         ),
       );
-      return;
+      if (ok != true || !mounted) return;
     }
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (_) => Dialog(
-        backgroundColor: Colors.white,
-        surfaceTintColor: Colors.transparent,
-        insetPadding: const EdgeInsets.symmetric(horizontal: 50),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(24, 24, 24, 24),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Container(
-              width: 76,
-              height: 76,
-              decoration: BoxDecoration(
-                color: AppColors.iconTile,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: const Icon(
-                Icons.help_outline_rounded,
-                color: AppColors.orange,
-                size: 34,
-              ),
-            ),
-            const SizedBox(height: 18),
-            Text.rich(
-              TextSpan(
-                style: ts(16, FontWeight.w600, AppColors.brownDark, h: 1.4),
-                children: [
-                  const TextSpan(text: 'Kirim Hasil '),
-                  TextSpan(
-                    text: '${session.title}\n(${session.dateRangeLabel})',
-                    style: ts(16, FontWeight.w600, AppColors.orange, h: 1.4),
-                  ),
-                  const TextSpan(text: '?'),
-                ],
-              ),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 14),
-            Text(
-              'Tindakan ini tidak dapat\ndiulang kembali',
-              textAlign: TextAlign.center,
-              style: ts(14, FontWeight.w400, AppColors.subText, h: 1.4),
-            ),
-            const SizedBox(height: 24),
-            Row(children: [
-              Expanded(
-                child: _DlgBtn(
-                    'Batal', false, () => Navigator.pop(context, false)),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: _DlgBtn(
-                    'Kirim', true, () => Navigator.pop(context, true)),
-              ),
-            ]),
-          ]),
-        ),
-      ),
-    );
-
-    if (ok != true || !mounted) return;
 
     setState(() => _submitting = true);
     try {
       String? photoUrl = session.photoUrl;
-      if (_fotoFile != null) {
-        photoUrl = await CloudinaryService.instance.uploadImage(_fotoFile!);
+      if (pickedFile != null) {
+        photoUrl = await CloudinaryService.instance.uploadImage(pickedFile);
       }
       await OpnameService.instance
           .submitOpname(session.id, photoUrl: photoUrl);
@@ -188,15 +189,13 @@ class _HasilOpnamePageState extends State<HasilOpnamePage> {
                     widget.waiting || session.status == OpnameStatus.menunggu;
                 final isEditablePhoto =
                     widget.review && session.status == OpnameStatus.draft;
-                final hasPhoto = _fotoFile != null ||
-                    (session.photoUrl != null && session.photoUrl!.isNotEmpty);
 
                 return Column(
                   children: [
                     Expanded(
-                      child: OpnameDetailBody(
+                      child: HasilOpnameView(
                         session: session,
-                        showWaitingBanner: !widget.review && isWaiting,
+                        banner: !widget.review && isWaiting,
                         localPhotoFile: _fotoFile,
                         editablePhoto: isEditablePhoto,
                         onPickPhoto: _pilihFoto,
@@ -206,17 +205,16 @@ class _HasilOpnamePageState extends State<HasilOpnamePage> {
                     if (widget.review)
                       Padding(
                         padding: EdgeInsets.fromLTRB(
-                          25,
+                          20,
                           8,
-                          25,
+                          20,
                           MediaQuery.of(context).padding.bottom + 16,
                         ),
                         child: TButton(
                           _submitting ? 'Mengirim...' : 'Kirim Hasil Opname',
                           onTap: (_submitting ||
                                   session.totalCount == 0 ||
-                                  session.countedCount < session.totalCount ||
-                                  !hasPhoto)
+                                  session.countedCount < session.totalCount)
                               ? null
                               : () => _kirim(session),
                         ),

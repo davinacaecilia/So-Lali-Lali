@@ -3,9 +3,13 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../../kitchen/kitchen_chrome.dart' show KP;
 import '../../models/receipt_data.dart';
 import '../../services/receipt_service.dart';
+import '../../widgets/opname_photo.dart' show showOpnamePhotoPreview;
 import '../partials/colors.dart';
+import '../purchase/purchase_widgets.dart'
+    show PurchaseSheetHeader, kPurchaseAccent;
 import 'detail_nota.dart';
 import 'terima_common.dart';
 import 'terima_page.dart';
@@ -32,20 +36,32 @@ class _KonfirmasiTerimaPageState extends State<KonfirmasiTerimaPage> {
   Future<void> _ambilFoto() async {
     final sumber = await showModalBottomSheet<ImageSource>(
       context: context,
-      backgroundColor: Colors.white,
+      backgroundColor: KP.bg,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
       builder: (_) => SafeArea(
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          ListTile(
-            leading: const Icon(Icons.photo_camera_outlined),
-            title: const Text('Ambil foto'),
-            onTap: () => Navigator.pop(context, ImageSource.camera),
-          ),
-          ListTile(
-            leading: const Icon(Icons.photo_library_outlined),
-            title: const Text('Pilih dari galeri'),
-            onTap: () => Navigator.pop(context, ImageSource.gallery),
-          ),
-        ]),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const PurchaseSheetHeader(
+              title: 'Lampirkan foto nota',
+              subtitle: 'Pilih sumber foto bukti penerimaan',
+            ),
+            ListTile(
+              leading:
+                  const Icon(Icons.photo_camera_outlined, color: kPurchaseAccent),
+              title: const Text('Ambil foto'),
+              onTap: () => Navigator.pop(context, ImageSource.camera),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined, color: KP.navy),
+              title: const Text('Pilih dari galeri'),
+              onTap: () => Navigator.pop(context, ImageSource.gallery),
+            ),
+            const SizedBox(height: 8),
+          ],
+        ),
       ),
     );
     if (sumber == null) return;
@@ -117,27 +133,90 @@ class _KonfirmasiTerimaPageState extends State<KonfirmasiTerimaPage> {
                   ]),
                   const SizedBox(height: 6),
                   InkWell(
-                    onTap: _ambilFoto,
+                    onTap: _hasPhoto
+                        ? () => showOpnamePhotoPreview(
+                              context,
+                              file: _photo,
+                              title: 'Foto Nota',
+                              onReplace: _ambilFoto,
+                              onRemove: () => setState(() => _photo = null),
+                            )
+                        : _ambilFoto,
+                    borderRadius: BorderRadius.circular(18),
                     child: Container(
                       width: double.infinity,
-                      height: 130,
-                      decoration: cardDeco(color: _hasPhoto ? AppColors.cardWarnBg : Colors.white),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Container(
-                            width: 40, height: 40,
-                            decoration: BoxDecoration(
-                                color: AppColors.filterItemBg, borderRadius: BorderRadius.circular(8)),
-                            child: Icon(_hasPhoto ? Icons.check : Icons.photo_camera_outlined,
-                                color: AppColors.brown, size: 22),
-                          ),
-                          const SizedBox(height: 8),
-                          Text(_hasPhoto ? 'Foto nota terpilih' : 'Ambil foto atau pilih dari galeri',
-                              style: ts(11, FontWeight.w600, AppColors.brownDark)),
-                          Text('Maks. 5 MB', style: ts(10, FontWeight.w400, AppColors.subText)),
-                        ],
+                      height: 150,
+                      clipBehavior: Clip.antiAlias,
+                      decoration: cardDeco(
+                        color: _hasPhoto ? AppColors.cardWarnBg : Colors.white,
                       ),
+                      child: _hasPhoto
+                          ? Stack(
+                              fit: StackFit.expand,
+                              children: [
+                                Image.file(_photo!, fit: BoxFit.cover),
+                                Positioned(
+                                  right: 10,
+                                  bottom: 10,
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                      vertical: 5,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: Colors.black54,
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
+                                    child: const Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(
+                                          Icons.zoom_out_map_rounded,
+                                          color: Colors.white,
+                                          size: 14,
+                                        ),
+                                        SizedBox(width: 4),
+                                        Text(
+                                          'Preview',
+                                          style: TextStyle(
+                                            color: Colors.white,
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            )
+                          : Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Container(
+                                  width: 44,
+                                  height: 44,
+                                  decoration: BoxDecoration(
+                                    color: AppColors.filterItemBg,
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  child: const Icon(
+                                    Icons.photo_camera_outlined,
+                                    color: AppColors.brown,
+                                    size: 24,
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+                                Text(
+                                  'Ambil foto atau pilih dari galeri',
+                                  style: ts(12, FontWeight.w600, AppColors.brownDark),
+                                ),
+                                Text(
+                                  'Maks. 5 MB',
+                                  style: ts(11, FontWeight.w400, AppColors.subText),
+                                ),
+                              ],
+                            ),
                     ),
                   ),
                   const SizedBox(height: 18),

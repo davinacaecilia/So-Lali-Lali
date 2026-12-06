@@ -32,19 +32,72 @@ class _DaftarMenuKitchenPageState extends State<DaftarMenuKitchenPage> {
 
         return Column(
           children: [
-            KitchenSearchRow(
-              hint: 'Cari nama menu',
-              onChanged: (v) => setState(() => _query = v),
-              onFilter: () async {
-                final res = await showFilterMenuSheet(
-                  context,
-                  _filter,
-                  menus: inv.menus,
-                  ketersediaanTunggal: true,
-                );
-                if (res != null) setState(() => _filter = res);
-              },
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 18, 20, 12),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: KitchenSearchField(
+                      hint: 'Cari nama menu',
+                      onChanged: (v) => setState(() => _query = v),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  FilterButtonWithBadge(
+                    activeCount: _filter.activeCount,
+                    onTap: () async {
+                      final res = await showFilterMenuSheet(
+                        context,
+                        _filter,
+                        menus: inv.menus,
+                        ketersediaanTunggal: true,
+                      );
+                      if (res != null) setState(() => _filter = res);
+                    },
+                  ),
+                ],
+              ),
             ),
+            if (_filter.aktif)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      for (final k in _filter.kategori)
+                        RemovableFilterChip(
+                          label: k,
+                          onRemove: () => setState(
+                            () => _filter = _filter.toggleKategori(k),
+                          ),
+                        ),
+                      for (final v in _filter.ketersediaan)
+                        RemovableFilterChip(
+                          label: v ? 'Tersedia' : 'Tidak tersedia',
+                          onRemove: () => setState(
+                            () => _filter = _filter.toggleKetersediaan(v),
+                          ),
+                        ),
+                      TextButton(
+                        onPressed: () =>
+                            setState(() => _filter = const MenuFilter()),
+                        style: TextButton.styleFrom(
+                          minimumSize: const Size(0, 34),
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                        ),
+                        child: Text(
+                          'Hapus semua',
+                          style: ks(12, w: FontWeight.w700, c: KP.navy),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             Expanded(child: _isi(inv, menus)),
           ],
         );
