@@ -1,3 +1,5 @@
+import '../../kitchen/kitchen_chrome.dart' show KP, KT, KitchenTopBar, KitchenFilterButton, kCardDecoration;
+import '../../kasir/kasir_theme.dart' show ks;
 import 'package:flutter/material.dart';
 
 import 'popup_pilihbahan.dart'
@@ -79,7 +81,7 @@ class _EditInformasiMenuPageState extends State<EditInformasiMenuPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: KP.bg,
       body: Column(
         children: [
           const _Header(),
@@ -92,22 +94,14 @@ class _EditInformasiMenuPageState extends State<EditInformasiMenuPage> {
                 children: [
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: const [
+                    children: [
                       Text(
                         'Bahan yang DIsuplai',
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.textDark,
-                        ),
+                        style: ks(14, w: FontWeight.w700, c: KP.ink),
                       ),
                       Text(
                         '*Wajib',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.danger,
-                        ),
+                        style: ks(12, w: FontWeight.w600, c: AppColors.danger),
                       ),
                     ],
                   ),
@@ -141,49 +135,9 @@ class _Header extends StatelessWidget {
   const _Header();
 
   @override
-  Widget build(BuildContext context) {
-    return Container(
-      decoration: const BoxDecoration(
-        color: AppColors.headerBg,
-        boxShadow: [
-          BoxShadow(
-            color: Color(0x1A000000),
-            blurRadius: 6,
-            offset: Offset(0, 2),
-          ),
-        ],
-      ),
-      child: SafeArea(
-        bottom: false,
-        child: SizedBox(
-          height: 64,
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              Align(
-                alignment: Alignment.centerLeft,
-                child: IconButton(
-                  padding: const EdgeInsets.symmetric(horizontal: 24),
-                  icon: const Icon(Icons.arrow_back,
-                      color: AppColors.textDark, size: 22),
-                  onPressed: () => Navigator.maybePop(context),
-                ),
-              ),
-              const Text(
-                'Edit Informasi Menu',
-                style: TextStyle(
-                  fontSize: 17,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.textDark,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => KitchenTopBar(title: 'Edit Informasi Menu');
 }
+
 
 // ====== Kartu Supplier ======
 class _SupplierCard extends StatelessWidget {
@@ -205,32 +159,24 @@ class _SupplierCard extends StatelessWidget {
               color: AppColors.avatarBg,
               borderRadius: BorderRadius.circular(12),
             ),
-            child: const Text(
+            child: Text(
               'SP',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w600,
-                color: AppColors.brown,
-              ),
+              style: ks(18, w: FontWeight.w600, c: KP.brown),
             ),
           ),
           const SizedBox(width: 16),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-              children: const [
+              children: [
                 Text(
                   'CV Sumber Pangan Jaya',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textDark,
-                  ),
+                  style: ks(16, w: FontWeight.w700, c: KP.ink),
                 ),
                 SizedBox(height: 2),
                 Text(
                   'PIC: Pak Hendra · 0812-3456-7890',
-                  style: TextStyle(fontSize: 12, color: AppColors.textGrey),
+                  style: ks(12, c: AppColors.textGrey),
                 ),
               ],
             ),
@@ -266,18 +212,11 @@ class _BahanRow extends StatelessWidget {
               children: [
                 Text(
                   item.nama,
-                  style: const TextStyle(
-                    fontSize: 14,
-                    color: AppColors.textDark,
-                  ),
+                  style: ks(14, c: KP.ink),
                 ),
                 Text(
                   item.harga,
-                  style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.brown,
-                  ),
+                  style: ks(14, w: FontWeight.w700, c: KP.brown),
                 ),
               ],
             ),
@@ -295,7 +234,7 @@ class _BahanRow extends StatelessWidget {
               border: Border.all(color: AppColors.border, width: 1),
               borderRadius: BorderRadius.circular(10),
             ),
-            child: const Icon(Icons.remove, size: 20, color: AppColors.brown),
+            child: const Icon(Icons.remove, size: 20, color: KP.brown),
           ),
         ),
       ],
@@ -322,17 +261,13 @@ class _AddButton extends StatelessWidget {
           width: double.infinity,
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
-            children: const [
+            children: [
               Icon(Icons.add_circle_outline,
-                  size: 20, color: AppColors.textDark),
+                  size: 20, color: KP.ink),
               SizedBox(width: 8),
               Text(
                 'Tambah Bahan',
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.textDark,
-                ),
+                style: ks(14, w: FontWeight.w600, c: KP.ink),
               ),
             ],
           ),
@@ -364,9 +299,9 @@ class _SaveButton extends StatelessWidget {
           ),
         ),
         icon: const Icon(Icons.check_circle_outline, size: 20),
-        label: const Text(
+        label: Text(
           'Simpan Perubahan',
-          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+          style: ks(16, w: FontWeight.w600),
         ),
       ),
     );

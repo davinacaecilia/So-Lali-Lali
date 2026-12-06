@@ -1,3 +1,5 @@
+import '../../kitchen/kitchen_chrome.dart' show KP, KT, KitchenTopBar, KitchenFilterButton, kCardDecoration;
+import '../../kasir/kasir_theme.dart' show ks;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -8,6 +10,7 @@ import '../../models/supplier_data.dart';
 import 'tambah_supplier.dart';
 import '../../services/supplier_service.dart';
 import '../partials/bottom_nav.dart';
+import '../partials/header.dart';
 import '../partials/colors.dart';
 import 'detail_supplier.dart';
 
@@ -91,10 +94,10 @@ class _DaftarSupplierPageState extends State<DaftarSupplierPage> {
         textTheme: theme.textTheme.apply(fontFamily: kFont),
       ),
       child: Scaffold(
-        backgroundColor: AppColors.background,
+        backgroundColor: KP.bg,
         body: Column(
           children: [
-            const _Header(),
+            const DashboardHeader(),
             Padding(
               padding: const EdgeInsets.fromLTRB(25, 22, 25, 16),
               child:
@@ -108,7 +111,7 @@ class _DaftarSupplierPageState extends State<DaftarSupplierPage> {
           height: 54,
           child: FloatingActionButton(
             onPressed: _tambahSupplier,
-            backgroundColor: AppColors.orangeAccent,
+            backgroundColor: KP.orange,
             elevation: 3,
             shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(14)),
@@ -123,32 +126,31 @@ class _DaftarSupplierPageState extends State<DaftarSupplierPage> {
   Widget _buildBody(List<SupplierData> list) {
     if (_loading) {
       return const Center(
-        child: CircularProgressIndicator(color: AppColors.orangeAccent),
+        child: CircularProgressIndicator(color: KP.orange),
       );
     }
     if (_error != null) {
       return Center(
         child: Text(_error!,
-            style: const TextStyle(fontSize: 14, color: AppColors.mutedText)),
+            style: ks(14, c: AppColors.mutedText)),
       );
     }
     if (_suppliers.isEmpty) {
-      return const Center(
+      return Center(
         child: Padding(
           padding: EdgeInsets.symmetric(horizontal: 40),
           child: Text(
             'Belum ada supplier.\nTekan tombol + untuk menambahkan.',
             textAlign: TextAlign.center,
-            style: TextStyle(
-                fontSize: 14, height: 1.5, color: AppColors.mutedText),
+            style: ks(14, c: AppColors.mutedText, h: 1.5),
           ),
         ),
       );
     }
     if (list.isEmpty) {
-      return const Center(
+      return Center(
         child: Text('Supplier tidak ditemukan',
-            style: TextStyle(fontSize: 14, color: AppColors.mutedText)),
+            style: ks(14, c: AppColors.mutedText)),
       );
     }
 
@@ -156,8 +158,7 @@ class _DaftarSupplierPageState extends State<DaftarSupplierPage> {
       // ruang bawah agar item terakhir tidak tertutup tombol +
       padding: const EdgeInsets.only(bottom: 90),
       itemCount: list.length,
-      separatorBuilder: (_, __) => const Divider(
-          height: 1, thickness: 1, color: AppColors.navDivider),
+      separatorBuilder: (_, __) => const SizedBox.shrink(),
       itemBuilder: (_, i) => _SupplierTile(
         supplier: list[i],
         onTap: () => _bukaDetail(list[i]),
@@ -167,111 +168,27 @@ class _DaftarSupplierPageState extends State<DaftarSupplierPage> {
 }
 
 // ===== Header =====
-class _Header extends StatelessWidget {
-  const _Header();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      decoration: const BoxDecoration(
-        color: AppColors.headerBg,
-        boxShadow: [
-          BoxShadow(
-              color: AppColors.overlayShadow,
-              blurRadius: 6,
-              offset: Offset(0, 2)),
-        ],
-      ),
-      padding: EdgeInsets.only(
-        top: MediaQuery.of(context).padding.top + 14,
-        bottom: 14,
-        left: 28,
-        right: 24,
-      ),
-      child: Row(
-        children: [
-          Image.asset(
-            'assets/images/logo.png', // ganti sesuai path logo kamu
-            width: 52,
-            height: 52,
-            errorBuilder: (_, __, ___) => const Icon(Icons.local_cafe,
-                size: 44, color: AppColors.brownDark),
-          ),
-          const SizedBox(width: 14),
-          const Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('SO LALI LALI',
-                    style: TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.brownDark)),
-                Text('Dashboard Owner',
-                    style: TextStyle(
-                        fontSize: 16, color: AppColors.headerText)),
-              ],
-            ),
-          ),
-          Container(
-            width: 46,
-            height: 46,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: AppColors.headerBg,
-              border: Border.all(color: AppColors.neutralBorder),
-            ),
-            child: const Icon(Icons.notifications_none,
-                color: AppColors.textDark, size: 24),
-          ),
-          const SizedBox(width: 6),
-          ClipOval(
-            child: Image.asset(
-              'assets/images/avatar.png', // ganti sesuai path foto profil
-              width: 46,
-              height: 46,
-              fit: BoxFit.cover,
-              errorBuilder: (_, __, ___) => Container(
-                width: 46,
-                height: 46,
-                color: AppColors.iconBox,
-                child: const Icon(Icons.person, color: AppColors.brownDark),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 // ===== Search =====
 class _SearchField extends StatelessWidget {
   final ValueChanged<String> onChanged;
   const _SearchField({required this.onChanged});
 
-  OutlineInputBorder _border() => OutlineInputBorder(
-    borderRadius: BorderRadius.circular(12),
-    borderSide: const BorderSide(color: AppColors.fieldBorder),
-  );
-
   @override
   Widget build(BuildContext context) {
-    return TextField(
-      onChanged: onChanged,
-      decoration: InputDecoration(
-        hintText: 'Cari nama supplier',
-        hintStyle: const TextStyle(fontSize: 14, color: AppColors.fieldHint),
-        prefixIcon: const Icon(
-          Icons.search,
-          size: 20,
-          color: AppColors.mutedIcon,
+    return Container(
+      height: 52,
+      decoration: kCardDecoration(),
+      child: TextField(
+        onChanged: onChanged,
+        style: ks(KT.body, c: KP.ink),
+        decoration: InputDecoration(
+          isCollapsed: true,
+          border: InputBorder.none,
+          hintText: 'Cari nama supplier',
+          hintStyle: ks(KT.secondary, c: KP.inkSoft),
+          prefixIcon: const Icon(Icons.search, color: KP.navy, size: 24),
+          contentPadding: const EdgeInsets.symmetric(vertical: 15),
         ),
-        filled: true,
-        fillColor: AppColors.fieldBg,
-        contentPadding: EdgeInsets.zero,
-        enabledBorder: _border(),
-        focusedBorder: _border(),
       ),
     );
   }
@@ -290,8 +207,11 @@ class _SupplierTile extends StatelessWidget {
 
     return InkWell(
       onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(25, 14, 20, 14),
+      borderRadius: BorderRadius.circular(18),
+      child: Container(
+        margin: const EdgeInsets.fromLTRB(25, 0, 25, 12),
+        padding: const EdgeInsets.all(12),
+        decoration: kCardDecoration(),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -304,10 +224,7 @@ class _SupplierTile extends StatelessWidget {
                 borderRadius: BorderRadius.circular(14),
               ),
               child: Text(supplierInitials(supplier.name),
-                  style: const TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.warningStatusText)),
+                  style: ks(18, w: FontWeight.w600, c: AppColors.warningStatusText)),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -315,14 +232,10 @@ class _SupplierTile extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(supplier.name,
-                      style: const TextStyle(
-                          fontSize: 17,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.textDark)),
+                      style: ks(17, w: FontWeight.w600, c: KP.ink)),
                   const SizedBox(height: 2),
                   Text('PIC: ${supplier.pic} · ${supplier.phone}',
-                      style: const TextStyle(
-                          fontSize: 13.5, color: AppColors.neutralText)),
+                      style: ks(13.5, c: AppColors.neutralText)),
                   if (kategori.isNotEmpty) ...[
                     const SizedBox(height: 6),
                     Wrap(
@@ -337,10 +250,7 @@ class _SupplierTile extends StatelessWidget {
                           borderRadius: BorderRadius.circular(20),
                         ),
                         child: Text(k,
-                            style: const TextStyle(
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w600,
-                                color: AppColors.deepBrown)),
+                            style: ks(11.5, w: FontWeight.w600, c: AppColors.deepBrown)),
                       ))
                           .toList(),
                     ),

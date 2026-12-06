@@ -1,3 +1,5 @@
+import '../../kitchen/kitchen_chrome.dart' show KP, KT, KitchenTopBar, KitchenFilterButton, kCardDecoration;
+import '../../kasir/kasir_theme.dart' show ks;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -180,8 +182,8 @@ class PilihBahanSheet extends StatefulWidget {
 }
 
 class _PilihBahanSheetState extends State<PilihBahanSheet> {
-  static const _textDark = Color(0xFF1E1408);
-  static const _brown = Color(0xFF8A4B14);
+  static const _textDark = Color(0xFF2B2A28);
+  static const _brown = Color(0xFF8B3B08);
   static const _beige = Color(0xFFF3E8D6);
   static const _softPeach = Color(0xFFFFF0E5);
   static const _cardBg = Color(0xFFFFF8F0);
@@ -297,13 +299,9 @@ class _PilihBahanSheetState extends State<PilihBahanSheet> {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text(
+              Text(
                 'Pilih Bahan',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w600,
-                  color: _textDark,
-                ),
+                style: ks(18, w: FontWeight.w600, c: _textDark),
               ),
               InkWell(
                 onTap: () => Navigator.pop(context),
@@ -342,13 +340,10 @@ class _PilihBahanSheetState extends State<PilihBahanSheet> {
           child: TextField(
             controller: _search,
             onChanged: (v) => setState(() => _query = v),
-            style: const TextStyle(fontSize: 14, color: _textDark),
+            style: ks(14, c: _textDark),
             decoration: InputDecoration(
               hintText: 'Cari nama bahan',
-              hintStyle: const TextStyle(
-                fontSize: 14,
-                color: Color(0xFF9A8F80),
-              ),
+              hintStyle: ks(14, c: Color(0xFF9A8F80)),
               prefixIcon: const Icon(Icons.search, color: _brown),
               filled: true,
               fillColor: _softPeach,
@@ -388,11 +383,7 @@ class _PilihBahanSheetState extends State<PilihBahanSheet> {
                   ),
                   child: Text(
                     c,
-                    style: TextStyle(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w600,
-                      color: aktif ? Colors.white : _brown,
-                    ),
+                    style: ks(13.5, w: FontWeight.w600, c: aktif ? Colors.white : _brown),
                   ),
                 ),
               );
@@ -454,16 +445,12 @@ class _PilihBahanSheetState extends State<PilihBahanSheet> {
                   children: [
                     Text(
                       o.name,
-                      style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                        color: _textDark,
-                      ),
+                      style: ks(15, w: FontWeight.w700, c: _textDark),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       subtitle,
-                      style: const TextStyle(fontSize: 13, color: _brown),
+                      style: ks(13, c: _brown),
                     ),
                   ],
                 ),
@@ -480,7 +467,7 @@ class _PilihBahanSheetState extends State<PilihBahanSheet> {
                   ),
                   child: Text(
                     widget.usedLabel,
-                    style: const TextStyle(fontSize: 11, color: _brown),
+                    style: ks(11, c: _brown),
                   ),
                 )
               else
@@ -507,7 +494,7 @@ class _PilihBahanSheetState extends State<PilihBahanSheet> {
             Navigator.pop(context);
             cb?.call();
           },
-          child: const Padding(
+          child: Padding(
             padding: EdgeInsets.symmetric(vertical: 22),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -516,11 +503,7 @@ class _PilihBahanSheetState extends State<PilihBahanSheet> {
                 SizedBox(width: 8),
                 Text(
                   'Bahan tidak ada? Tambah bahan baru',
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: _slate,
-                  ),
+                  style: ks(14, w: FontWeight.w600, c: _slate),
                 ),
               ],
             ),
@@ -580,16 +563,12 @@ class _PilihBahanSheetState extends State<PilihBahanSheet> {
                     children: [
                       Text(
                         o.name,
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
-                          color: _textDark,
-                        ),
+                        style: ks(16, w: FontWeight.w700, c: _textDark),
                       ),
                       const SizedBox(height: 3),
                       Text(
                         '${o.category} • ${o.displayUnit}',
-                        style: const TextStyle(fontSize: 12.5, color: _brown),
+                        style: ks(12.5, c: _brown),
                       ),
                     ],
                   ),
@@ -600,24 +579,16 @@ class _PilihBahanSheetState extends State<PilihBahanSheet> {
           const SizedBox(height: 22),
 
           // ----- label harga -----
-          const Row(
+          Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
                 'Harga per Satuan (Rp)',
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
-                  color: _textDark,
-                ),
+                style: ks(14, w: FontWeight.w700, c: _textDark),
               ),
               Text(
                 '*Wajib',
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: _red,
-                ),
+                style: ks(12, w: FontWeight.w600, c: _red),
               ),
             ],
           ),
@@ -634,13 +605,9 @@ class _PilihBahanSheetState extends State<PilihBahanSheet> {
             ),
             child: Row(
               children: [
-                const Text(
+                Text(
                   'Rp',
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                    color: _brown,
-                  ),
+                  style: ks(15, w: FontWeight.w700, c: _brown),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
@@ -650,18 +617,10 @@ class _PilihBahanSheetState extends State<PilihBahanSheet> {
                     onChanged: (_) => setState(() {}),
                     keyboardType: TextInputType.number,
                     inputFormatters: [_HargaFormatter()],
-                    style: const TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600,
-                      color: _textDark,
-                    ),
-                    decoration: const InputDecoration(
+                    style: ks(15, w: FontWeight.w600, c: _textDark),
+                    decoration: InputDecoration(
                       hintText: 'Contoh: 45.000',
-                      hintStyle: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w400,
-                        color: Color(0xFFB8A98F),
-                      ),
+                      hintStyle: ks(15, w: FontWeight.w400, c: Color(0xFFB8A98F)),
                       border: InputBorder.none,
                       isCollapsed: true,
                     ),
@@ -670,7 +629,7 @@ class _PilihBahanSheetState extends State<PilihBahanSheet> {
                 const SizedBox(width: 8),
                 Text(
                   '/${o.displayUnit}',
-                  style: const TextStyle(fontSize: 14, color: _textDark),
+                  style: ks(14, c: _textDark),
                 ),
               ],
             ),
@@ -688,26 +647,18 @@ class _PilihBahanSheetState extends State<PilihBahanSheet> {
             ),
             child: Row(
               children: [
-                const Expanded(
+                Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
                         'Jadikan supplier utama',
-                        style: TextStyle(
-                          fontSize: 14.5,
-                          fontWeight: FontWeight.w600,
-                          color: _textDark,
-                        ),
+                        style: ks(14.5, w: FontWeight.w600, c: _textDark),
                       ),
                       SizedBox(height: 3),
                       Text(
                         'Pilihan otomatis saat\nmembuat resep & PO',
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          color: _brown,
-                          height: 1.3,
-                        ),
+                        style: ks(12.5, c: _brown, h: 1.3),
                       ),
                     ],
                   ),
@@ -743,22 +694,18 @@ class _PilihBahanSheetState extends State<PilihBahanSheet> {
                   borderRadius: BorderRadius.circular(8),
                 ),
               ),
-              child: const Text(
+              child: Text(
                 'Tambahkan ke Daftar',
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                style: ks(15, w: FontWeight.w700),
               ),
             ),
           ),
           Center(
             child: TextButton(
               onPressed: _back,
-              child: const Text(
+              child: Text(
                 'Kembali',
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                  color: Color(0xFF2B3A67),
-                ),
+                style: ks(14, w: FontWeight.w600, c: Color(0xFF2B3A67)),
               ),
             ),
           ),
@@ -795,16 +742,12 @@ class _PilihBahanSheetState extends State<PilihBahanSheet> {
                   children: [
                     Text(
                       o.name,
-                      style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                        color: _textDark,
-                      ),
+                      style: ks(15, w: FontWeight.w700, c: _textDark),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       o.category,
-                      style: const TextStyle(fontSize: 13, color: _brown),
+                      style: ks(13, c: _brown),
                     ),
                   ],
                 ),
@@ -817,18 +760,14 @@ class _PilihBahanSheetState extends State<PilihBahanSheet> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
+              Text(
                 'Takaran per Porsi',
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
-                  color: _textDark,
-                ),
+                style: ks(14, w: FontWeight.w700, c: _textDark),
               ),
               const SizedBox(height: 4),
               Text(
                 'Isi dalam satuan ${o.unit}',
-                style: const TextStyle(fontSize: 12.5, color: _grey),
+                style: ks(12.5, c: _grey),
               ),
               const SizedBox(height: 10),
               Row(
@@ -846,17 +785,10 @@ class _PilihBahanSheetState extends State<PilihBahanSheet> {
                         inputFormatters: [
                           FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
                         ],
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
-                          color: _textDark,
-                        ),
+                        style: ks(16, w: FontWeight.w600, c: _textDark),
                         decoration: InputDecoration(
                           hintText: '0',
-                          hintStyle: const TextStyle(
-                            fontSize: 16,
-                            color: Color(0xFFC9B79B),
-                          ),
+                          hintStyle: ks(16, c: Color(0xFFC9B79B)),
                           contentPadding: const EdgeInsets.symmetric(
                             horizontal: 16,
                           ),
@@ -893,11 +825,7 @@ class _PilihBahanSheetState extends State<PilihBahanSheet> {
                       children: [
                         Text(
                           o.unit,
-                          style: const TextStyle(
-                            fontSize: 15,
-                            color: _brown,
-                            fontWeight: FontWeight.w500,
-                          ),
+                          style: ks(15, w: FontWeight.w500, c: _brown),
                         ),
                         const SizedBox(width: 6),
                         const Icon(
@@ -926,22 +854,18 @@ class _PilihBahanSheetState extends State<PilihBahanSheet> {
                       borderRadius: BorderRadius.circular(8),
                     ),
                   ),
-                  child: const Text(
+                  child: Text(
                     'Tambahkan ke Resep',
-                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+                    style: ks(14, w: FontWeight.w700),
                   ),
                 ),
               ),
               Center(
                 child: TextButton(
                   onPressed: _back,
-                  child: const Text(
+                  child: Text(
                     'Kembali',
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: Color(0xFF2B3A67),
-                    ),
+                    style: ks(13, w: FontWeight.w600, c: Color(0xFF2B3A67)),
                   ),
                 ),
               ),

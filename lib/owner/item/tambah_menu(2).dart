@@ -1,3 +1,5 @@
+import '../../kitchen/kitchen_chrome.dart' show KP, KT, KitchenTopBar, KitchenSearchRow, kCardDecoration;
+import '../../kasir/kasir_theme.dart' show ks;
 import 'dart:async';
 import 'dart:io';
 
@@ -53,7 +55,7 @@ class TambahMenuResepPage extends StatefulWidget {
 
 class _TambahMenuResepPageState extends State<TambahMenuResepPage> {
   // Warna khusus halaman ini (dari desain).
-  static const _headerBg = Color(0xFFFBF7EE);
+  static const _headerBg = Color(0xFFFFFAF0);
   static const _border = Color(0xFF7A4A12);
   static const _stepActive = Color(0xFFE8A22B);
   static const _label = Color(0xFF3A2208);
@@ -226,14 +228,14 @@ class _TambahMenuResepPageState extends State<TambahMenuResepPage> {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
           ),
-          content: const Row(
+          content: Row(
             children: [
               Icon(Icons.check, size: 20, color: AppColors.toastCheck),
               SizedBox(width: 12),
               Expanded(
                 child: Text(
                   'Menu berhasil ditambahkan',
-                  style: TextStyle(fontSize: 14, color: Colors.white),
+                  style: ks(14, c: Colors.white),
                 ),
               ),
             ],
@@ -260,24 +262,9 @@ class _TambahMenuResepPageState extends State<TambahMenuResepPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.white,
-      appBar: AppBar(
-        backgroundColor: _headerBg,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        centerTitle: false,
-        titleSpacing: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: AppColors.textDark),
-          onPressed: _saving ? null : () => Navigator.pop(context),
-        ),
-        title: const Text(
-          'Tambahkan Menu Baru',
-          style: TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.w700,
-            color: AppColors.textDark,
-          ),
-        ),
+      appBar: PreferredSize(
+        preferredSize: Size.fromHeight(68 + MediaQuery.of(context).padding.top),
+        child: KitchenTopBar(title: 'Tambahkan Menu Baru', onBack: _saving ? null : () => Navigator.pop(context)),
       ),
       body: SafeArea(
         child: Column(
@@ -294,34 +281,23 @@ class _TambahMenuResepPageState extends State<TambahMenuResepPage> {
                     const SizedBox(height: 18),
                     _buildSummaryCard(),
                     const SizedBox(height: 20),
-                    const Row(
+                    Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
                           'Rincian Resep',
-                          style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w700,
-                            color: _label,
-                          ),
+                          style: ks(15, w: FontWeight.w700, c: _label),
                         ),
                         Text(
                           '*Wajib',
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w600,
-                            color: _required,
-                          ),
+                          style: ks(12.5, w: FontWeight.w600, c: _required),
                         ),
                       ],
                     ),
-                    const Text(
+                    Text(
                       'Takaran untuk satu porsi',
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: AppColors.brownDark,
-                      ),
+                      style: ks(13, c: KP.brown),
                     ),
                     const SizedBox(height: 10),
                     for (var i = 0; i < _rows.length; i++) ...[
@@ -356,12 +332,12 @@ class _TambahMenuResepPageState extends State<TambahMenuResepPage> {
 
     return Column(
       children: [
-        const Row(
+        Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Text(
               'Langkah 2 dari 2',
-              style: TextStyle(fontSize: 13.5, color: AppColors.brownDark),
+              style: ks(13.5, c: KP.brown),
             ),
             Text(
               'RINCIAN RESEP',
@@ -369,7 +345,7 @@ class _TambahMenuResepPageState extends State<TambahMenuResepPage> {
                 fontSize: 11.5,
                 fontWeight: FontWeight.w700,
                 letterSpacing: 0.4,
-                color: AppColors.brownDark,
+                color: KP.brown,
               ),
             ),
           ],
@@ -383,7 +359,7 @@ class _TambahMenuResepPageState extends State<TambahMenuResepPage> {
   Widget _buildSummaryCard() {
     final fallback = Container(
       color: AppColors.peach,
-      child: const Icon(Icons.restaurant_menu, color: AppColors.brown),
+      child: const Icon(Icons.restaurant_menu, color: KP.brown),
     );
     final foto = widget.dasar.foto;
 
@@ -419,18 +395,11 @@ class _TambahMenuResepPageState extends State<TambahMenuResepPage> {
                   widget.dasar.name,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textDark,
-                  ),
+                  style: ks(16, w: FontWeight.w700, c: KP.ink),
                 ),
                 Text(
                   menuCategoryByKey(widget.dasar.categoryKey).label,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: AppColors.lightSubtitle,
-                  ),
+                  style: ks(12, c: AppColors.lightSubtitle),
                 ),
               ],
             ),
@@ -444,11 +413,7 @@ class _TambahMenuResepPageState extends State<TambahMenuResepPage> {
             ),
             child: Text(
               _rupiah(widget.dasar.price),
-              style: const TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w700,
-                color: AppColors.brownDark,
-              ),
+              style: ks(15, w: FontWeight.w700, c: KP.brown),
             ),
           ),
           const SizedBox(width: 6),
@@ -484,12 +449,9 @@ class _TambahMenuResepPageState extends State<TambahMenuResepPage> {
                           r.bahan?.name ?? 'Pilih bahan',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 15,
-                            color: r.bahan == null
+                          style: ks(15, c: r.bahan == null
                                 ? AppColors.fieldHint
-                                : AppColors.textDark,
-                          ),
+                                : KP.ink),
                         ),
                       ),
                     ),
@@ -513,17 +475,10 @@ class _TambahMenuResepPageState extends State<TambahMenuResepPage> {
                             ),
                           ],
                           onChanged: (_) => setState(() {}),
-                          style: const TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.brownDark,
-                          ),
-                          decoration: const InputDecoration(
+                          style: ks(15, w: FontWeight.w700, c: KP.brown),
+                          decoration: InputDecoration(
                             hintText: '0',
-                            hintStyle: TextStyle(
-                              fontSize: 15,
-                              color: AppColors.fieldHint,
-                            ),
+                            hintStyle: ks(15, c: AppColors.fieldHint),
                             isDense: true,
                             contentPadding: EdgeInsets.zero,
                             border: InputBorder.none,
@@ -535,11 +490,7 @@ class _TambahMenuResepPageState extends State<TambahMenuResepPage> {
                         padding: const EdgeInsets.only(right: 12),
                         child: Text(
                           r.bahan?.unit ?? 'g',
-                          style: const TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.brownDark,
-                          ),
+                          style: ks(15, w: FontWeight.w700, c: KP.brown),
                         ),
                       ),
                     ],
@@ -583,21 +534,17 @@ class _TambahMenuResepPageState extends State<TambahMenuResepPage> {
       child: InkWell(
         borderRadius: BorderRadius.circular(8),
         onTap: _tambahBahan,
-        child: const SizedBox(
+        child: SizedBox(
           height: 56,
           width: double.infinity,
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(Icons.add_circle_outline, size: 20, color: AppColors.textDark),
+              Icon(Icons.add_circle_outline, size: 20, color: KP.ink),
               SizedBox(width: 8),
               Text(
                 'Tambah Bahan',
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.textDark,
-                ),
+                style: ks(14, w: FontWeight.w600, c: KP.ink),
               ),
             ],
           ),
@@ -622,17 +569,13 @@ class _TambahMenuResepPageState extends State<TambahMenuResepPage> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text(
+              Text(
                 'Bahan dalam resep',
-                style: TextStyle(fontSize: 13.5, color: AppColors.brownDark),
+                style: ks(13.5, c: KP.brown),
               ),
               Text(
                 '$terisi bahan',
-                style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.textDark,
-                ),
+                style: ks(16, w: FontWeight.w700, c: KP.ink),
               ),
             ],
           ),
@@ -661,12 +604,9 @@ class _TambahMenuResepPageState extends State<TambahMenuResepPage> {
                   color: Colors.white,
                 ),
               )
-                  : const Text(
+                  : Text(
                 'Tambahkan Menu',
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
-                ),
+                style: ks(15, w: FontWeight.w700),
               ),
             ),
           ),

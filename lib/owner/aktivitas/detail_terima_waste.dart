@@ -1,3 +1,5 @@
+import '../../kitchen/kitchen_chrome.dart' show KP, KT, KitchenTopBar, kCardDecoration;
+import '../../kasir/kasir_theme.dart' show ks;
 import 'package:flutter/material.dart';
 
 import '../../models/waste_data.dart';
@@ -14,7 +16,7 @@ class DetailTerimaOwnerPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final done = sebagian ? 1 : 2;
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: KP.bg,
       body: Column(children: [
         const AkTopBar('Terima PO-0016'),
         Expanded(
@@ -23,7 +25,7 @@ class DetailTerimaOwnerPage extends StatelessWidget {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Container(
                 padding: const EdgeInsets.all(14),
-                decoration: akCard(),
+                decoration: kCardDecoration(),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Row(children: [
                     Expanded(child: Text('PT Abdi Jaya', style: ak(15, FontWeight.w700, AppColors.warmSubtitle))),
@@ -31,7 +33,7 @@ class DetailTerimaOwnerPage extends StatelessWidget {
                   ]),
                   Text('1 item · Rp 90.000', style: ak(12, FontWeight.w400, AppColors.neutralText)),
                   const SizedBox(height: 12),
-                  Text('$done dari 2 item sudah dicek', style: ak(13, FontWeight.w600, AppColors.textDark)),
+                  Text('$done dari 2 item sudah dicek', style: ak(13, FontWeight.w600, KP.ink)),
                   const SizedBox(height: 6),
                   ClipRRect(
                     borderRadius: BorderRadius.circular(4),
@@ -39,7 +41,7 @@ class DetailTerimaOwnerPage extends StatelessWidget {
                       value: done / 2,
                       minHeight: 7,
                       backgroundColor: AppColors.selectedBg,
-                      valueColor: const AlwaysStoppedAnimation(AppColors.orangeAccent),
+                      valueColor: const AlwaysStoppedAnimation(KP.orange),
                     ),
                   ),
                 ]),
@@ -67,11 +69,11 @@ class DetailTerimaOwnerPage extends StatelessWidget {
                   borderRadius: BorderRadius.circular(10),
                   child: Container(
                     padding: const EdgeInsets.all(12),
-                    decoration: akCard(),
+                    decoration: kCardDecoration(),
                     child: Row(children: [
                       Expanded(
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Text('Biji Kopi Arabika', style: ak(14, FontWeight.w600, AppColors.textDark)),
+                          Text('Biji Kopi Arabika', style: ak(14, FontWeight.w600, KP.ink)),
                           Text('Dipesan 2kg', style: ak(11.5, FontWeight.w400, AppColors.neutralText)),
                         ]),
                       ),
@@ -105,14 +107,14 @@ class DetailTerimaOwnerPage extends StatelessWidget {
             ),
             const SizedBox(height: 14),
             Row(children: [
-              Expanded(child: Text('Detail Item', style: ak(17, FontWeight.w700, AppColors.textDark))),
+              Expanded(child: Text('Detail Item', style: ak(17, FontWeight.w700, KP.ink))),
               InkWell(
                 onTap: () => Navigator.pop(context),
                 customBorder: const CircleBorder(),
                 child: Container(
                   width: 34, height: 34,
                   decoration: const BoxDecoration(color: AppColors.buttonBg, shape: BoxShape.circle),
-                  child: const Icon(Icons.close, size: 18, color: AppColors.brown),
+                  child: const Icon(Icons.close, size: 18, color: KP.brown),
                 ),
               ),
             ]),
@@ -128,7 +130,7 @@ class DetailTerimaOwnerPage extends StatelessWidget {
                 ),
                 const SizedBox(width: 12),
                 Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('Biji Kopi Arabika', style: ak(14.5, FontWeight.w600, AppColors.textDark)),
+                  Text('Biji Kopi Arabika', style: ak(14.5, FontWeight.w600, KP.ink)),
                   Text('Dipesan 2kg', style: ak(12, FontWeight.w400, AppColors.neutralText)),
                 ]),
               ]),
@@ -144,7 +146,7 @@ class DetailTerimaOwnerPage extends StatelessWidget {
                 decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.sheetDivider))),
                 child: Row(children: [
                   Expanded(child: Text(r.$1, style: ak(13, FontWeight.w500, AppColors.warmLabel))),
-                  Text(r.$2, style: ak(13, FontWeight.w700, AppColors.textDark)),
+                  Text(r.$2, style: ak(13, FontWeight.w700, KP.ink)),
                 ]),
               ),
           ]),
@@ -162,7 +164,7 @@ class DetailNotaOwnerPage extends StatelessWidget {
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: AppColors.orangeAccent),
+          border: Border.all(color: KP.orange),
         ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
@@ -190,7 +192,7 @@ class DetailNotaOwnerPage extends StatelessWidget {
               label: Text('Lihat Foto Nota', style: ak(11.5, FontWeight.w700, Colors.white)),
               style: ElevatedButton.styleFrom(
                 elevation: 0,
-                backgroundColor: AppColors.orangeAccent,
+                backgroundColor: KP.orange,
                 padding: const EdgeInsets.symmetric(horizontal: 10),
                 minimumSize: const Size(0, 34),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
@@ -206,12 +208,12 @@ class DetailNotaOwnerPage extends StatelessWidget {
               child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('Biji Kopi Arabika', style: ak(13.5, FontWeight.w600, AppColors.textDark)),
+                    Text('Biji Kopi Arabika', style: ak(13.5, FontWeight.w600, KP.ink)),
                     Text('Exp. 20 Nov 2026', style: ak(11.5, FontWeight.w400, AppColors.neutralText)),
                   ]),
                 ),
                 Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                  Text(l.$1, style: ak(13.5, FontWeight.w700, AppColors.textDark)),
+                  Text(l.$1, style: ak(13.5, FontWeight.w700, KP.ink)),
                   Text(l.$2,
                       style: ak(11.5, FontWeight.w600, l.$2 == 'Sesuai' ? AppColors.green : AppColors.red)),
                 ]),
@@ -222,7 +224,7 @@ class DetailNotaOwnerPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        backgroundColor: AppColors.background,
+        backgroundColor: KP.bg,
         body: Column(children: [
           const AkTopBar('Detail Nota'),
           Expanded(
@@ -258,7 +260,7 @@ class InformasiWastePage extends StatelessWidget {
     ];
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: KP.bg,
       body: Column(children: [
         const AkTopBar('Informasi Waste'),
         Expanded(
@@ -325,7 +327,7 @@ class InformasiWastePage extends StatelessWidget {
               Row(children: [
                 Expanded(
                     child: Text(title,
-                        style: ak(20, FontWeight.w700, AppColors.textDark))),
+                        style: ak(20, FontWeight.w700, KP.ink))),
                 AkBadge(status),
               ]),
               Text(waktu,
@@ -344,7 +346,7 @@ class InformasiWastePage extends StatelessWidget {
                                 AppColors.warmLabel))),
                     Text(r.$2,
                         style: ak(
-                            13.5, FontWeight.w700, AppColors.textDark)),
+                            13.5, FontWeight.w700, KP.ink)),
                   ]),
                 ),
             ]),

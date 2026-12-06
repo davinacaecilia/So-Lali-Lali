@@ -1,3 +1,5 @@
+import '../../kitchen/kitchen_chrome.dart' show KP, KT, KitchenTopBar, KitchenSearchRow, kCardDecoration;
+import '../../kasir/kasir_theme.dart' show ks;
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -28,9 +30,9 @@ class EditDetailMenuPage extends StatefulWidget {
 }
 
 class _EditDetailMenuPageState extends State<EditDetailMenuPage> {
-  static const _headerBg = Color(0xFFFBF7EE);
-  static const _textDark = Color(0xFF1E1408);
-  static const _brown = Color(0xFF8A4B14);
+  static const _headerBg = Color(0xFFFFFAF0);
+  static const _textDark = Color(0xFF2B2A28);
+  static const _brown = Color(0xFF8B3B08);
   static const _beige = Color(0xFFF3E8D6);
   static const _orange = Color(0xFFE59E2C);
   static const _red = Color(0xFFC0191F);
@@ -248,7 +250,7 @@ class _EditDetailMenuPageState extends State<EditDetailMenuPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: KP.bg,
       body: Column(
         children: [
           _buildHeader(context),
@@ -286,37 +288,9 @@ class _EditDetailMenuPageState extends State<EditDetailMenuPage> {
   }
 
   Widget _buildHeader(BuildContext context) {
-    return Container(
-      decoration: const BoxDecoration(
-        color: _headerBg,
-        boxShadow: [
-          BoxShadow(color: Color(0x1A000000), blurRadius: 4, offset: Offset(0, 2)),
-        ],
-      ),
-      child: SafeArea(
-        bottom: false,
-        child: SizedBox(
-          height: 70,
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              Align(
-                alignment: Alignment.centerLeft,
-                child: Padding(
-                  padding: const EdgeInsets.only(left: 14),
-                  child: IconButton(
-                    onPressed: _busy ? null : () => Navigator.pop(context),
-                    icon: const Icon(Icons.arrow_back, size: 22, color: _textDark),
-                  ),
-                ),
-              ),
-              const Text('Edit Informasi Menu',
-                  style: TextStyle(
-                      fontSize: 16, fontWeight: FontWeight.w600, color: _textDark)),
-            ],
-          ),
-        ),
-      ),
+    return KitchenTopBar(
+      title: 'Edit Informasi Menu',
+      onBack: () => _busy ? null : () => Navigator.pop(context),
     );
   }
 
@@ -363,12 +337,11 @@ class _EditDetailMenuPageState extends State<EditDetailMenuPage> {
                           size: 24, color: _brown),
                     ),
                     const SizedBox(height: 14),
-                    const Text('Ambil foto atau pilih dari galeri',
-                        style: TextStyle(
-                            fontSize: 13, fontWeight: FontWeight.w700, color: _textDark)),
+                    Text('Ambil foto atau pilih dari galeri',
+                        style: ks(13, w: FontWeight.w700, c: _textDark)),
                     const SizedBox(height: 3),
-                    const Text('Maks. 5 MB',
-                        style: TextStyle(fontSize: 12.5, color: _brown)),
+                    Text('Maks. 5 MB',
+                        style: ks(12.5, c: _brown)),
                   ],
                 ),
               ),
@@ -384,11 +357,9 @@ class _EditDetailMenuPageState extends State<EditDetailMenuPage> {
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         Text(text,
-            style: const TextStyle(
-                fontSize: 13, fontWeight: FontWeight.w700, color: _textDark)),
-        const Text('*Wajib',
-            style: TextStyle(
-                fontSize: 12, fontWeight: FontWeight.w600, color: _red)),
+            style: ks(13, w: FontWeight.w700, c: _textDark)),
+        Text('*Wajib',
+            style: ks(12, w: FontWeight.w600, c: _red)),
       ],
     );
   }
@@ -404,8 +375,7 @@ class _EditDetailMenuPageState extends State<EditDetailMenuPage> {
       child: TextField(
         controller: _nameCtrl,
         textCapitalization: TextCapitalization.words,
-        style: const TextStyle(
-            fontSize: 13.5, fontWeight: FontWeight.w700, color: _textDark),
+        style: ks(13.5, w: FontWeight.w700, c: _textDark),
         decoration: InputDecoration(
           filled: true,
           fillColor: Colors.white,
@@ -433,8 +403,7 @@ class _EditDetailMenuPageState extends State<EditDetailMenuPage> {
           borderRadius: BorderRadius.circular(8),
           dropdownColor: Colors.white,
           icon: const Icon(Icons.keyboard_arrow_down, color: _brown),
-          style: const TextStyle(
-              fontSize: 13.5, fontWeight: FontWeight.w700, color: _textDark),
+          style: ks(13.5, w: FontWeight.w700, c: _textDark),
           items: kMenuCategories
               .map((c) => DropdownMenuItem(value: c.key, child: Text(c.label)))
               .toList(),
@@ -466,17 +435,15 @@ class _EditDetailMenuPageState extends State<EditDetailMenuPage> {
                 border: Border(right: BorderSide(color: _brown, width: 1)),
               ),
               alignment: Alignment.center,
-              child: const Text('Rp',
-                  style: TextStyle(
-                      fontSize: 16, fontWeight: FontWeight.w600, color: _brown)),
+              child: Text('Rp',
+                  style: ks(16, w: FontWeight.w600, c: _brown)),
             ),
             Expanded(
               child: TextField(
                 controller: _priceCtrl,
                 keyboardType: TextInputType.number,
                 inputFormatters: [_ThousandFormatter()],
-                style: const TextStyle(
-                    fontSize: 15, fontWeight: FontWeight.w700, color: _textDark),
+                style: ks(15, w: FontWeight.w700, c: _textDark),
                 decoration: const InputDecoration(
                   border: InputBorder.none,
                   contentPadding: EdgeInsets.symmetric(horizontal: 17),
@@ -495,7 +462,7 @@ class _EditDetailMenuPageState extends State<EditDetailMenuPage> {
       child: InkWell(
         onTap: _confirmDelete,
         borderRadius: BorderRadius.circular(6),
-        child: const Padding(
+        child: Padding(
           padding: EdgeInsets.symmetric(horizontal: 10, vertical: 6),
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -503,8 +470,7 @@ class _EditDetailMenuPageState extends State<EditDetailMenuPage> {
               Icon(Icons.delete_outline, size: 18, color: _red),
               SizedBox(width: 6),
               Text('Hapus menu',
-                  style: TextStyle(
-                      fontSize: 13, fontWeight: FontWeight.w700, color: _red)),
+                  style: ks(13, w: FontWeight.w700, c: _red)),
             ],
           ),
         ),
@@ -519,7 +485,7 @@ class _EditDetailMenuPageState extends State<EditDetailMenuPage> {
       child: InkWell(
         borderRadius: BorderRadius.circular(6),
         onTap: _busy ? null : _openRecipe,
-        child: const SizedBox(
+        child: SizedBox(
           height: 50,
           child: Padding(
             padding: EdgeInsets.symmetric(horizontal: 18),
@@ -527,8 +493,7 @@ class _EditDetailMenuPageState extends State<EditDetailMenuPage> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text('Atur Rincian Resep & Bahan',
-                    style: TextStyle(
-                        fontSize: 15, fontWeight: FontWeight.w600, color: _brown)),
+                    style: ks(15, w: FontWeight.w600, c: _brown)),
                 Icon(Icons.chevron_right, size: 20, color: _textDark),
               ],
             ),
@@ -562,14 +527,14 @@ class _EditDetailMenuPageState extends State<EditDetailMenuPage> {
                 height: 22,
                 child: CircularProgressIndicator(
                     strokeWidth: 2.5, color: Colors.white))
-                : const Row(
+                : Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Icon(Icons.check_circle_outline, size: 20),
                 SizedBox(width: 8),
                 Text('Simpan Perubahan',
                     style:
-                    TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+                    ks(15, w: FontWeight.w700)),
               ],
             ),
           ),

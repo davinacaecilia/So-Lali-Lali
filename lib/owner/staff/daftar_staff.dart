@@ -1,3 +1,5 @@
+import '../../kitchen/kitchen_chrome.dart' show KP, KT, KitchenTopBar, kCardDecoration;
+import '../../kasir/kasir_theme.dart' show ks;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -22,7 +24,7 @@ OutlineInputBorder _border() => OutlineInputBorder(
     );
 
 TextStyle _t(double s, FontWeight w, Color c, {double? h}) =>
-    TextStyle(fontFamily: kFont, fontSize: s, fontWeight: w, color: c, height: h);
+    ks(s, w: w, c: c, h: h);
 
 // ============================ PAGE ============================
 class DaftarStaffPage extends StatefulWidget {
@@ -109,55 +111,58 @@ class _DaftarStaffPageState extends State<DaftarStaffPage> {
         .toList();
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: KP.bg,
       body: Column(
         children: [
           const DashboardHeader(),
           Padding(
             padding: const EdgeInsets.fromLTRB(25, 22, 25, 16),
-            child: TextField(
-              onChanged: (v) => setState(() => _q = v),
-              style: _t(14, FontWeight.w400, AppColors.textDark),
-              decoration: InputDecoration(
-                hintText: 'Cari staff',
-                hintStyle: _t(14, FontWeight.w400, AppColors.fieldHint),
-                prefixIcon: const Icon(Icons.search, size: 20, color: AppColors.mutedIcon),
-                filled: true,
-                fillColor: AppColors.fieldBg,
-                contentPadding: EdgeInsets.zero,
-                enabledBorder: _border(),
-                focusedBorder: _border(),
+            child: Container(
+              height: 52,
+              decoration: kCardDecoration(),
+              child: TextField(
+                onChanged: (v) => setState(() => _q = v),
+                style: _t(14, FontWeight.w400, KP.ink),
+                decoration: InputDecoration(
+                  isCollapsed: true,
+                  border: InputBorder.none,
+                  hintText: 'Cari staff',
+                  hintStyle: _t(14, FontWeight.w400, KP.inkSoft),
+                  prefixIcon: const Icon(Icons.search, color: KP.navy, size: 24),
+                  contentPadding: const EdgeInsets.symmetric(vertical: 15),
+                ),
               ),
             ),
           ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 25),
-            child: Row(children: [
-              for (int i = 0; i < kStaffRoles.length; i++) ...[
-                if (i > 0) const SizedBox(width: 8),
-                Expanded(
-                  child: GestureDetector(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(children: [
+                for (int i = 0; i < kStaffRoles.length; i++) ...[
+                  if (i > 0) const SizedBox(width: 8),
+                  GestureDetector(
                     onTap: () => setState(() => _role = i),
                     child: Container(
                       height: 40,
+                      padding: const EdgeInsets.symmetric(horizontal: 20),
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
                         color: i == _role ? AppColors.barDark : AppColors.filterRowBg,
                         borderRadius: BorderRadius.circular(10),
                       ),
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(kStaffRoles[i].label,
-                            style: _t(14, FontWeight.w600,
-                                i == _role ? Colors.white : AppColors.sectionTitle)),
-                      ),
+                      child: Text(kStaffRoles[i].label,
+                          maxLines: 1,
+                          softWrap: false,
+                          style: _t(14, FontWeight.w600,
+                              i == _role ? Colors.white : KP.brown)),
                     ),
                   ),
-                ),
-              ],
-            ]),
+                ],
+              ]),
+            ),
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 16),
           Expanded(child: _buildBody(list)),
         ],
       ),
@@ -166,7 +171,7 @@ class _DaftarStaffPageState extends State<DaftarStaffPage> {
         height: 54,
         child: FloatingActionButton(
           onPressed: _tambah,
-          backgroundColor: AppColors.orangeAccent,
+          backgroundColor: KP.orange,
           elevation: 3,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
           child: const Icon(Icons.add, color: Colors.white, size: 26),
@@ -178,7 +183,7 @@ class _DaftarStaffPageState extends State<DaftarStaffPage> {
 
   Widget _buildBody(List<StaffData> list) {
     if (_loading) {
-      return const Center(child: CircularProgressIndicator(color: AppColors.orangeAccent));
+      return const Center(child: CircularProgressIndicator(color: KP.orange));
     }
     if (_error != null) {
       return Center(child: Text(_error!, style: _t(14, FontWeight.w400, AppColors.mutedText)));
@@ -190,8 +195,7 @@ class _DaftarStaffPageState extends State<DaftarStaffPage> {
     }
     return ListView.separated(
       padding: const EdgeInsets.only(bottom: 90),
-      separatorBuilder: (_, __) =>
-          const Divider(height: 1, thickness: 1, color: AppColors.navDivider),
+      separatorBuilder: (_, __) => const SizedBox.shrink(),
       itemCount: list.length,
       itemBuilder: (_, i) =>
           _StaffTile(staff: list[i], onSwipe: () => _konfirmasi(list[i])),
@@ -215,7 +219,11 @@ class _StaffTile extends StatelessWidget {
       confirmDismiss: (_) => onSwipe(),
       background: const SizedBox.shrink(),
       secondaryBackground: Container(
-        color: aktif ? const Color(0xFFD32F2F) : const Color(0xFFD8EFD6),
+        margin: const EdgeInsets.fromLTRB(25, 0, 25, 12),
+        decoration: BoxDecoration(
+          color: aktif ? const Color(0xFFD32F2F) : const Color(0xFFD8EFD6),
+          borderRadius: BorderRadius.circular(18),
+        ),
         alignment: Alignment.centerRight,
         padding: const EdgeInsets.only(right: 18),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -227,8 +235,9 @@ class _StaffTile extends StatelessWidget {
         ]),
       ),
       child: Container(
-        color: AppColors.background,
-        padding: const EdgeInsets.fromLTRB(25, 14, 20, 14),
+        margin: const EdgeInsets.fromLTRB(25, 0, 25, 12),
+        padding: const EdgeInsets.all(12),
+        decoration: kCardDecoration(),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Container(
             width: 48,
@@ -240,7 +249,7 @@ class _StaffTile extends StatelessWidget {
           const SizedBox(width: 12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(staff.name, style: _t(17, FontWeight.w600, AppColors.textDark)),
+              Text(staff.name, style: _t(17, FontWeight.w600, KP.ink)),
               const SizedBox(height: 2),
               Text(staff.email, style: _t(13.5, FontWeight.w400, AppColors.neutralText)),
               const SizedBox(height: 4),
@@ -273,7 +282,7 @@ class _StatusDialog extends StatelessWidget {
   Widget build(BuildContext context) {
     final Color main = aktifkan ? const Color(0xFF2E7D32) : const Color(0xFFD32F2F);
     final Color soft = aktifkan ? const Color(0xFFD8EFD6) : const Color(0xFFFFDDDD);
-    final base = _t(11, FontWeight.w400, AppColors.brownDark, h: 1.4);
+    final base = _t(11, FontWeight.w400, KP.brown, h: 1.4);
     return Dialog(
       backgroundColor: Colors.white,
       surfaceTintColor: Colors.transparent,
@@ -291,12 +300,12 @@ class _StatusDialog extends StatelessWidget {
           const SizedBox(height: 14),
           Text.rich(
             TextSpan(
-              style: _t(16, FontWeight.w700, AppColors.textDark, h: 1.35),
+              style: _t(16, FontWeight.w700, KP.ink, h: 1.35),
               children: [
                 TextSpan(text: aktifkan ? 'Aktifkan Akun\n' : 'Nonaktifkan Akun\n'),
                 TextSpan(
                     text: nama.replaceAll(' ', ''),
-                    style: _t(16, FontWeight.w700, AppColors.orangeAccent, h: 1.35)),
+                    style: _t(16, FontWeight.w700, KP.orange, h: 1.35)),
                 const TextSpan(text: '?'),
               ],
             ),
@@ -310,7 +319,7 @@ class _StatusDialog extends StatelessWidget {
                     const TextSpan(text: 'Akun yang tidak aktif '),
                     TextSpan(
                         text: 'tidak akan bisa masuk',
-                        style: _t(11, FontWeight.w700, AppColors.brownDark, h: 1.4)),
+                        style: _t(11, FontWeight.w700, KP.brown, h: 1.4)),
                     const TextSpan(
                         text: ' kedalam aplikasi.\n\nAnda masih bisa mengubah\npengaturan ini kemudian.'),
                   ]),
@@ -345,10 +354,10 @@ class _Btn extends StatelessWidget {
           decoration: BoxDecoration(
             color: fill ?? Colors.white,
             borderRadius: BorderRadius.circular(6),
-            border: fill == null ? Border.all(color: AppColors.brownDark) : null,
+            border: fill == null ? Border.all(color: KP.brown) : null,
           ),
           child: Text(label,
-              style: _t(12, FontWeight.w600, fill == null ? AppColors.brownDark : Colors.white)),
+              style: _t(12, FontWeight.w600, fill == null ? KP.brown : Colors.white)),
         ),
       );
 }

@@ -1,3 +1,5 @@
+import '../../kitchen/kitchen_chrome.dart' show KP, KT, KitchenTopBar, kCardDecoration;
+import '../../kasir/kasir_theme.dart' show ks;
 import 'package:flutter/material.dart';
 
 import '../../kitchen/kitchen_model.dart' show RestockRequest, RestockStatus;
@@ -9,7 +11,7 @@ import '../../services/transaction_service.dart' show TrxStatus;
 import '../partials/colors.dart';
 
 TextStyle ak(double s, FontWeight w, Color c, {double? h}) =>
-    TextStyle(fontFamily: kFont, fontSize: s * 1.1, fontWeight: w, color: c, height: h);
+    ks(s * 1.1, w: w, c: c, h: h);
 
 // ============================ STATUS & MODEL (DUMMY) ============================
 enum AkStatus { selesai, diproses, menunggu, ditolak, dibatalkan, sebagian, tumpah, rusak, expired }
@@ -190,25 +192,7 @@ class AkTopBar extends StatelessWidget {
   const AkTopBar(this.title, {super.key});
 
   @override
-  Widget build(BuildContext context) => Container(
-    decoration: const BoxDecoration(
-      color: AppColors.headerBg,
-      boxShadow: [BoxShadow(color: AppColors.overlayShadow, blurRadius: 6, offset: Offset(0, 2))],
-    ),
-    padding: EdgeInsets.only(
-        top: MediaQuery.of(context).padding.top + 14, bottom: 14, left: 20, right: 20),
-    child: Row(children: [
-      GestureDetector(
-        onTap: () => Navigator.maybePop(context),
-        behavior: HitTestBehavior.opaque,
-        child: const Icon(Icons.arrow_back, size: 24, color: AppColors.textDark),
-      ),
-      Expanded(
-          child: Text(title,
-              textAlign: TextAlign.center, style: ak(17, FontWeight.w700, AppColors.textDark))),
-      const SizedBox(width: 24),
-    ]),
-  );
+  Widget build(BuildContext context) => KitchenTopBar(title: title);
 }
 
 class AkBadge extends StatelessWidget {
@@ -241,7 +225,7 @@ class AkButton extends StatelessWidget {
       onPressed: onTap,
       style: ElevatedButton.styleFrom(
         elevation: 0,
-        backgroundColor: danger ? Colors.white : AppColors.orangeAccent,
+        backgroundColor: danger ? Colors.white : KP.orange,
         foregroundColor: danger ? AppColors.red : Colors.white,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(8),
@@ -318,11 +302,7 @@ Widget akTitle(String t) => Container(
   child: Text(t, style: ak(16, FontWeight.w700, AppColors.sectionText)),
 );
 
-BoxDecoration akCard({Color color = Colors.white}) => BoxDecoration(
-  color: color,
-  borderRadius: BorderRadius.circular(10),
-  border: Border.all(color: AppColors.cardBorder),
-);
+BoxDecoration akCard({Color color = Colors.white}) => kCardDecoration(color: color);
 
 // ============================ DIALOG SETUJU / TOLAK ============================
 Future<String?> _dialog(BuildContext c,
@@ -412,15 +392,15 @@ class _AkDialogState extends State<_AkDialog> {
                 color: t ? AppColors.deleteIconBg : AppColors.iconBox,
                 borderRadius: BorderRadius.circular(10)),
             child: Icon(t ? Icons.close : Icons.help_outline_rounded,
-                size: 28, color: t ? AppColors.red : AppColors.orangeAccent),
+                size: 28, color: t ? AppColors.red : KP.orange),
           ),
           const SizedBox(height: 14),
           Text.rich(
-            TextSpan(style: ak(17, FontWeight.w700, AppColors.textDark, h: 1.35), children: [
+            TextSpan(style: ak(17, FontWeight.w700, KP.ink, h: 1.35), children: [
               TextSpan(text: widget.prefix),
               TextSpan(
                   text: widget.highlight,
-                  style: ak(17, FontWeight.w700, AppColors.orangeAccent, h: 1.35)),
+                  style: ak(17, FontWeight.w700, KP.orange, h: 1.35)),
               const TextSpan(text: '?'),
             ]),
             textAlign: TextAlign.center,
@@ -432,7 +412,7 @@ class _AkDialogState extends State<_AkDialog> {
           if (t) ...[
             const SizedBox(height: 14),
             Row(children: [
-              Expanded(child: Text('Alasan', style: ak(14, FontWeight.w700, AppColors.textDark))),
+              Expanded(child: Text('Alasan', style: ak(14, FontWeight.w700, KP.ink))),
               Text('*Wajib', style: ak(12, FontWeight.w600, AppColors.red)),
             ]),
             const SizedBox(height: 6),
@@ -440,13 +420,13 @@ class _AkDialogState extends State<_AkDialog> {
               controller: _c,
               maxLines: 3,
               onChanged: (_) => setState(() => _err = false),
-              style: ak(14, FontWeight.w400, AppColors.textDark),
+              style: ak(14, FontWeight.w400, KP.ink),
               decoration: InputDecoration(
                 hintText: 'Berikan alasan penolakan',
                 hintStyle: ak(13.5, FontWeight.w400, AppColors.mutedText),
                 contentPadding: const EdgeInsets.all(12),
-                enabledBorder: _b(AppColors.brown),
-                focusedBorder: _b(AppColors.brown, 1.6),
+                enabledBorder: _b(KP.brown),
+                focusedBorder: _b(KP.brown, 1.6),
               ),
             ),
             if (_err)
@@ -463,7 +443,7 @@ class _AkDialogState extends State<_AkDialog> {
                 child: _Btn(t ? 'Kembali' : 'Batal', null, () => Navigator.pop(context))),
             const SizedBox(width: 10),
             Expanded(
-              child: _Btn(t ? 'Tolak' : 'Setuju', t ? AppColors.red : AppColors.orangeAccent, () {
+              child: _Btn(t ? 'Tolak' : 'Setuju', t ? AppColors.red : KP.orange, () {
                 if (t && _c.text.trim().isEmpty) {
                   setState(() => _err = true);
                   return;
@@ -497,10 +477,10 @@ class _Btn extends StatelessWidget {
       decoration: BoxDecoration(
         color: fill ?? Colors.white,
         borderRadius: BorderRadius.circular(8),
-        border: fill == null ? Border.all(color: AppColors.brownDark) : null,
+        border: fill == null ? Border.all(color: KP.brown) : null,
       ),
       child: Text(label,
-          style: ak(14.5, FontWeight.w700, fill == null ? AppColors.brownDark : Colors.white)),
+          style: ak(14.5, FontWeight.w700, fill == null ? KP.brown : Colors.white)),
     ),
   );
 }

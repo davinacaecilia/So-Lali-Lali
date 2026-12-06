@@ -1,3 +1,5 @@
+import '../../kitchen/kitchen_chrome.dart' show KP, KT, KitchenTopBar, kCardDecoration;
+import '../../kasir/kasir_theme.dart' show ks;
 import 'package:flutter/material.dart';
 
 import '../partials/bottom_nav.dart';
@@ -172,14 +174,14 @@ class _AktivitasPageState extends State<AktivitasPage> {
     final opYears = [for (var y = nowYear; y >= nowYear - 2; y--) '$y'];
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: KP.bg,
       body: Column(children: [
         const DashboardHeader(),
         Expanded(
           child: ListView(
             padding: const EdgeInsets.fromLTRB(25, 22, 25, 24),
             children: [
-              Text('Aktivitas', style: ak(20, FontWeight.w700, AppColors.sectionTitle)),
+              Text('Aktivitas', style: ak(20, FontWeight.w700, KP.brown)),
               const SizedBox(height: 12),
               Row(children: [
                 Expanded(
@@ -201,13 +203,9 @@ class _AktivitasPageState extends State<AktivitasPage> {
                     child: Container(
                       width: 52,
                       height: 52,
-                      decoration: BoxDecoration(
-                        color: AppColors.fieldBg,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: AppColors.fieldBorder),
-                      ),
+                      decoration: kCardDecoration(),
                       child: Icon(Icons.tune_rounded,
-                          color: _filter.kosong ? AppColors.brown : AppColors.orangeAccent),
+                          color: _filter.kosong ? KP.brown : KP.orange),
                     ),
                   ),
                 ],
@@ -234,30 +232,31 @@ class _AktivitasPageState extends State<AktivitasPage> {
               ],
               if (_t == 4) ...[
                 const SizedBox(height: 12),
-                Row(children: [
-                  for (int i = 0; i < 3; i++) ...[
-                    if (i > 0) const SizedBox(width: 8),
-                    Expanded(
-                      child: GestureDetector(
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(children: [
+                    for (int i = 0; i < 3; i++) ...[
+                      if (i > 0) const SizedBox(width: 8),
+                      GestureDetector(
                         onTap: () => setState(() => _terimaChip = i),
                         child: Container(
                           height: 40,
+                          padding: const EdgeInsets.symmetric(horizontal: 20),
                           alignment: Alignment.center,
                           decoration: BoxDecoration(
                             color: i == _terimaChip ? AppColors.barDark : AppColors.filterRowBg,
                             borderRadius: BorderRadius.circular(10),
                           ),
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text(['Semua', 'Diterima Sebagian', 'Selesai'][i],
-                                style: ak(14, FontWeight.w600,
-                                    i == _terimaChip ? Colors.white : AppColors.sectionTitle)),
-                          ),
+                          child: Text(['Semua', 'Diterima Sebagian', 'Selesai'][i],
+                              maxLines: 1,
+                              softWrap: false,
+                              style: ak(14, FontWeight.w600,
+                                  i == _terimaChip ? Colors.white : KP.brown)),
                         ),
                       ),
-                    ),
-                  ],
-                ]),
+                    ],
+                  ]),
+                ),
               ],
               const SizedBox(height: 16),
               if (_hasPending &&
@@ -272,7 +271,7 @@ class _AktivitasPageState extends State<AktivitasPage> {
                 ),
               if (!(_t == 3 && list.isNotEmpty)) ...[
                 Text(_t == 2 ? 'Riwayat Opname' : 'Hari Ini',
-                    style: ak(17, FontWeight.w700, AppColors.textDark)),
+                    style: ak(17, FontWeight.w700, KP.ink)),
                 const SizedBox(height: 10),
               ],
               if (list.isEmpty)
@@ -284,7 +283,7 @@ class _AktivitasPageState extends State<AktivitasPage> {
                 // Transaksi dikelompokkan per hari ("Hari Ini", "28 Nov 2026", ...).
                 if (_t == 3 && (i == 0 || _hariLabel(list[i]) != _hariLabel(list[i - 1]))) ...[
                   if (i > 0) const SizedBox(height: 12),
-                  Text(_hariLabel(list[i]), style: ak(17, FontWeight.w700, AppColors.textDark)),
+                  Text(_hariLabel(list[i]), style: ak(17, FontWeight.w700, KP.ink)),
                   const SizedBox(height: 10),
                 ],
                 _Card(type: _t, item: list[i]),
@@ -326,17 +325,13 @@ class _Drop extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     height: 52,
     padding: const EdgeInsets.symmetric(horizontal: 16),
-    decoration: BoxDecoration(
-      color: AppColors.fieldBg,
-      borderRadius: BorderRadius.circular(12),
-      border: Border.all(color: AppColors.fieldBorder),
-    ),
+    decoration: kCardDecoration(),
     child: DropdownButtonHideUnderline(
       child: DropdownButton<String>(
         value: value,
         isExpanded: true,
-        icon: const Icon(Icons.keyboard_arrow_down, color: AppColors.brown),
-        style: ak(14.5, FontWeight.w500, AppColors.textDark),
+        icon: const Icon(Icons.keyboard_arrow_down, color: KP.brown),
+        style: ak(14.5, FontWeight.w500, KP.ink),
         dropdownColor: Colors.white,
         items: [for (final i in items) DropdownMenuItem(value: i, child: Text(i))],
         onChanged: (v) => onChanged?.call(v ?? value),
@@ -462,7 +457,7 @@ class _Card extends StatelessWidget {
       borderRadius: BorderRadius.circular(10),
       child: Container(
         padding: const EdgeInsets.all(14),
-        decoration: akCard(),
+        decoration: kCardDecoration(),
         child: Column(children: [
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             if (waste) ...[
@@ -502,9 +497,9 @@ class _Card extends StatelessWidget {
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(item.code,
-                    style: ak(waste ? 15 : 16, FontWeight.w700, waste ? AppColors.textDark : AppColors.warmSubtitle)),
+                    style: ak(waste ? 15 : 16, FontWeight.w700, waste ? KP.ink : AppColors.warmSubtitle)),
                 if (item.l1.isNotEmpty)
-                  Text(item.l1, style: ak(13.5, FontWeight.w600, AppColors.textDark)),
+                  Text(item.l1, style: ak(13.5, FontWeight.w600, KP.ink)),
                 if (item.l2.isNotEmpty)
                   Text(item.l2, style: ak(12, FontWeight.w400, AppColors.neutralText)),
               ]),
@@ -565,7 +560,7 @@ class AkApproveRow extends StatelessWidget {
             const SizedBox(width: 6),
             AkBadge(item.status),
           ]),
-          Text(item.l1, style: ak(13.5, FontWeight.w600, AppColors.textDark)),
+          Text(item.l1, style: ak(13.5, FontWeight.w600, KP.ink)),
           Text(item.l2, style: ak(12, FontWeight.w400, AppColors.neutralText)),
         ]),
       ),
@@ -661,9 +656,9 @@ class _FilterSheetState extends State<_FilterSheet> {
             primary: Color(0xFFE59E2C),
             onPrimary: Colors.white,
             secondary: Color(0xFFF3D58D),
-            onSecondary: AppColors.brownDark,
+            onSecondary: KP.brown,
             surface: Colors.white,
-            onSurface: AppColors.brownDark,
+            onSurface: KP.brown,
           ),
           datePickerTheme: const DatePickerThemeData(rangeSelectionBackgroundColor: Color(0xFFF3D58D)),
         ),
@@ -692,7 +687,7 @@ class _FilterSheetState extends State<_FilterSheet> {
           Row(children: [
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(_waste ? 'Filter Waste' : 'Filter Aktivitas', style: ak(20, FontWeight.w700, AppColors.textDark)),
+                Text(_waste ? 'Filter Waste' : 'Filter Aktivitas', style: ak(20, FontWeight.w700, KP.ink)),
                 Text(_waste ? 'Pilih kategori bahan dan jenis waste' : 'Pilih kategori untuk menyaring aktivitas',
                     style: ak(12.5, FontWeight.w400, AppColors.neutralText)),
               ]),
@@ -703,7 +698,7 @@ class _FilterSheetState extends State<_FilterSheet> {
               child: Container(
                 width: 44, height: 44,
                 decoration: BoxDecoration(color: AppColors.buttonBg, borderRadius: BorderRadius.circular(12)),
-                child: const Icon(Icons.close_rounded, color: AppColors.brown),
+                child: const Icon(Icons.close_rounded, color: KP.brown),
               ),
             ),
           ]),
@@ -721,15 +716,15 @@ class _FilterSheetState extends State<_FilterSheet> {
                   ),
                   child: Row(children: [
                     Icon(i == _cat ? Icons.radio_button_checked : Icons.radio_button_unchecked,
-                        size: 20, color: i == _cat ? AppColors.orangeAccent : AppColors.sheetRadioOff),
+                        size: 20, color: i == _cat ? KP.orange : AppColors.sheetRadioOff),
                     const SizedBox(width: 10),
-                    Text(cats[i], style: ak(14, FontWeight.w500, AppColors.textDark)),
+                    Text(cats[i], style: ak(14, FontWeight.w500, KP.ink)),
                   ]),
                 ),
               ),
           ],
           const SizedBox(height: 14),
-          Text('Waktu', style: ak(14, FontWeight.w700, AppColors.sectionTitle)),
+          Text('Waktu', style: ak(14, FontWeight.w700, KP.brown)),
           const SizedBox(height: 8),
           InkWell(
             onTap: _pickRange,
@@ -739,26 +734,26 @@ class _FilterSheetState extends State<_FilterSheet> {
               padding: const EdgeInsets.symmetric(horizontal: 14),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: AppColors.brown),
+                border: Border.all(color: KP.brown),
               ),
               child: Row(children: [
                 Container(
                   width: 20, height: 20,
                   decoration: BoxDecoration(
-                      border: Border.all(color: AppColors.brownDark, width: 1.8),
+                      border: Border.all(color: KP.brown, width: 1.8),
                       borderRadius: BorderRadius.circular(4)),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(_range == null ? 'Pilih Tanggal' : '${_d(_range!.start)} - ${_d(_range!.end)}',
-                      style: ak(14, FontWeight.w400, AppColors.brownDark)),
+                      style: ak(14, FontWeight.w400, KP.brown)),
                 ),
-                const Icon(Icons.keyboard_arrow_down_rounded, color: AppColors.sectionTitle),
+                const Icon(Icons.keyboard_arrow_down_rounded, color: KP.brown),
               ]),
             ),
           ),
           const SizedBox(height: 16),
-          Text(_waste ? 'Keterangan Waste' : 'Status', style: ak(14, FontWeight.w700, AppColors.sectionTitle)),
+          Text(_waste ? 'Keterangan Waste' : 'Status', style: ak(14, FontWeight.w700, KP.brown)),
           const SizedBox(height: 8),
           Wrap(spacing: 8, runSpacing: 8, children: [
             for (final o in _opts)
@@ -767,11 +762,11 @@ class _FilterSheetState extends State<_FilterSheet> {
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
                   decoration: BoxDecoration(
-                    color: _sel.contains(o) ? AppColors.orangeAccent : AppColors.filterRowBg,
+                    color: _sel.contains(o) ? KP.orange : AppColors.filterRowBg,
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Text(o,
-                      style: ak(12.5, FontWeight.w600, _sel.contains(o) ? Colors.white : AppColors.sectionTitle)),
+                      style: ak(12.5, FontWeight.w600, _sel.contains(o) ? Colors.white : KP.brown)),
                 ),
               ),
           ]),
@@ -786,8 +781,8 @@ class _FilterSheetState extends State<_FilterSheet> {
                     _range = null;
                     _cat = 0;
                   }),
-                  icon: const Icon(Icons.refresh, size: 18, color: AppColors.brownDark),
-                  label: Text('Reset', style: ak(15, FontWeight.w700, AppColors.brownDark)),
+                  icon: const Icon(Icons.refresh, size: 18, color: KP.brown),
+                  label: Text('Reset', style: ak(15, FontWeight.w700, KP.brown)),
                   style: ElevatedButton.styleFrom(
                     elevation: 0,
                     backgroundColor: AppColors.buttonBg,
@@ -809,7 +804,7 @@ class _FilterSheetState extends State<_FilterSheet> {
                   label: Text('Terapkan Filter', style: ak(15, FontWeight.w700, Colors.white)),
                   style: ElevatedButton.styleFrom(
                     elevation: 2,
-                    backgroundColor: AppColors.orangeAccent,
+                    backgroundColor: KP.orange,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                   ),
                 ),

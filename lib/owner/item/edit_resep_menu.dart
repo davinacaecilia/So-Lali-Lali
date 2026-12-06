@@ -1,3 +1,5 @@
+import '../../kitchen/kitchen_chrome.dart' show KP, KT, KitchenTopBar, KitchenSearchRow, kCardDecoration;
+import '../../kasir/kasir_theme.dart' show ks;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -50,9 +52,9 @@ class _RecipeRowData {
 }
 
 class _EditResepMenuPageState extends State<EditResepMenuPage> {
-  static const _headerBg = Color(0xFFFBF7EE);
-  static const _textDark = Color(0xFF1E1408);
-  static const _brown = Color(0xFF8A4B14);
+  static const _headerBg = Color(0xFFFFFAF0);
+  static const _textDark = Color(0xFF2B2A28);
+  static const _brown = Color(0xFF8B3B08);
   static const _label = Color(0xFFA0471A);
   static const _beige = Color(0xFFF3E8D6);
   static const _orange = Color(0xFFE59E2C);
@@ -203,7 +205,7 @@ class _EditResepMenuPageState extends State<EditResepMenuPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: KP.bg,
       body: Column(
         children: [
           _buildHeader(context),
@@ -235,37 +237,9 @@ class _EditResepMenuPageState extends State<EditResepMenuPage> {
   }
 
   Widget _buildHeader(BuildContext context) {
-    return Container(
-      decoration: const BoxDecoration(
-        color: _headerBg,
-        boxShadow: [
-          BoxShadow(color: Color(0x1A000000), blurRadius: 4, offset: Offset(0, 2)),
-        ],
-      ),
-      child: SafeArea(
-        bottom: false,
-        child: SizedBox(
-          height: 70,
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              Align(
-                alignment: Alignment.centerLeft,
-                child: Padding(
-                  padding: const EdgeInsets.only(left: 14),
-                  child: IconButton(
-                    onPressed: _busy ? null : () => Navigator.pop(context),
-                    icon: const Icon(Icons.arrow_back, size: 22, color: _textDark),
-                  ),
-                ),
-              ),
-              const Text('Edit Informasi Menu',
-                  style: TextStyle(
-                      fontSize: 16, fontWeight: FontWeight.w600, color: _textDark)),
-            ],
-          ),
-        ),
-      ),
+    return KitchenTopBar(
+      title: 'Edit Informasi Menu',
+      onBack: () => _busy ? null : () => Navigator.pop(context),
     );
   }
 
@@ -309,14 +283,10 @@ class _EditResepMenuPageState extends State<EditResepMenuPage> {
                 Text(m.name,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                        color: _textDark,
-                        height: 1.2)),
+                    style: ks(15, w: FontWeight.w700, c: _textDark, h: 1.2)),
                 const SizedBox(height: 2),
                 Text(m.category,
-                    style: const TextStyle(fontSize: 11, color: _grey)),
+                    style: ks(11, c: _grey)),
               ],
             ),
           ),
@@ -326,8 +296,7 @@ class _EditResepMenuPageState extends State<EditResepMenuPage> {
             decoration: BoxDecoration(
                 color: _priceChip, borderRadius: BorderRadius.circular(8)),
             child: Text(_fmtRupiah(m.price),
-                style: const TextStyle(
-                    fontSize: 15, fontWeight: FontWeight.w700, color: _brown)),
+                style: ks(15, w: FontWeight.w700, c: _brown)),
           ),
         ],
       ),
@@ -335,7 +304,7 @@ class _EditResepMenuPageState extends State<EditResepMenuPage> {
   }
 
   Widget _buildRecipeTitle() {
-    return const Row(
+    return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
@@ -343,15 +312,13 @@ class _EditResepMenuPageState extends State<EditResepMenuPage> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text('Rincian Resep',
-                style: TextStyle(
-                    fontSize: 13, fontWeight: FontWeight.w700, color: _textDark)),
+                style: ks(13, w: FontWeight.w700, c: _textDark)),
             Text('Takaran untuk satu porsi',
-                style: TextStyle(fontSize: 12.5, color: _label)),
+                style: ks(12.5, c: _label)),
           ],
         ),
         Text('*Wajib',
-            style: TextStyle(
-                fontSize: 12, fontWeight: FontWeight.w600, color: _label)),
+            style: ks(12, w: FontWeight.w600, c: _label)),
       ],
     );
   }
@@ -378,7 +345,7 @@ class _EditResepMenuPageState extends State<EditResepMenuPage> {
                       child: TextField(
                         controller: r.name,
                         readOnly: true, // nama dipilih dari pop up
-                        style: const TextStyle(fontSize: 15, color: _textDark),
+                        style: ks(15, c: _textDark),
                         decoration: const InputDecoration(
                           hintText: 'Nama bahan',
                           border: InputBorder.none,
@@ -406,10 +373,7 @@ class _EditResepMenuPageState extends State<EditResepMenuPage> {
                                 FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
                               ],
                               onChanged: (_) => setState(() {}),
-                              style: const TextStyle(
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w700,
-                                  color: _brown),
+                              style: ks(15, w: FontWeight.w700, c: _brown),
                               decoration: const InputDecoration(
                                 hintText: '0',
                                 border: InputBorder.none,
@@ -418,10 +382,7 @@ class _EditResepMenuPageState extends State<EditResepMenuPage> {
                             ),
                           ),
                           Text(r.unit,
-                              style: const TextStyle(
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w700,
-                                  color: _brown)),
+                              style: ks(15, w: FontWeight.w700, c: _brown)),
                         ],
                       ),
                     ),
@@ -457,7 +418,7 @@ class _EditResepMenuPageState extends State<EditResepMenuPage> {
       child: InkWell(
         borderRadius: BorderRadius.circular(8),
         onTap: _showPilihBahan,
-        child: const SizedBox(
+        child: SizedBox(
           height: 56,
           width: double.infinity,
           child: Row(
@@ -466,8 +427,7 @@ class _EditResepMenuPageState extends State<EditResepMenuPage> {
               Icon(Icons.add_circle_outline, size: 20, color: _textDark),
               SizedBox(width: 8),
               Text('Tambah Bahan',
-                  style: TextStyle(
-                      fontSize: 14, fontWeight: FontWeight.w600, color: _textDark)),
+                  style: ks(14, w: FontWeight.w600, c: _textDark)),
             ],
           ),
         ),
@@ -495,13 +455,10 @@ class _EditResepMenuPageState extends State<EditResepMenuPage> {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text('Bahan dalam resep',
-                        style: TextStyle(fontSize: 13, color: _label)),
+                    Text('Bahan dalam resep',
+                        style: ks(13, c: _label)),
                     Text('${_rows.length} bahan',
-                        style: const TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w700,
-                            color: _textDark)),
+                        style: ks(15, w: FontWeight.w700, c: _textDark)),
                   ],
                 ),
               ),
@@ -525,14 +482,13 @@ class _EditResepMenuPageState extends State<EditResepMenuPage> {
                       height: 22,
                       child: CircularProgressIndicator(
                           strokeWidth: 2.5, color: Colors.white))
-                      : const Row(
+                      : Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       Icon(Icons.check_circle_outline, size: 20),
                       SizedBox(width: 8),
                       Text('Simpan Perubahan',
-                          style: TextStyle(
-                              fontSize: 15, fontWeight: FontWeight.w700)),
+                          style: ks(15, w: FontWeight.w700)),
                     ],
                   ),
                 ),

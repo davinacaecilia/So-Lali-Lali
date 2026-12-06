@@ -1,3 +1,5 @@
+import '../../kitchen/kitchen_chrome.dart' show KP, KT, KitchenTopBar, KitchenSearchRow, kCardDecoration;
+import '../../kasir/kasir_theme.dart' show ks;
 import 'package:flutter/material.dart';
 
 import '../../constants/ingredient_options.dart' show cloudinaryResize;
@@ -25,11 +27,11 @@ class _InformasiMenuPageState extends State<InformasiMenuPage> {
   late MenuModel menu = widget.menu;
 
   // ---------- Warna (disesuaikan dengan desain) ----------
-  static const _headerBg = Color(0xFFFBF7EE);
+  static const _headerBg = Color(0xFFFFFAF0);
   static const _navy = Color(0xFF2D3E6B);
-  static const _textDark = Color(0xFF1E1408);
+  static const _textDark = Color(0xFF2B2A28);
   static const _label = Color(0xFFA0471A);
-  static const _brown = Color(0xFF8A4B14);
+  static const _brown = Color(0xFF8B3B08);
   static const _beige = Color(0xFFF3E8D6);
   static const _divider = Color(0xFFEBDDC3);
   static const _rowDivider = Color(0xFFF0EBE2);
@@ -110,7 +112,7 @@ class _InformasiMenuPageState extends State<InformasiMenuPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: KP.bg,
       body: Column(
         children: [
           _buildHeader(context),
@@ -124,17 +126,12 @@ class _InformasiMenuPageState extends State<InformasiMenuPage> {
                   const SizedBox(height: 14),
                   Text(
                     menu.name,
-                    style: const TextStyle(
-                      fontSize: 24,
-                      fontWeight: FontWeight.w700,
-                      color: _textDark,
-                      height: 1.2,
-                    ),
+                    style: ks(24, w: FontWeight.w700, c: _textDark, h: 1.2),
                   ),
                   const SizedBox(height: 2),
                   Text(
                     'ID: ${menu.id}',
-                    style: const TextStyle(fontSize: 11, color: _grey),
+                    style: ks(11, c: _grey),
                   ),
                   const SizedBox(height: 28),
 
@@ -159,50 +156,9 @@ class _InformasiMenuPageState extends State<InformasiMenuPage> {
 
   // ---------- Header ----------
   Widget _buildHeader(BuildContext context) {
-    return Container(
-      decoration: const BoxDecoration(
-        color: _headerBg,
-        boxShadow: [
-          BoxShadow(
-            color: Color(0x1A000000),
-            blurRadius: 4,
-            offset: Offset(0, 2),
-          ),
-        ],
-      ),
-      child: SafeArea(
-        bottom: false,
-        child: SizedBox(
-          height: 70,
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              Align(
-                alignment: Alignment.centerLeft,
-                child: Padding(
-                  padding: const EdgeInsets.only(left: 14),
-                  child: IconButton(
-                    onPressed: () => Navigator.pop(context, menu),
-                    icon: const Icon(
-                      Icons.arrow_back,
-                      size: 22,
-                      color: _textDark,
-                    ),
-                  ),
-                ),
-              ),
-              const Text(
-                'Informasi Menu',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
-                  color: _textDark,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
+    return KitchenTopBar(
+      title: 'Informasi Menu',
+      onBack: () => Navigator.pop(context, menu),
     );
   }
 
@@ -246,11 +202,7 @@ class _InformasiMenuPageState extends State<InformasiMenuPage> {
           children: [
             Text(
               title,
-              style: const TextStyle(
-                fontSize: 19,
-                fontWeight: FontWeight.w700,
-                color: _navy,
-              ),
+              style: ks(19, w: FontWeight.w700, c: _navy),
             ),
             InkWell(
               onTap: onEdit,
@@ -302,18 +254,14 @@ class _InformasiMenuPageState extends State<InformasiMenuPage> {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(label, style: const TextStyle(fontSize: 13, color: _label)),
+          Text(label, style: ks(13, c: _label)),
           const SizedBox(width: 12),
           Flexible(
             child: Text(
               value,
               textAlign: TextAlign.right,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-                color: _textDark,
-              ),
+              style: ks(13, w: FontWeight.w700, c: _textDark),
             ),
           ),
         ],
@@ -332,10 +280,10 @@ class _InformasiMenuPageState extends State<InformasiMenuPage> {
           borderRadius: BorderRadius.circular(8),
           border: Border.all(color: _divider),
         ),
-        child: const Text(
+        child: Text(
           'Belum ada resep untuk menu ini.',
           textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 13.5, color: _grey),
+          style: ks(13.5, c: _grey),
         ),
       );
     }
@@ -371,7 +319,7 @@ class _InformasiMenuPageState extends State<InformasiMenuPage> {
                     r.name,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 15, color: _textDark),
+                    style: ks(15, c: _textDark),
                   ),
                 ),
               ),
@@ -387,11 +335,7 @@ class _InformasiMenuPageState extends State<InformasiMenuPage> {
               padding: const EdgeInsets.only(left: 20),
               child: Text(
                 '${_fmtNum(r.qty)} ${r.unit}',
-                style: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
-                  color: _brown,
-                ),
+                style: ks(15, w: FontWeight.w700, c: _brown),
               ),
             ),
           ],

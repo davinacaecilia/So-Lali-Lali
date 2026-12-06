@@ -1,3 +1,5 @@
+import '../../kitchen/kitchen_chrome.dart' show KP, KT, KitchenTopBar, KitchenSearchRow, kCardDecoration;
+import '../../kasir/kasir_theme.dart' show ks;
 import 'package:flutter/material.dart';
 
 import '../../constants/ingredient_options.dart' show categoryByKey;
@@ -71,7 +73,7 @@ class FilterBahanSheet extends StatefulWidget {
 
 class _FilterBahanSheetState extends State<FilterBahanSheet> {
   // Warna khusus sheet ini (diambil dari desain)
-  static const _orange = AppColors.orangeAccent;
+  static const _orange = KP.orange;
   static const _peach = AppColors.peach;
   static const _rowBg = AppColors.filterRowBg;
   static const _rowBgSelected = AppColors.filterSelectedBg;
@@ -161,23 +163,18 @@ class _FilterBahanSheetState extends State<FilterBahanSheet> {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          const Expanded(
+          Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   'Filter Bahan',
-                  style: TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textDark,
-                    height: 1.2,
-                  ),
+                  style: ks(20, w: FontWeight.w700, c: KP.ink, h: 1.2),
                 ),
                 SizedBox(height: 2),
                 Text(
                   'Pilih kategori dan status stok bahan dapur',
-                  style: TextStyle(fontSize: 12, color: _subtitle),
+                  style: ks(12, c: _subtitle),
                 ),
               ],
             ),
@@ -194,7 +191,7 @@ class _FilterBahanSheetState extends State<FilterBahanSheet> {
               child: const Icon(
                 Icons.close,
                 size: 20,
-                color: AppColors.brownDark,
+                color: KP.brown,
               ),
             ),
           ),
@@ -245,11 +242,7 @@ class _FilterBahanSheetState extends State<FilterBahanSheet> {
                 _categoryLabel(e.key),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: selected ? FontWeight.w700 : FontWeight.w400,
-                  color: AppColors.textDark,
-                ),
+                style: ks(16, w: selected ? FontWeight.w700 : FontWeight.w400, c: KP.ink),
               ),
             ),
             Container(
@@ -260,11 +253,7 @@ class _FilterBahanSheetState extends State<FilterBahanSheet> {
               ),
               child: Text(
                 '${e.value} bahan',
-                style: const TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.brownDark,
-                ),
+                style: ks(11, w: FontWeight.w600, c: KP.brown),
               ),
             ),
           ],
@@ -276,11 +265,7 @@ class _FilterBahanSheetState extends State<FilterBahanSheet> {
   Widget _sectionLabel(String text) {
     return Text(
       text,
-      style: const TextStyle(
-        fontSize: 14,
-        fontWeight: FontWeight.w500,
-        color: _sectionTitle,
-      ),
+      style: ks(14, w: FontWeight.w500, c: _sectionTitle),
     );
   }
 
@@ -291,7 +276,7 @@ class _FilterBahanSheetState extends State<FilterBahanSheet> {
         label: 'Semua',
         value: null,
         bg: _peach,
-        fg: AppColors.textDark,
+        fg: KP.ink,
       ),
       _statusChip(
         label: 'Aman',
@@ -363,11 +348,7 @@ class _FilterBahanSheetState extends State<FilterBahanSheet> {
               ],
               Text(
                 label,
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w500,
-                  color: isAll && selected ? Colors.white : fg,
-                ),
+                style: ks(13, w: FontWeight.w500, c: isAll && selected ? Colors.white : fg),
               ),
             ],
           ),
@@ -403,11 +384,7 @@ class _FilterBahanSheetState extends State<FilterBahanSheet> {
               ),
               child: Text(
                 e.value,
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w500,
-                  color: selected ? Colors.white : AppColors.textDark,
-                ),
+                style: ks(13, w: FontWeight.w500, c: selected ? Colors.white : KP.ink),
               ),
             ),
           );
@@ -439,9 +416,9 @@ class _FilterBahanSheetState extends State<FilterBahanSheet> {
                     ),
                   ),
                   icon: const Icon(Icons.restart_alt_rounded, size: 18),
-                  label: const Text(
+                  label: Text(
                     'Reset',
-                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+                    style: ks(14, w: FontWeight.w500),
                   ),
                 ),
               ),
@@ -462,9 +439,9 @@ class _FilterBahanSheetState extends State<FilterBahanSheet> {
                     ),
                   ),
                   icon: const Icon(Icons.check, size: 18),
-                  label: const Text(
+                  label: Text(
                     'Terapkan Filter',
-                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+                    style: ks(14, w: FontWeight.w500),
                   ),
                 ),
               ),
