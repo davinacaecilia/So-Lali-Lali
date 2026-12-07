@@ -109,6 +109,9 @@ class AuthTextField extends StatelessWidget {
   final Widget? suffixIcon;
   final TextInputType? keyboardType;
   final String? Function(String?)? validator;
+  final String? errorText;
+  final bool hasError;
+  final ValueChanged<String>? onChanged;
 
   const AuthTextField({
     super.key,
@@ -119,10 +122,15 @@ class AuthTextField extends StatelessWidget {
     this.suffixIcon,
     this.keyboardType,
     this.validator,
+    this.errorText,
+    this.hasError = false,
+    this.onChanged,
   });
 
   @override
   Widget build(BuildContext context) {
+    const errColor = Color(0xFFC62828);
+    final showErrBorder = hasError || errorText != null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -135,45 +143,65 @@ class AuthTextField extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 6),
-        SizedBox(
-          height: 47,
-          child: TextFormField(
-            controller: controller,
-            obscureText: obscureText,
-            keyboardType: keyboardType,
-            validator: validator,
-            style: GoogleFonts.plusJakartaSans(
-              color: authBrown,
-              fontSize: 13,
+        TextFormField(
+          controller: controller,
+          obscureText: obscureText,
+          keyboardType: keyboardType,
+          validator: validator,
+          onChanged: onChanged,
+          style: GoogleFonts.plusJakartaSans(
+            color: authBrown,
+            fontSize: 13,
+          ),
+          decoration: InputDecoration(
+            isDense: true,
+            hintText: hint,
+            hintStyle: GoogleFonts.plusJakartaSans(
+              color: authBrown.withOpacity(0.4),
+              fontSize: 12,
             ),
-            decoration: InputDecoration(
-              hintText: hint,
-              hintStyle: GoogleFonts.plusJakartaSans(
-                color: authBrown.withOpacity(0.4),
-                fontSize: 12,
+            errorText: errorText,
+            errorMaxLines: 2,
+            errorStyle: GoogleFonts.plusJakartaSans(
+              color: errColor,
+              fontSize: 11.5,
+              fontWeight: FontWeight.w500,
+              height: 1.3,
+            ),
+            filled: true,
+            fillColor: Colors.white.withOpacity(0.9),
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 14,
+              vertical: 13,
+            ),
+            suffixIcon: suffixIcon,
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(11),
+              borderSide: const BorderSide(color: authBrown, width: 0.8),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(11),
+              borderSide: BorderSide(
+                color: showErrBorder
+                    ? errColor
+                    : authBrown.withOpacity(0.65),
+                width: showErrBorder ? 1.2 : 0.8,
               ),
-              filled: true,
-              fillColor: Colors.white.withOpacity(0.9),
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 14,
-                vertical: 12,
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(11),
+              borderSide: BorderSide(
+                color: showErrBorder ? errColor : authOrange,
+                width: 1.5,
               ),
-              suffixIcon: suffixIcon,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(11),
-                borderSide: const BorderSide(color: authBrown, width: 0.8),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(11),
-                borderSide: BorderSide(
-                  color: authBrown.withOpacity(0.65),
-                  width: 0.8,
-                ),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(11),
-                borderSide: const BorderSide(color: authOrange, width: 1.5),
-              ),
+            ),
+            errorBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(11),
+              borderSide: const BorderSide(color: errColor, width: 1.2),
+            ),
+            focusedErrorBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(11),
+              borderSide: const BorderSide(color: errColor, width: 1.5),
             ),
           ),
         ),
