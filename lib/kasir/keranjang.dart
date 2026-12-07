@@ -12,51 +12,137 @@ class KeranjangPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final store = KasirStore.instance;
+    final tablet = isKasirTablet(context);
     return Scaffold(
       backgroundColor: KP.bg,
-      body: ListenableBuilder(
-        listenable: store,
-        builder: (context, _) {
-          final cart = store.cart;
-          return Column(
-            children: [
-              const KasirTopBar(title: 'Keranjang Pesanan'),
-              Expanded(
-                child: cart.isEmpty
-                    ? Center(
-                        child: Text(
-                          'Keranjang masih kosong',
-                          style: ks(KT.secondary, c: KP.inkSoft),
-                        ),
-                      )
-                    : ListView.builder(
-                        padding: const EdgeInsets.fromLTRB(0, 16, 0, 16),
-                        itemCount: cart.length,
-                        itemBuilder: (context, i) => _CartRow(item: cart[i]),
-                      ),
-              ),
-              TotalBar(jumlahItem: store.cartCount, total: store.cartTotal),
+      body: Column(
+        children: [
+          const KasirTopBar(title: 'Keranjang Pesanan'),
+          Expanded(
+            child: tablet
+                ? Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 640),
+                      child: const KeranjangPanel(embedded: false),
+                    ),
+                  )
+                : const KeranjangPanel(embedded: false),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Panel keranjang (dipakai penuh di KeranjangPage & sebagai panel kanan POS tablet).
+class KeranjangPanel extends StatelessWidget {
+  final bool embedded;
+  const KeranjangPanel({super.key, this.embedded = false});
+
+  @override
+  Widget build(BuildContext context) {
+    final store = KasirStore.instance;
+    final compactH = KasirAdaptive.of(context).isCompactHeight;
+    return ListenableBuilder(
+      listenable: store,
+      builder: (context, _) {
+        final cart = store.cart;
+        return Column(
+          children: [
+            if (embedded)
               Container(
-                color: Colors.white,
-                padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
-                child: SafeArea(
-                  top: false,
-                  child: Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: Column(
-                      children: [
-                        KButton(
-                          label: 'Checkout Pesanan',
-                          onPressed: cart.isEmpty
-                              ? null
-                              : () => Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                      builder: (_) => const KonfirmasiPage(),
-                                    ),
-                                  ),
+                padding: EdgeInsets.fromLTRB(
+                  20,
+                  compactH ? 10 : 16,
+                  20,
+                  compactH ? 10 : 14,
+                ),
+                decoration: const BoxDecoration(
+                  color: KP.cream,
+                  border: Border(bottom: BorderSide(color: KP.line)),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.shopping_cart_outlined,
+                      color: KP.brown,
+                      size: 22,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'Keranjang Pesanan',
+                        style: ks(KT.section, w: FontWeight.w800, c: KP.navy),
+                      ),
+                    ),
+                    if (cart.isNotEmpty)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
                         ),
+                        decoration: BoxDecoration(
+                          color: KP.orange,
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Text(
+                          '${store.cartCount} Item',
+                          style: ks(
+                            KT.caption,
+                            w: FontWeight.w700,
+                            c: Colors.white,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            Expanded(
+              child: cart.isEmpty
+                  ? Center(
+                      child: Text(
+                        'Keranjang masih kosong',
+                        style: ks(KT.secondary, c: KP.inkSoft),
+                      ),
+                    )
+                  : ListView.builder(
+                      padding: EdgeInsets.fromLTRB(
+                        0,
+                        embedded ? 10 : 16,
+                        0,
+                        embedded ? 10 : 16,
+                      ),
+                      itemCount: cart.length,
+                      itemBuilder: (context, i) => _CartRow(
+                        item: cart[i],
+                        compact: embedded,
+                      ),
+                    ),
+            ),
+            TotalBar(jumlahItem: store.cartCount, total: store.cartTotal),
+            Container(
+              color: Colors.white,
+              padding: EdgeInsets.fromLTRB(20, compactH ? 10 : 16, 20, 0),
+              child: SafeArea(
+                top: false,
+                child: Padding(
+                  padding: EdgeInsets.only(
+                    bottom: compactH ? 10 : (embedded ? 16 : 10),
+                  ),
+                  child: Column(
+                    children: [
+                      KButton(
+                        label: 'Checkout Pesanan',
+                        onPressed: cart.isEmpty
+                            ? null
+                            : () => Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) => const KonfirmasiPage(),
+                                  ),
+                                ),
+                      ),
+                      if (!embedded) ...[
                         const SizedBox(height: 4),
                         TextButton.icon(
                           onPressed: () => Navigator.pop(context),
@@ -75,21 +161,22 @@ class KeranjangPage extends StatelessWidget {
                           ),
                         ),
                       ],
-                    ),
+                    ],
                   ),
                 ),
               ),
-            ],
-          );
-        },
-      ),
+            ),
+          ],
+        );
+      },
     );
   }
 }
 
 class _CartRow extends StatelessWidget {
   final CartItem item;
-  const _CartRow({required this.item});
+  final bool compact;
+  const _CartRow({required this.item, this.compact = false});
 
   @override
   Widget build(BuildContext context) {
@@ -103,7 +190,12 @@ class _CartRow extends StatelessWidget {
     }
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+      padding: EdgeInsets.fromLTRB(
+        compact ? 12 : 20,
+        0,
+        compact ? 12 : 20,
+        compact ? 8 : 10,
+      ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(18),
         child: Dismissible(
@@ -132,12 +224,17 @@ class _CartRow extends StatelessWidget {
             ),
           ),
           child: Container(
-            padding: const EdgeInsets.all(14),
+            padding: EdgeInsets.all(compact ? 10 : 14),
             decoration: kCardDecoration(),
             child: Row(
               children: [
-                KImage(menu.gambar, width: 64, height: 64, radius: 12),
-                const SizedBox(width: 14),
+                KImage(
+                  menu.gambar,
+                  width: compact ? 48 : 64,
+                  height: compact ? 48 : 64,
+                  radius: compact ? 10 : 12,
+                ),
+                SizedBox(width: compact ? 10 : 14),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,

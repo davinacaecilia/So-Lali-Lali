@@ -36,6 +36,62 @@ class KColors {
   static const dangerBg = Color(0xFFFDE2E0);
 }
 
+/// Breakpoint lebar layar adaptif:
+/// - Compact: < 600dp (HP)
+/// - Medium: 600–1024dp (tablet kecil / portrait)
+/// - Expanded: > 1024dp (tablet besar / landscape)
+enum KasirSizeClass { compact, medium, expanded }
+
+class KasirAdaptive {
+  final double width;
+  final double height;
+  final KasirSizeClass sizeClass;
+
+  const KasirAdaptive._({
+    required this.width,
+    required this.height,
+    required this.sizeClass,
+  });
+
+  factory KasirAdaptive.of(BuildContext context) {
+    final size = MediaQuery.sizeOf(context);
+    final w = size.width;
+    final KasirSizeClass sc;
+    // Gunakan shortestSide < 600 agar HP (baik portrait maupun landscape) tetap memakai layout HP.
+    if (size.shortestSide < 600) {
+      sc = KasirSizeClass.compact;
+    } else if (w <= 1024) {
+      sc = KasirSizeClass.medium;
+    } else {
+      sc = KasirSizeClass.expanded;
+    }
+    return KasirAdaptive._(width: w, height: size.height, sizeClass: sc);
+  }
+
+  bool get isCompact => sizeClass == KasirSizeClass.compact;
+  bool get isMedium => sizeClass == KasirSizeClass.medium;
+  bool get isExpanded => sizeClass == KasirSizeClass.expanded;
+  bool get isTablet => sizeClass != KasirSizeClass.compact;
+  bool get isLandscape => width > height;
+  bool get useSideRail => isTablet && isLandscape;
+  bool get useCenteredBottomNav => isTablet && !isLandscape;
+  bool get isCompactHeight => height < 660;
+
+  /// Padding horizontal konsisten per breakpoint (compact tetap 20dp agar HP tidak berubah).
+  double get horizontalPadding => switch (sizeClass) {
+        KasirSizeClass.compact => 20,
+        KasirSizeClass.medium => 24,
+        KasirSizeClass.expanded => 32,
+      };
+
+  /// Lebar maksimum konten pada layar expanded agar tidak terlalu melebar.
+  double get maxContentWidth => 1400;
+}
+
+const double kKasirTabletBreakpoint = 600.0;
+
+bool isKasirTablet(BuildContext context) => KasirAdaptive.of(context).isTablet;
+
 /// Shortcut gaya teks (font Plus Jakarta Sans).
 TextStyle ks(
   double size, {

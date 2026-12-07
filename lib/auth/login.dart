@@ -106,144 +106,237 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isTablet = MediaQuery.sizeOf(context).width >= 700;
+
+    final emailField = AuthTextField(
+      label: 'Email',
+      controller: _emailController,
+      keyboardType: TextInputType.emailAddress,
+      errorText: _emailError,
+      hasError: _emailHasError,
+      onChanged: (_) {
+        if (_emailError != null || _emailHasError) {
+          setState(() {
+            _emailError = null;
+            _emailHasError = false;
+          });
+        }
+      },
+      validator: (value) {
+        final v = value?.trim() ?? '';
+        if (v.isEmpty) {
+          return 'Email wajib diisi, contoh: nama@email.com';
+        }
+        if (!v.contains('@') || !v.contains('.')) {
+          return 'Masukkan email yang valid, contoh: nama@email.com';
+        }
+        return null;
+      },
+    );
+
+    final passwordField = AuthTextField(
+      label: 'Password',
+      controller: _passwordController,
+      obscureText: _hidePassword,
+      errorText: _passwordError,
+      onChanged: (_) {
+        if (_passwordError != null || _emailHasError) {
+          setState(() {
+            _passwordError = null;
+            _emailHasError = false;
+          });
+        }
+      },
+      suffixIcon: IconButton(
+        onPressed: () => setState(() => _hidePassword = !_hidePassword),
+        icon: Icon(
+          _hidePassword ? Icons.visibility_off : Icons.visibility,
+          size: 19,
+          color: authBrown.withOpacity(0.7),
+        ),
+      ),
+      validator: (value) =>
+          value == null || value.isEmpty ? 'Password wajib diisi' : null,
+    );
+
+    final forgotButton = Align(
+      alignment: Alignment.centerRight,
+      child: TextButton(
+        onPressed: () => Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => const ForgotPasswordScreen(),
+          ),
+        ),
+        child: Text(
+          'Lupa Password?',
+          style: GoogleFonts.plusJakartaSans(
+            color: authBrown,
+            fontSize: 11,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ),
+    );
+
+    final infoBox = Container(
+      padding: const EdgeInsets.all(11),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFE9C5),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(Icons.info_outline, color: authOrange, size: 18),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              'Akun Purchasing, Kitchen Staff, dan Kasir dibuat oleh Owner. Hubungi Owner jika belum punya akses.',
+              style: GoogleFonts.plusJakartaSans(
+                color: authBrown,
+                fontSize: 10,
+                height: 1.45,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    final registerLink = AuthBottomLink(
+      text: 'Belum memiliki akun? ',
+      action: 'Daftar Sekarang',
+      onTap: () => Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => const RegisterScreen()),
+      ),
+    );
+
     return AuthPageBackground(
       child: LayoutBuilder(
-        builder: (context, constraints) => SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(25, 100, 25, 22),
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              minHeight: constraints.maxHeight - 122,
-            ),
-            child: Form(
-              key: _formKey,
-              child: Column(
-                children: [
-                  const AuthLogoHeader(
-                    title: 'Masuk',
-                    subtitle: 'Masuk untuk mengelola stok bahan\nbaku usaha Anda.',
-                  ),
-                  const SizedBox(height: 24),
-                  AuthTextField(
-                    label: 'Email',
-                    controller: _emailController,
-                    keyboardType: TextInputType.emailAddress,
-                    errorText: _emailError,
-                    hasError: _emailHasError,
-                    onChanged: (_) {
-                      if (_emailError != null || _emailHasError) {
-                        setState(() {
-                          _emailError = null;
-                          _emailHasError = false;
-                        });
-                      }
-                    },
-                    validator: (value) {
-                      final v = value?.trim() ?? '';
-                      if (v.isEmpty) {
-                        return 'Email wajib diisi, contoh: nama@email.com';
-                      }
-                      if (!v.contains('@') || !v.contains('.')) {
-                        return 'Masukkan email yang valid, contoh: nama@email.com';
-                      }
-                      return null;
-                    },
-                  ),
-                  const SizedBox(height: 12),
-                  AuthTextField(
-                    label: 'Password',
-                    controller: _passwordController,
-                    obscureText: _hidePassword,
-                    errorText: _passwordError,
-                    onChanged: (_) {
-                      if (_passwordError != null || _emailHasError) {
-                        setState(() {
-                          _passwordError = null;
-                          _emailHasError = false;
-                        });
-                      }
-                    },
-                    suffixIcon: IconButton(
-                      onPressed: () =>
-                          setState(() => _hidePassword = !_hidePassword),
-                      icon: Icon(
-                        _hidePassword ? Icons.visibility_off : Icons.visibility,
-                        size: 19,
-                        color: authBrown.withOpacity(0.7),
-                      ),
-                    ),
-                    validator: (value) =>
-                        value == null || value.isEmpty
-                            ? 'Password wajib diisi'
-                            : null,
-                  ),
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: TextButton(
-                      onPressed: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => const ForgotPasswordScreen(),
-                        ),
-                      ),
-                      child: Text(
-                        'Lupa Password?',
-                        style: GoogleFonts.plusJakartaSans(
-                          color: authBrown,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                  ),
-                  Container(
-                    padding: const EdgeInsets.all(11),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFFFE9C5),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
+        builder: (context, constraints) {
+          if (isTablet) {
+            return Center(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(32, 48, 32, 24),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 820),
+                  child: Form(
+                    key: _formKey,
                     child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                      crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
-                        const Icon(Icons.info_outline, color: authOrange, size: 18),
-                        const SizedBox(width: 8),
                         Expanded(
-                          child: Text(
-                            'Akun Purchasing, Kitchen Staff, dan Kasir dibuat oleh Owner. Hubungi Owner jika belum punya akses.',
-                            style: GoogleFonts.plusJakartaSans(
-                              color: authBrown,
-                              fontSize: 10,
-                              height: 1.45,
+                          flex: 4,
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const AuthLogoHeader(
+                                title: 'Masuk',
+                                subtitle:
+                                    'Masuk untuk mengelola stok bahan\nbaku usaha Anda.',
+                                logoWidth: 164,
+                              ),
+                              const SizedBox(height: 18),
+                              infoBox,
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 32),
+                        Expanded(
+                          flex: 5,
+                          child: Container(
+                            padding: const EdgeInsets.all(24),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.92),
+                              borderRadius: BorderRadius.circular(22),
+                              border: Border.all(
+                                color: authOrange.withValues(alpha: 0.3),
+                              ),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: authNavy.withValues(alpha: 0.08),
+                                  blurRadius: 18,
+                                  offset: const Offset(0, 8),
+                                ),
+                              ],
+                            ),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                emailField,
+                                const SizedBox(height: 12),
+                                passwordField,
+                                forgotButton,
+                                const SizedBox(height: 6),
+                                AuthPrimaryButton(
+                                  text: 'Masuk',
+                                  onPressed: _login,
+                                ),
+                                const SizedBox(height: 10),
+                                Text(
+                                  'atau',
+                                  style:
+                                      GoogleFonts.plusJakartaSans(fontSize: 11),
+                                ),
+                                const SizedBox(height: 10),
+                                AuthGoogleButton(onPressed: _loginWithGoogle),
+                                const SizedBox(height: 12),
+                                registerLink,
+                              ],
                             ),
                           ),
                         ),
                       ],
                     ),
                   ),
-                  const SizedBox(height: 17),
-                  AuthPrimaryButton(
-                    text: 'Masuk',
-                    onPressed: _login,
-                  ),
-                  const SizedBox(height: 12),
-                  Text('atau', style: GoogleFonts.plusJakartaSans(fontSize: 11)),
-                  const SizedBox(height: 12),
-                  AuthGoogleButton(
-                    onPressed: _loginWithGoogle,
-                  ),
-                  const SizedBox(height: 13),
-                  AuthBottomLink(
-                    text: 'Belum memiliki akun? ',
-                    action: 'Daftar Sekarang',
-                    onTap: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(builder: (_) => const RegisterScreen()),
+                ),
+              ),
+            );
+          }
+
+          return SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(25, 100, 25, 22),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                minHeight: constraints.maxHeight - 122,
+              ),
+              child: Form(
+                key: _formKey,
+                child: Column(
+                  children: [
+                    const AuthLogoHeader(
+                      title: 'Masuk',
+                      subtitle:
+                          'Masuk untuk mengelola stok bahan\nbaku usaha Anda.',
                     ),
-                  ),
-                ],
+                    const SizedBox(height: 24),
+                    emailField,
+                    const SizedBox(height: 12),
+                    passwordField,
+                    forgotButton,
+                    infoBox,
+                    const SizedBox(height: 17),
+                    AuthPrimaryButton(
+                      text: 'Masuk',
+                      onPressed: _login,
+                    ),
+                    const SizedBox(height: 12),
+                    Text('atau',
+                        style: GoogleFonts.plusJakartaSans(fontSize: 11)),
+                    const SizedBox(height: 12),
+                    AuthGoogleButton(
+                      onPressed: _loginWithGoogle,
+                    ),
+                    const SizedBox(height: 13),
+                    registerLink,
+                  ],
+                ),
               ),
             ),
-          ),
-        ),
+          );
+        },
       ),
     );
   }
