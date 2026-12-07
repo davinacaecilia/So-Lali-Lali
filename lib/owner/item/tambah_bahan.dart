@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../constants/ingredient_options.dart';
+import '../../purchasing/purchase/purchase_widgets.dart' show SheetDropdownField;
 import '../partials/colors.dart';
 import 'pilih_satuan.dart';
 import 'tambah_bahan(2).dart';
@@ -361,39 +362,23 @@ class _TambahBahanBaruPageState extends State<TambahBahanBaruPage> {
     required List<CategoryOption> items,
     required ValueChanged<String?> onChanged,
   }) {
-    return Container(
+    return SheetDropdownField<String>(
+      value: value,
+      items: items.map((e) => e.key).toList(),
+      labelOf: (key) => items
+          .firstWhere((e) => e.key == key, orElse: () => items.first)
+          .label,
+      sheetTitle: 'Pilih Kategori Bahan',
+      hint: hint,
       height: 56,
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      decoration: BoxDecoration(
-        color: KP.bg,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: KP.brown, width: 1),
-      ),
-      child: DropdownButtonHideUnderline(
-        child: DropdownButton<String>(
-          value: value,
-          isExpanded: true,
-          hint: Text(
-            hint,
-            style: ks(14, c: _hintColor),
-          ),
-          icon: const Icon(
-            Icons.keyboard_arrow_down_rounded,
-            color: KP.brown,
-            size: 24,
-          ),
-          style: ks(14, c: KP.ink),
-          items: items
-              .map(
-                (e) => DropdownMenuItem<String>(
-              value: e.key,
-              child: Text(e.label),
-            ),
-          )
-              .toList(),
-          onChanged: onChanged,
-        ),
-      ),
+      borderRadius: 10,
+      fillColor: KP.bg,
+      borderColor: KP.brown,
+      iconColor: KP.brown,
+      iconSize: 24,
+      textStyle: ks(14, c: KP.ink),
+      hintStyle: ks(14, c: _hintColor),
+      onChanged: onChanged,
     );
   }
 

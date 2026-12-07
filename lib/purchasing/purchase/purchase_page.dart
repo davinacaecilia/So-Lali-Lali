@@ -1,13 +1,17 @@
 import 'package:flutter/material.dart';
 
+import '../../kasir/kasir_theme.dart' show ks;
+import '../../kitchen/kitchen_chrome.dart' show KP, KitchenSearchField;
+import '../../kitchen/kitchen_model.dart'
+    show KitchenStore, RestockRequest, RestockStatus;
+import '../../models/purchase_order.dart';
+import '../../services/po_service.dart';
 import '../partials/colors.dart';
 import '../partials/header.dart';
 import '../partials/navbar.dart';
-import '../../kitchen/kitchen_model.dart' show KitchenStore, RestockRequest, RestockStatus;
 import 'buat_po.dart';
 import 'detail_po.dart';
-import '../../models/purchase_order.dart';
-import '../../services/po_service.dart';
+import 'purchase_widgets.dart';
 
 // Filter chip: null = Semua
 const List<MapEntry<String, PoStatus?>> _filters = [
@@ -15,42 +19,70 @@ const List<MapEntry<String, PoStatus?>> _filters = [
   MapEntry('Draft', PoStatus.draft),
   MapEntry('Menunggu', PoStatus.menunggu),
   MapEntry('Diproses', PoStatus.diproses),
+  MapEntry('Diterima', PoStatus.diterima),
+  MapEntry('Ditolak', PoStatus.ditolak),
 ];
 
 // ============================ PAGE ============================
 class PurchasePage extends StatefulWidget {
-  const PurchasePage({super.key});
+  final PoStatus? initialFilter;
+
+  const PurchasePage({super.key, this.initialFilter});
 
   @override
   State<PurchasePage> createState() => _PurchasePageState();
 }
 
 class _PurchasePageState extends State<PurchasePage> {
-  int _selectedFilter = 0;
+  late int _selectedFilter;
   String _query = '';
 
   @override
+  void initState() {
+    super.initState();
+    final idx = widget.initialFilter == null
+        ? 0
+        : _filters.indexWhere((e) => e.value == widget.initialFilter);
+    _selectedFilter = idx >= 0 ? idx : 0;
+  }
+
+  @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: Listenable.merge([PoService.instance, KitchenStore.instance]),
-    builder: (context, _) => _body(context),
-  );
+        listenable:
+            Listenable.merge([PoService.instance, KitchenStore.instance]),
+        builder: (context, _) => _body(context),
+      );
+
+  void _openBuatPoManual() {
+    Navigator.push(
+      context,
+      slideFromRightRoute(const BuatPoPage.manual()),
+    );
+  }
+
+  void _openRequest(RestockRequest request) =>
+      _openRequestRestock(context, request);
 
   Widget _body(BuildContext context) {
     final PoStatus? filter = _filters[_selectedFilter].value;
-    final q = _query.toLowerCase();
+    final q = _query.trim().toLowerCase();
+
     final List<PurchaseOrder> items = PoService.instance.orders
         .where((e) => filter == null || e.status == filter)
-        .where((e) => e.code.toLowerCase().contains(q))
+        .where((e) =>
+            q.isEmpty ||
+            e.code.toLowerCase().contains(q) ||
+            e.supplier.toLowerCase().contains(q))
         .toList();
-    // Request yang sudah di-ACC owner dan masih perlu dibuatkan PO (paling atas).
-    final requests = filter == null
-        ? KitchenStore.instance.requests
-    // disetujui Owner & masih ada item tanpa PO aktif (PO ditolak = item kembali "belum PO")
-        .where((r) => PoService.instance.statusEfektif(r) == RestockStatus.diproses)
+
+    final requests = KitchenStore.instance.requests
+        .where(
+            (r) => PoService.instance.statusEfektif(r) == RestockStatus.diproses)
         .where((r) => PoService.instance.butuhPo(r))
-        .where((r) => r.kode.toLowerCase().contains(q))
-        .toList()
-        : <RestockRequest>[];
+        .where((r) => q.isEmpty || r.kode.toLowerCase().contains(q))
+        .toList();
+    final visibleRequests =
+        requests.length > 5 ? requests.take(5).toList() : requests;
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -58,68 +90,117 @@ class _PurchasePageState extends State<PurchasePage> {
         children: [
           const AppHeader(),
           Expanded(
-            child: Stack(
-              children: [
-                SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(25, 24, 25, 100),
-                  child: Column(
-                    children: [
-                      _SearchField(
-                        hint: 'Cari nomor PO',
-                        onChanged: (v) => setState(() => _query = v),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  KitchenSearchField(
+                    hint: 'Cari nomor PO atau supplier',
+                    onChanged: (v) => setState(() => _query = v),
+                  ),
+                  const SizedBox(height: 20),
+
+                  // ---------- BAGIAN 1: PERLU DIBUATKAN PO ----------
+                  _SectionHeader(
+                    title: 'Perlu dibuatkan PO',
+                    badgeCount: requests.length,
+                    trailing: requests.length > 5
+                        ? TextButton(
+                            onPressed: () => Navigator.push(
+                              context,
+                              slideFromRightRoute(
+                                const SemuaRequestRestockPage(),
+                              ),
+                            ),
+                            style: TextButton.styleFrom(
+                              minimumSize: const Size(44, 36),
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 8),
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            ),
+                            child: Text(
+                              'Lihat semua',
+                              style: ks(13, w: FontWeight.w700, c: KP.navy),
+                            ),
+                          )
+                        : null,
+                  ),
+                  const SizedBox(height: 12),
+                  if (visibleRequests.isEmpty)
+                    const _SectionEmpty(
+                      text: 'Semua request restock sudah dibuatkan PO.',
+                    )
+                  else
+                    for (final r in visibleRequests) ...[
+                      RequestCard(
+                        code: r.kode,
+                        doneCount: r.items
+                            .where((it) =>
+                                PoService.instance
+                                    .supplierUntuk(r.kode, it.bahan.nama) !=
+                                null)
+                            .length,
+                        totalCount: r.items.length,
+                        onTap: () => _openRequest(r),
                       ),
                       const SizedBox(height: 12),
-                      _FilterChips(
-                        selected: _selectedFilter,
-                        onChanged: (i) => setState(() => _selectedFilter = i),
-                      ),
-                      const SizedBox(height: 14),
-                      if (requests.isNotEmpty) ...[
-                        Align(
-                          alignment: Alignment.centerLeft,
-                          child: Text(
-                            'Request Menunggu PO (${requests.length})',
-                            style: const TextStyle(
-                              fontFamily: kFont,
-                              fontSize: 14,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.brownDark,
+                    ],
+                  const SizedBox(height: 16),
+
+                  // ---------- BAGIAN 2: PURCHASE ORDER ----------
+                  _SectionHeader(
+                    title: 'Purchase Order',
+                    trailing: Tooltip(
+                      message: 'Buat PO baru',
+                      child: Material(
+                        color: kPurchaseAccent,
+                        borderRadius:
+                            BorderRadius.circular(PurchaseTokens.buttonRadius),
+                        child: InkWell(
+                          onTap: _openBuatPoManual,
+                          borderRadius: BorderRadius.circular(
+                              PurchaseTokens.buttonRadius),
+                          child: const SizedBox(
+                            width: 44,
+                            height: 44,
+                            child: Icon(
+                              Icons.add_rounded,
+                              color: Colors.white,
+                              size: 24,
+                              semanticLabel: 'Buat PO baru',
                             ),
                           ),
                         ),
-                        const SizedBox(height: 8),
-                        for (final r in requests) ...[
-                          _RequestCard(request: r),
-                          const SizedBox(height: 10),
-                        ],
-                        const SizedBox(height: 6),
-                      ],
-                      if (items.isEmpty && requests.isEmpty)
-                        const Padding(
-                          padding: EdgeInsets.only(top: 40),
-                          child: Text('Belum ada Purchase Order',
-                              style: TextStyle(fontFamily: kFont, fontSize: 13, color: AppColors.subText)),
-                        ),
-                      for (final po in items) ...[
-                        _PoCard(po: po),
-                        const SizedBox(height: 14),
-                      ],
-                    ],
-                  ),
-                ),
-                // Tombol tambah PO
-                Positioned(
-                  right: 24,
-                  bottom: 22,
-                  child: _AddButton(
-                    onTap: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                          builder: (_) => const BuatPoPage.manual()),
+                      ),
                     ),
                   ),
-                ),
-              ],
+                  const SizedBox(height: 12),
+                  _FilterChips(
+                    selected: _selectedFilter,
+                    onChanged: (i) => setState(() => _selectedFilter = i),
+                  ),
+                  const SizedBox(height: 12),
+                  if (items.isEmpty)
+                    _SectionEmpty(
+                      text:
+                          'Belum ada Purchase Order. Buat PO dari request di atas.',
+                      actionLabel: 'Buat PO',
+                      onAction: _openBuatPoManual,
+                    )
+                  else
+                    for (final po in items) ...[
+                      PoCard(
+                        po: po,
+                        onTap: () => Navigator.push(
+                          context,
+                          slideFromRightRoute(DetailPoPage(po: po)),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                    ],
+                ],
+              ),
             ),
           ),
           const AppBottomNav(currentIndex: 2),
@@ -129,123 +210,101 @@ class _PurchasePageState extends State<PurchasePage> {
   }
 }
 
-// ============================ KARTU REQUEST ============================
-class _RequestCard extends StatelessWidget {
-  final RestockRequest request;
+class _SectionHeader extends StatelessWidget {
+  final String title;
+  final int? badgeCount;
+  final Widget? trailing;
 
-  const _RequestCard({required this.request});
+  const _SectionHeader({
+    required this.title,
+    this.badgeCount,
+    this.trailing,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final store = PoService.instance;
-    final sudah = request.items
-        .where((it) => store.supplierUntuk(request.kode, it.bahan.nama) != null)
-        .length;
-    return Material(
-      color: AppColors.cardWarnBg,
-      borderRadius: BorderRadius.circular(8),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(8),
-        onTap: () => Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (_) => BuatPoPage.dariRequest(
-              requestCode: request.kode,
-              items: [
-                for (final it in request.items)
-                  BuatPoItem(
-                    ingredientId: it.bahan.id,
-                    name: it.bahan.nama,
-                    qty: it.jumlah,
-                    unit: it.bahan.satuan,
-                    sudahPo: store.supplierUntuk(request.kode, it.bahan.nama) != null,
-                    supplier: store.supplierUntuk(request.kode, it.bahan.nama),
-                  ),
-              ],
-            ),
+    return Row(
+      children: [
+        Container(
+          width: 4,
+          height: 18,
+          decoration: BoxDecoration(
+            color: kPurchaseAccent,
+            borderRadius: BorderRadius.circular(2),
           ),
         ),
-        child: Container(
-          width: double.infinity,
-          padding: const EdgeInsets.fromLTRB(16, 12, 15, 12),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: AppColors.cardWarnBorder, width: 1),
-          ),
+        const SizedBox(width: 8),
+        Expanded(
           child: Row(
             children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(request.kode,
-                        style: const TextStyle(
-                            fontFamily: kFont, fontSize: 16, fontWeight: FontWeight.w600, color: AppColors.brown)),
-                    Text('${request.items.length} item · $sudah sudah dibuatkan PO',
-                        style: const TextStyle(fontFamily: kFont, fontSize: 12, color: AppColors.subText)),
-                  ],
-                ),
+              Text(
+                title,
+                style: ks(17, w: FontWeight.w700, c: KP.navy),
               ),
-              const Text('Buat PO',
-                  style: TextStyle(
-                      fontFamily: kFont, fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.orange)),
-              const Icon(Icons.chevron_right, color: AppColors.orange),
+              if (badgeCount != null && badgeCount! > 0) ...[
+                const SizedBox(width: 8),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: KP.cream,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Text(
+                    '$badgeCount',
+                    style: ks(12, w: FontWeight.w700, c: KP.brown),
+                  ),
+                ),
+              ],
             ],
           ),
         ),
-      ),
+        if (trailing != null) trailing!,
+      ],
     );
   }
 }
 
-// ============================ SEARCH ============================
-class _SearchField extends StatelessWidget {
-  final String hint;
-  final ValueChanged<String>? onChanged;
+class _SectionEmpty extends StatelessWidget {
+  final String text;
+  final String? actionLabel;
+  final VoidCallback? onAction;
 
-  const _SearchField({required this.hint, this.onChanged});
+  const _SectionEmpty({
+    required this.text,
+    this.actionLabel,
+    this.onAction,
+  });
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      height: 44,
-      padding: const EdgeInsets.symmetric(horizontal: 12),
-      decoration: BoxDecoration(
-        color: AppColors.cardWarnBg,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: AppColors.cardWarnBorder, width: 1),
-      ),
-      child: Row(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 16),
+      decoration: PurchaseTokens.card(),
+      child: Column(
         children: [
-          const Icon(Icons.search, color: AppColors.iconBrown, size: 22),
-          const SizedBox(width: 8),
-          Expanded(
-            child: TextField(
-              onChanged: onChanged,
-              style: const TextStyle(
-                fontFamily: kFont,
-                fontSize: 14,
-                color: AppColors.brownDark,
-              ),
-              decoration: InputDecoration(
-                isDense: true,
-                border: InputBorder.none,
-                hintText: hint,
-                hintStyle: TextStyle(
-                  fontFamily: kFont,
-                  fontSize: 14,
-                  color: AppColors.subText.withOpacity(0.7),
-                ),
+          Text(
+            text,
+            textAlign: TextAlign.center,
+            style: ks(13, w: FontWeight.w400, c: KP.inkSoft, h: 1.4),
+          ),
+          if (actionLabel != null && onAction != null) ...[
+            const SizedBox(height: 12),
+            TextButton(
+              onPressed: onAction,
+              child: Text(
+                actionLabel!,
+                style: ks(13, w: FontWeight.w700, c: kPurchaseAccent),
               ),
             ),
-          ),
+          ],
         ],
       ),
     );
   }
 }
 
-// ============================ FILTER CHIPS ============================
 class _FilterChips extends StatelessWidget {
   final int selected;
   final ValueChanged<int> onChanged;
@@ -255,29 +314,36 @@ class _FilterChips extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: 34,
+      height: 44,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         itemCount: _filters.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 6),
+        separatorBuilder: (_, __) => const SizedBox(width: 8),
         itemBuilder: (_, i) {
           final bool active = i == selected;
           return GestureDetector(
             onTap: () => onChanged(i),
-            child: Container(
+            child: AnimatedContainer(
+              duration: Duration(
+                milliseconds: MediaQuery.of(context).disableAnimations ? 0 : 200,
+              ),
+              curve: PurchaseTokens.ease,
               padding: const EdgeInsets.symmetric(horizontal: 16),
               decoration: BoxDecoration(
-                color: active ? AppColors.primary : AppColors.filterItemBg,
-                borderRadius: BorderRadius.circular(6),
+                color: active ? KP.navy : Colors.white,
+                borderRadius: BorderRadius.circular(PurchaseTokens.pillRadius),
+                border: Border.all(
+                  color: active ? KP.navy : KP.line,
+                  width: 1,
+                ),
               ),
               alignment: Alignment.center,
               child: Text(
                 _filters[i].key,
-                style: TextStyle(
-                  fontFamily: kFont,
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                  color: active ? Colors.white : AppColors.brown,
+                style: ks(
+                  13,
+                  w: FontWeight.w600,
+                  c: active ? Colors.white : KP.ink,
                 ),
               ),
             ),
@@ -288,107 +354,142 @@ class _FilterChips extends StatelessWidget {
   }
 }
 
-// ============================ KARTU PO ============================
-class _PoCard extends StatelessWidget {
-  final PurchaseOrder po;
+void _openRequestRestock(BuildContext context, RestockRequest request) {
+  final store = PoService.instance;
+  Navigator.push(
+    context,
+    slideFromRightRoute(
+      BuatPoPage.dariRequest(
+        requestCode: request.kode,
+        items: [
+          for (final it in request.items)
+            BuatPoItem(
+              ingredientId: it.bahan.id,
+              name: it.bahan.nama,
+              qty: it.jumlah,
+              unit: it.bahan.satuan,
+              sudahPo: store.supplierUntuk(request.kode, it.bahan.nama) != null,
+              supplier: store.supplierUntuk(request.kode, it.bahan.nama),
+            ),
+        ],
+      ),
+    ),
+  );
+}
 
-  const _PoCard({required this.po});
+/// Halaman daftar lengkap Request Restock yang perlu dibuatkan PO.
+class SemuaRequestRestockPage extends StatefulWidget {
+  const SemuaRequestRestockPage({super.key});
+
+  @override
+  State<SemuaRequestRestockPage> createState() =>
+      _SemuaRequestRestockPageState();
+}
+
+class _SemuaRequestRestockPageState extends State<SemuaRequestRestockPage> {
+  String _query = '';
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(8),
-      child: InkWell(
-        onTap: () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (_) => DetailPoPage(po: po),
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      body: Column(
+        children: [
+          Container(
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              border: Border(bottom: BorderSide(color: KP.line)),
             ),
-          );
-        },
-        borderRadius: BorderRadius.circular(8),
-        child: Container(
-          width: double.infinity,
-          padding: const EdgeInsets.fromLTRB(16, 14, 15, 14),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: AppColors.cardBorder, width: 1),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.only(top: 2),
-                      child: Text(
-                        po.code,
-                        style: const TextStyle(
-                          fontFamily: kFont,
-                          fontSize: 18,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.brown,
-                          height: 1.3,
+            child: SafeArea(
+              bottom: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(8, 6, 16, 8),
+                child: Row(
+                  children: [
+                    Semantics(
+                      label: 'Kembali',
+                      button: true,
+                      child: InkWell(
+                        onTap: () => Navigator.pop(context),
+                        borderRadius: BorderRadius.circular(22),
+                        child: const SizedBox(
+                          width: 44,
+                          height: 44,
+                          child: Icon(
+                            Icons.arrow_back_rounded,
+                            color: KP.navy,
+                            size: 22,
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                  PoBadge(status: po.status),
-                ],
-              ),
-              Text(
-                po.supplier,
-                style: const TextStyle(
-                  fontFamily: kFont,
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.brownDark,
-                  height: 1.3,
+                    const SizedBox(width: 4),
+                    Expanded(
+                      child: Text(
+                        'Semua request restock',
+                        style: ks(18, w: FontWeight.w700, c: KP.ink),
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(height: 2),
-              Text(
-                po.summary,
-                style: const TextStyle(
-                  fontFamily: kFont,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w400,
-                  color: AppColors.subText,
-                ),
-              ),
-            ],
+            ),
           ),
-        ),
-      ),
-    );
-  }
-}
+          Expanded(
+            child: ListenableBuilder(
+              listenable:
+                  Listenable.merge([PoService.instance, KitchenStore.instance]),
+              builder: (context, _) {
+                final q = _query.trim().toLowerCase();
+                final requests = KitchenStore.instance.requests
+                    .where((r) =>
+                        PoService.instance.statusEfektif(r) ==
+                        RestockStatus.diproses)
+                    .where((r) => PoService.instance.butuhPo(r))
+                    .where((r) => q.isEmpty || r.kode.toLowerCase().contains(q))
+                    .toList();
 
-// ============================ TOMBOL TAMBAH ============================
-class _AddButton extends StatelessWidget {
-  final VoidCallback onTap;
-
-  const _AddButton({required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: AppColors.orange,
-      borderRadius: BorderRadius.circular(8),
-      elevation: 3,
-      shadowColor: Colors.black38,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(8),
-        child: const SizedBox(
-          width: 54,
-          height: 54,
-          child: Icon(Icons.add, color: Colors.white, size: 28),
-        ),
+                return SingleChildScrollView(
+                  padding: EdgeInsets.fromLTRB(
+                    20,
+                    16,
+                    20,
+                    MediaQuery.paddingOf(context).bottom + 24,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      KitchenSearchField(
+                        hint: 'Cari kode request restock',
+                        onChanged: (v) => setState(() => _query = v),
+                      ),
+                      const SizedBox(height: 16),
+                      if (requests.isEmpty)
+                        const _SectionEmpty(
+                          text: 'Tidak ada request restock yang perlu dibuatkan PO.',
+                        )
+                      else
+                        for (final r in requests) ...[
+                          RequestCard(
+                            code: r.kode,
+                            doneCount: r.items
+                                .where((it) =>
+                                    PoService.instance
+                                        .supplierUntuk(r.kode, it.bahan.nama) !=
+                                    null)
+                                .length,
+                            totalCount: r.items.length,
+                            onTap: () => _openRequestRestock(context, r),
+                          ),
+                          const SizedBox(height: 12),
+                        ],
+                    ],
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
       ),
     );
   }

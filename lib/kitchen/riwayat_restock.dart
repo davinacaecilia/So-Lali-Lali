@@ -45,13 +45,59 @@ class _RiwayatRestockPageState extends State<RiwayatRestockPage> {
                       ),
                     ),
                     const SizedBox(width: 9),
-                    KitchenFilterButton(onTap: () async {
-                      final res = await showFilterRiwayatRestockSheet(context, _filter);
-                      if (res != null) setState(() => _filter = res);
-                    }),
+                    FilterButtonWithBadge(
+                      activeCount: _filter.activeCount,
+                      onTap: () async {
+                        final res = await showFilterRiwayatRestockSheet(
+                            context, _filter);
+                        if (res != null) setState(() => _filter = res);
+                      },
+                    ),
                   ],
                 ),
               ),
+              if (!_filter.isDefault)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(25, 0, 25, 10),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        if (_filter.periode != null)
+                          RemovableFilterChip(
+                            label:
+                                '${formatTanggalPanjang(_filter.periode!.start)} - ${formatTanggalPanjang(_filter.periode!.end)}',
+                            onRemove: () => setState(
+                              () => _filter =
+                                  _filter.copyWith(clearPeriode: true),
+                            ),
+                          ),
+                        for (final s in _filter.status)
+                          RemovableFilterChip(
+                            label: s.label,
+                            onRemove: () => setState(
+                              () => _filter = _filter.toggleStatus(s),
+                            ),
+                          ),
+                        TextButton(
+                          onPressed: () => setState(
+                              () => _filter = const RestockFilter()),
+                          style: TextButton.styleFrom(
+                            minimumSize: const Size(0, 34),
+                            padding: const EdgeInsets.symmetric(horizontal: 8),
+                          ),
+                          child: Text(
+                            'Hapus semua',
+                            style: ks(12, w: FontWeight.w700, c: KP.navy),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               Expanded(
                 child: list.isEmpty
                     ? Center(

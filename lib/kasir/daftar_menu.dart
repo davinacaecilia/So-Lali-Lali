@@ -96,14 +96,15 @@ class _DaftarMenuPageState extends State<DaftarMenuPage> {
   }
 
   Widget _chip(String label, String? value) {
-    final on = _filter.kategori == value;
+    final on = value == null
+        ? _filter.kategori.isEmpty
+        : _filter.kategori.contains(value);
     return Padding(
       padding: const EdgeInsets.only(right: 8),
       child: GestureDetector(
         onTap: () => setState(
-          () => _filter = MenuFilter(
-            kategori: value,
-            ketersediaan: _filter.ketersediaan,
+          () => _filter = _filter.copyWith(
+            kategori: value == null ? const {} : {value},
           ),
         ),
         child: Container(

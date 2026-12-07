@@ -3,7 +3,8 @@ import 'package:flutter/material.dart';
 import '../kasir/kasir_theme.dart';
 import '../kasir/kasir_widgets.dart';
 import 'filter_bahan.dart';
-import '../constants/ingredient_options.dart' show formatQty, cloudinaryResize;
+import '../constants/ingredient_options.dart'
+    show categoryByKey, cloudinaryResize, formatQty;
 import '../models/ingredient.dart' show Ingredient;
 import 'informasi_bahan.dart';
 import 'kitchen_inventory.dart';
@@ -37,14 +38,80 @@ class _StokPageState extends State<StokPage> {
           children: [
             Column(
               children: [
-                KitchenSearchRow(
-                  hint: 'Cari nama bahan',
-                  onChanged: (v) => setState(() => _query = v),
-                  onFilter: () async {
-                    final res = await showFilterBahanSheet(context, _filter);
-                    if (res != null) setState(() => _filter = res);
-                  },
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 18, 20, 12),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: KitchenSearchField(
+                          hint: 'Cari nama bahan',
+                          onChanged: (v) => setState(() => _query = v),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      FilterButtonWithBadge(
+                        activeCount: _filter.activeCount,
+                        onTap: () async {
+                          final res =
+                              await showFilterBahanSheet(context, _filter);
+                          if (res != null) setState(() => _filter = res);
+                        },
+                      ),
+                    ],
+                  ),
                 ),
+                if (!_filter.isDefault)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: Wrap(
+                        spacing: 8,
+                        runSpacing: 6,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          for (final k in _filter.kategori)
+                            RemovableFilterChip(
+                              label: categoryByKey(k).label,
+                              onRemove: () => setState(
+                                () => _filter = _filter.toggleKategori(k),
+                              ),
+                            ),
+                          if (_filter.status != null)
+                            RemovableFilterChip(
+                              label: 'Status: ${_filter.status!.name}',
+                              onRemove: () => setState(
+                                () => _filter =
+                                    _filter.copyWith(clearStatus: true),
+                              ),
+                            ),
+                          if (_filter.urut != UrutBahan.nama)
+                            RemovableFilterChip(
+                              label: _filter.urut == UrutBahan.stokTersedikit
+                                  ? 'Stok paling sedikit'
+                                  : 'Segera kedaluwarsa',
+                              onRemove: () => setState(
+                                () => _filter =
+                                    _filter.copyWith(urut: UrutBahan.nama),
+                              ),
+                            ),
+                          TextButton(
+                            onPressed: () => setState(
+                                () => _filter = const BahanFilter()),
+                            style: TextButton.styleFrom(
+                              minimumSize: const Size(0, 34),
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 8),
+                            ),
+                            child: Text(
+                              'Hapus semua',
+                              style: ks(12, w: FontWeight.w700, c: KP.navy),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                 // Banner ke riwayat request restock
                 Padding(
                   padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),

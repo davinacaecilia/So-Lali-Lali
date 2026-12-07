@@ -1,11 +1,15 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'kitchen_widgets.dart';
 
 import '../kasir/kasir_theme.dart';
 import '../kasir/kasir_widgets.dart';
 import '../models/opname_data.dart';
+import '../services/cloudinary_service.dart';
 import '../services/ingredient_service.dart' show ServiceException;
 import '../services/opname_service.dart';
+import '../widgets/opname_photo.dart';
 import 'opname_terkirim.dart';
 
 /// Review Hasil Opname + tombol Kirim (dengan dialog konfirmasi).
@@ -19,15 +23,39 @@ class ReviewHasilOpnamePage extends StatefulWidget {
 
 class _ReviewHasilOpnamePageState extends State<ReviewHasilOpnamePage> {
   bool _submitting = false;
+  File? _fotoFile;
+
+  Future<void> _pilihFoto() async {
+    final file = await pickOpnameProofPhoto(context, iconColor: KColors.brown);
+    if (file != null && mounted) {
+      setState(() => _fotoFile = file);
+    }
+  }
 
   Future<void> _kirim(OpnameSession session) async {
     if (_submitting) return;
-    final ya = await _showKirimDialog(context, session.dateRangeLabel);
-    if (ya != true || !mounted) return;
+    File? pickedFile = _fotoFile;
+    final hasExistingUrl =
+        session.photoUrl != null && session.photoUrl!.isNotEmpty;
+
+    if (pickedFile == null && !hasExistingUrl) {
+      pickedFile =
+          await pickOpnameProofPhoto(context, iconColor: KColors.brown);
+      if (pickedFile == null || !mounted) return;
+      setState(() => _fotoFile = pickedFile);
+    } else {
+      final ya = await _showKirimDialog(context, session.dateRangeLabel);
+      if (ya != true || !mounted) return;
+    }
 
     setState(() => _submitting = true);
     try {
-      await OpnameService.instance.submitOpname(session.id);
+      String? photoUrl = session.photoUrl;
+      if (pickedFile != null) {
+        photoUrl = await CloudinaryService.instance.uploadImage(pickedFile);
+      }
+      await OpnameService.instance
+          .submitOpname(session.id, photoUrl: photoUrl);
       if (!mounted) return;
       Navigator.pushAndRemoveUntil(
         context,
@@ -40,6 +68,11 @@ class _ReviewHasilOpnamePageState extends State<ReviewHasilOpnamePage> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(e.message)),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.toString())),
       );
     } finally {
       if (mounted) setState(() => _submitting = false);
@@ -74,12 +107,22 @@ class _ReviewHasilOpnamePageState extends State<ReviewHasilOpnamePage> {
                   );
                 }
 
+                final isEditablePhoto = session.status == OpnameStatus.draft;
+
                 return Column(
                   children: [
-                    Expanded(child: HasilOpnameView(session: session)),
+                    Expanded(
+                      child: HasilOpnameView(
+                        session: session,
+                        localPhotoFile: _fotoFile,
+                        editablePhoto: isEditablePhoto,
+                        onPickPhoto: _pilihFoto,
+                        onRemovePhoto: () => setState(() => _fotoFile = null),
+                      ),
+                    ),
                     if (session.status == OpnameStatus.draft)
                       Padding(
-                        padding: const EdgeInsets.fromLTRB(25, 8, 25, 0),
+                        padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
                         child: SafeArea(
                           top: false,
                           child: Padding(
@@ -112,10 +155,20 @@ class _ReviewHasilOpnamePageState extends State<ReviewHasilOpnamePage> {
 class HasilOpnameView extends StatefulWidget {
   final OpnameSession session;
   final bool banner; // tampilkan "menunggu persetujuan Owner"
+  final bool showSubmittedInfo;
+  final File? localPhotoFile;
+  final bool editablePhoto;
+  final VoidCallback? onPickPhoto;
+  final VoidCallback? onRemovePhoto;
   const HasilOpnameView({
     super.key,
     required this.session,
     this.banner = false,
+    this.showSubmittedInfo = false,
+    this.localPhotoFile,
+    this.editablePhoto = false,
+    this.onPickPhoto,
+    this.onRemovePhoto,
   });
 
   @override
@@ -123,183 +176,249 @@ class HasilOpnameView extends StatefulWidget {
 }
 
 class _HasilOpnameViewState extends State<HasilOpnameView> {
+  bool _showSesuai = false;
   bool _kurang = true; // tab aktif: Kurang / Berlebih
 
   @override
   Widget build(BuildContext context) {
     final s = widget.session;
+    final sesuai = s.items.where((e) => e.isCounted && e.diff == 0).toList();
     final kurang = s.items.where((e) => e.isCounted && e.diff < 0).toList();
     final berlebih = s.items.where((e) => e.isCounted && e.diff > 0).toList();
     final list = _kurang ? kurang : berlebih;
 
     return ListView(
-      padding: const EdgeInsets.only(bottom: 24),
+      padding: const EdgeInsets.fromLTRB(20, 18, 20, 28),
       children: [
-        // Header sesi
+        // Kartu header sesi
         Container(
-          color: KColors.creamCard,
-          padding: const EdgeInsets.fromLTRB(25, 12, 25, 12),
+          padding: const EdgeInsets.all(16),
+          decoration: kCardDecoration(),
           child: Row(
             children: [
-              Container(
-                width: 62,
-                height: 62,
-                decoration: BoxDecoration(
-                  color: KColors.iconBg,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: const Icon(Icons.assignment_outlined,
-                    color: KColors.brown, size: 30),
+              OpnameThumbnailBox(
+                size: 64,
+                borderRadius: 14,
+                localFile: widget.localPhotoFile,
+                photoUrl: s.photoUrl,
+                editable: widget.editablePhoto,
+                onPick: widget.onPickPhoto,
+                onReplace: widget.onPickPhoto,
+                onRemove: widget.onRemovePhoto,
+                fallbackBg: KP.cream,
+                fallbackIconColor: KP.brown,
               ),
               const SizedBox(width: 14),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(s.title, style: ks(16, w: FontWeight.w700)),
-                  Text(s.dateRangeLabel, style: ks(13, c: KColors.inkSoft)),
-                  Text('${s.countedCount}/${s.totalCount} Bahan',
-                      style: ks(13,
-                          w: FontWeight.w700, c: const Color(0xFF8A5A00))),
-                ],
-              ),
-            ],
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(25, 18, 25, 0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (widget.banner)
-                Container(
-                  margin: const EdgeInsets.only(bottom: 16),
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: KColors.peach,
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: Row(
-                    children: [
-                      const Icon(Icons.error_outline,
-                          color: Color(0xFF835500), size: 24),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
-                          'Hasil Opname sedang menunggu persetujuan dari Owner',
-                          style: ks(14,
-                              w: FontWeight.w500,
-                              c: const Color(0xFF835500),
-                              h: 1.4),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              if (s.note != null &&
-                  s.note!.isNotEmpty &&
-                  s.status != OpnameStatus.selesai)
-                Container(
-                  margin: const EdgeInsets.only(bottom: 16),
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: KColors.redBg,
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: Row(
-                    children: [
-                      const Icon(Icons.cancel_outlined,
-                          color: KColors.red, size: 24),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
-                          s.statusNote ?? 'Ditolak Owner',
-                          style: ks(14,
-                              w: FontWeight.w600, c: KColors.red, h: 1.4),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              Row(
-                children: [
-                  Expanded(
-                    child: _StatBox(
-                      label: 'Sesuai',
-                      nilai: s.sesuaiCount,
-                      bg: KColors.greenBg,
-                      fg: KColors.green,
-                    ),
-                  ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: _StatBox(
-                      label: 'Selisih',
-                      nilai: s.selisihCount,
-                      bg: KColors.redBg,
-                      fg: KColors.red,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 26),
-              Text('Detail Selisih',
-                  style: ks(20, w: FontWeight.w700, c: KColors.navy)),
-              const SizedBox(height: 8),
-              Container(height: 1, color: const Color(0xFFDDD6CC)),
-              const SizedBox(height: 16),
-              // Tab Kurang | Berlebih
-              Container(
-                padding: const EdgeInsets.all(4),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFD3E3FD),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Row(
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _tab('Kurang', _kurang, () => setState(() => _kurang = true)),
-                    _tab('Berlebih', !_kurang,
-                        () => setState(() => _kurang = false)),
+                    Text(
+                      s.title,
+                      style: ks(KT.section, w: FontWeight.w800, c: KP.brown),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      s.dateRangeLabel,
+                      style: ks(KT.secondary, c: KP.inkSoft),
+                    ),
+                    if (widget.showSubmittedInfo &&
+                        s.submittedTimeLabel.isNotEmpty) ...[
+                      const SizedBox(height: 3),
+                      Text(
+                        'Diajukan ${s.submittedTimeLabel}',
+                        style: ks(KT.caption, w: FontWeight.w500, c: KP.inkSoft),
+                      ),
+                    ],
+                    const SizedBox(height: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: KP.cream,
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Text(
+                        '${s.countedCount}/${s.totalCount} Bahan',
+                        style: ks(KT.caption, w: FontWeight.w700, c: KP.brown),
+                      ),
+                    ),
                   ],
                 ),
               ),
-              const SizedBox(height: 10),
-              if (list.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 24),
-                  child: Center(
-                    child: Text(
-                      _kurang
-                          ? 'Tidak ada bahan yang kurang'
-                          : 'Tidak ada bahan yang berlebih',
-                      style: ks(14, c: KColors.muted),
-                    ),
-                  ),
-                ),
-              for (final e in list)
-                Container(
-                  padding: const EdgeInsets.symmetric(vertical: 9),
-                  decoration: const BoxDecoration(
-                    border: Border(bottom: BorderSide(color: KColors.divider)),
-                  ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(e.name,
-                            style: ks(14,
-                                w: FontWeight.w500, c: KColors.rust)),
-                      ),
-                      Text(
-                        e.formatQty(e.diff, withSign: true),
-                        style: ks(14,
-                            w: FontWeight.w700,
-                            c: e.diff < 0 ? KColors.red : KColors.green),
-                      ),
-                    ],
-                  ),
-                ),
             ],
           ),
         ),
+        const SizedBox(height: 16),
+        if (widget.banner)
+          Container(
+            margin: const EdgeInsets.only(bottom: 16),
+            padding: const EdgeInsets.all(14),
+            decoration: kCardDecoration(color: KP.cream),
+            child: Row(
+              children: [
+                const Icon(Icons.access_time_rounded,
+                    color: KP.brown, size: 22),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    'Hasil opname sedang menunggu persetujuan Owner.',
+                    style: ks(KT.secondary,
+                        w: FontWeight.w600, c: KP.brown, h: 1.4),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        if (s.note != null &&
+            s.note!.isNotEmpty &&
+            s.status != OpnameStatus.selesai)
+          Container(
+            margin: const EdgeInsets.only(bottom: 16),
+            padding: const EdgeInsets.all(14),
+            decoration: kCardDecoration(color: KColors.redBg),
+            child: Row(
+              children: [
+                const Icon(Icons.cancel_outlined,
+                    color: KColors.red, size: 22),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    s.statusNote ?? 'Ditolak Owner',
+                    style: ks(KT.secondary,
+                        w: FontWeight.w600, c: KColors.red, h: 1.4),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        Row(
+          children: [
+            Expanded(
+              child: _StatBox(
+                label: 'Sesuai',
+                nilai: s.sesuaiCount,
+                bg: KColors.greenBg,
+                fg: KColors.green,
+                selected: _showSesuai,
+                onTap: () => setState(() => _showSesuai = true),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: _StatBox(
+                label: 'Selisih',
+                nilai: s.selisihCount,
+                bg: KColors.redBg,
+                fg: KColors.red,
+                selected: !_showSesuai,
+                onTap: () => setState(() => _showSesuai = false),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 24),
+        Row(
+          children: [
+            Container(
+              width: 5,
+              height: 18,
+              decoration: BoxDecoration(
+                color: KP.orange,
+                borderRadius: BorderRadius.circular(3),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Text(
+              _showSesuai ? 'Detail Sesuai' : 'Detail Selisih',
+              style: ks(KT.section, w: FontWeight.w800, c: KP.navy),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        if (_showSesuai) ...[
+          if (sesuai.isEmpty)
+            Container(
+              padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 16),
+              decoration: kCardDecoration(),
+              child: Center(
+                child: Text(
+                  'Tidak ada bahan yang sesuai',
+                  style: ks(KT.secondary, c: KP.inkSoft),
+                ),
+              ),
+            )
+          else
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+              decoration: kCardDecoration(),
+              child: Column(
+                children: [
+                  for (var i = 0; i < sesuai.length; i++) ...[
+                    if (i > 0) const Divider(height: 1, color: KP.line),
+                    _OpnameItemRow(
+                      item: sesuai[i],
+                      trailingText: sesuai[i].formatQty(
+                        sesuai[i].physicalStock ?? sesuai[i].systemStock,
+                      ),
+                      trailingColor: KColors.green,
+                    ),
+                  ],
+                ],
+              ),
+            ),
+        ] else ...[
+          Container(
+            padding: const EdgeInsets.all(4),
+            decoration: BoxDecoration(
+              color: KP.cream,
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Row(
+              children: [
+                _tab('Kurang (${kurang.length})', _kurang,
+                    () => setState(() => _kurang = true)),
+                _tab('Berlebih (${berlebih.length})', !_kurang,
+                    () => setState(() => _kurang = false)),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          if (list.isEmpty)
+            Container(
+              padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 16),
+              decoration: kCardDecoration(),
+              child: Center(
+                child: Text(
+                  _kurang
+                      ? 'Tidak ada bahan yang kurang'
+                      : 'Tidak ada bahan yang berlebih',
+                  style: ks(KT.secondary, c: KP.inkSoft),
+                ),
+              ),
+            )
+          else
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+              decoration: kCardDecoration(),
+              child: Column(
+                children: [
+                  for (var i = 0; i < list.length; i++) ...[
+                    if (i > 0) const Divider(height: 1, color: KP.line),
+                    _OpnameItemRow(
+                      item: list[i],
+                      trailingText:
+                          list[i].formatQty(list[i].diff, withSign: true),
+                      trailingColor:
+                          list[i].diff < 0 ? KColors.red : KColors.green,
+                    ),
+                  ],
+                ],
+              ),
+            ),
+        ],
       ],
     );
   }
@@ -309,16 +428,66 @@ class _HasilOpnameViewState extends State<HasilOpnameView> {
       child: GestureDetector(
         onTap: onTap,
         child: Container(
-          height: 36,
+          height: 38,
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: aktif ? KColors.navyDark : Colors.transparent,
-            borderRadius: BorderRadius.circular(14),
+            color: aktif ? KP.navy : Colors.transparent,
+            borderRadius: BorderRadius.circular(11),
           ),
-          child: Text(label,
-              style: ks(14,
-                  w: FontWeight.w600, c: aktif ? Colors.white : KColors.inkSoft)),
+          child: Text(
+            label,
+            style: ks(
+              KT.secondary,
+              w: FontWeight.w700,
+              c: aktif ? Colors.white : KP.brown,
+            ),
+          ),
         ),
+      ),
+    );
+  }
+}
+
+class _OpnameItemRow extends StatelessWidget {
+  final OpnameLineItem item;
+  final String trailingText;
+  final Color trailingColor;
+
+  const _OpnameItemRow({
+    required this.item,
+    required this.trailingText,
+    required this.trailingColor,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final auditQty = item.physicalStock ?? item.systemStock;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  item.name,
+                  style: ks(KT.secondary, w: FontWeight.w700, c: KP.ink),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  'Sistem: ${item.formatQty(item.systemStock)}  ·  Audit: ${item.formatQty(auditQty)}',
+                  style: ks(KT.caption, c: KP.inkSoft),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          Text(
+            trailingText,
+            style: ks(KT.secondary, w: FontWeight.w800, c: trailingColor),
+          ),
+        ],
       ),
     );
   }
@@ -329,20 +498,37 @@ class _StatBox extends StatelessWidget {
   final int nilai;
   final Color bg;
   final Color fg;
-  const _StatBox({required this.label, required this.nilai, required this.bg, required this.fg});
+  final bool selected;
+  final VoidCallback? onTap;
+  const _StatBox({
+    required this.label,
+    required this.nilai,
+    required this.bg,
+    required this.fg,
+    this.selected = false,
+    this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(24, 16, 12, 16),
-      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(16)),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(label, style: ks(14, w: FontWeight.w700, c: KColors.brownDark)),
-          const SizedBox(height: 4),
-          Text('$nilai', style: ks(28, w: FontWeight.w800, c: fg)),
-        ],
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(16, 14, 14, 14),
+        decoration: BoxDecoration(
+          color: bg,
+          borderRadius: BorderRadius.circular(18),
+          border: selected ? Border.all(color: fg, width: 1.8) : null,
+          boxShadow: kCardShadow,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(label, style: ks(KT.secondary, w: FontWeight.w700, c: KP.ink)),
+            const SizedBox(height: 4),
+            Text('$nilai', style: ks(28, w: FontWeight.w800, c: fg, h: 1.1)),
+          ],
+        ),
       ),
     );
   }

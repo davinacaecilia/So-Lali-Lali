@@ -8,6 +8,7 @@ import 'package:image_picker/image_picker.dart';
 
 import '../../constants/ingredient_options.dart' show cloudinaryResize;
 import '../../constants/menu_options.dart';
+import '../../purchasing/purchase/purchase_widgets.dart' show SheetDropdownField;
 import '../../services/cloudinary_service.dart';
 import '../../services/ingredient_service.dart' show ServiceException;
 import '../../services/menu_service.dart';
@@ -388,30 +389,20 @@ class _EditDetailMenuPageState extends State<EditDetailMenuPage> {
   }
 
   Widget _buildDropdown() {
-    return Container(
+    return SheetDropdownField<String>(
+      value: _category,
+      items: kMenuCategories.map((c) => c.key).toList(),
+      labelOf: (key) => kMenuCategories
+          .firstWhere((c) => c.key == key, orElse: () => kMenuCategories.first)
+          .label,
+      sheetTitle: 'Pilih Kategori Menu',
       height: 56,
+      borderRadius: 8,
+      borderColor: _brown,
+      iconColor: _brown,
       padding: const EdgeInsets.symmetric(horizontal: 15),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: _brown, width: 1),
-      ),
-      child: DropdownButtonHideUnderline(
-        child: DropdownButton<String>(
-          value: _category,
-          isExpanded: true,
-          borderRadius: BorderRadius.circular(8),
-          dropdownColor: Colors.white,
-          icon: const Icon(Icons.keyboard_arrow_down, color: _brown),
-          style: ks(13.5, w: FontWeight.w700, c: _textDark),
-          items: kMenuCategories
-              .map((c) => DropdownMenuItem(value: c.key, child: Text(c.label)))
-              .toList(),
-          onChanged: (v) {
-            if (v != null) setState(() => _category = v);
-          },
-        ),
-      ),
+      textStyle: ks(13.5, w: FontWeight.w700, c: _textDark),
+      onChanged: (v) => setState(() => _category = v),
     );
   }
 
