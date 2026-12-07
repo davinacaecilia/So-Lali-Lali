@@ -3,6 +3,8 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../auth/login.dart';
+
 /// Splash screen SO LALI-LALI
 ///
 /// Urutan animasi:
@@ -42,6 +44,7 @@ class _SplashScreenState extends State<SplashScreen>
 
   late final AnimationController _controller; // timeline utama
   late final AnimationController _loop; // efek melayang + titik loading
+  late final AnimationController _morph; // transisi single-canvas ke login
 
   late final Animation<double> _open;
   late final Animation<double> _logoFade;
@@ -51,7 +54,16 @@ class _SplashScreenState extends State<SplashScreen>
   late final Animation<double> _textFade;
   late final Animation<double> _textSpacing;
 
+  final GlobalKey _rootKey = GlobalKey();
+  final GlobalKey _splashLogoKey = GlobalKey();
+  final GlobalKey _targetLogoKey = GlobalKey();
+
+  Rect? _startLogoRect;
+  Rect? _endLogoRect;
   bool _started = false;
+  bool _assetsReady = false;
+  bool _morphing = false;
+  bool _morphDone = false;
 
   @override
   void initState() {
@@ -65,6 +77,10 @@ class _SplashScreenState extends State<SplashScreen>
       vsync: this,
       duration: const Duration(milliseconds: 1600),
     )..repeat();
+    _morph = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1150),
+    );
 
     CurvedAnimation curve(double begin, double end, Curve c) =>
         CurvedAnimation(parent: _controller, curve: Interval(begin, end, curve: c));
@@ -94,24 +110,59 @@ class _SplashScreenState extends State<SplashScreen>
     _preloadAndStart();
   }
 
+  Rect? _measureRect(GlobalKey key) {
+    final rootBox = _rootKey.currentContext?.findRenderObject() as RenderBox?;
+    final box = key.currentContext?.findRenderObject() as RenderBox?;
+    if (rootBox == null || box == null || !box.hasSize) return null;
+    final topLeft = rootBox.globalToLocal(box.localToGlobal(Offset.zero));
+    return topLeft & box.size;
+  }
+
   /// Muat semua gambar dulu supaya animasi tidak patah-patah.
   Future<void> _preloadAndStart() async {
     await Future.wait([
       precacheImage(const AssetImage('assets/images/logo.png'), context),
       precacheImage(const AssetImage('assets/images/ornament-top.png'), context),
-      precacheImage(const AssetImage('assets/images/ornament-bottom.png'), context),
+      precacheImage(
+          const AssetImage('assets/images/ornament-bottom.png'), context),
+      precacheImage(
+          const AssetImage('assets/images/ornament-top-2.png'), context),
     ]);
     if (!mounted) return;
+    setState(() => _assetsReady = true);
     await _controller.forward();
-    await Future.delayed(const Duration(milliseconds: 400));
+    await Future.delayed(const Duration(milliseconds: 220));
     if (!mounted) return;
-    Navigator.of(context).pushReplacementNamed(SplashScreen.nextRoute);
+    _loop.stop();
+
+    final startRect = _measureRect(_splashLogoKey);
+    final endRect = _measureRect(_targetLogoKey);
+    if (startRect != null && endRect != null) {
+      setState(() {
+        _startLogoRect = startRect;
+        _endLogoRect = endRect;
+        _morphing = true;
+      });
+      await _morph.forward();
+      if (!mounted) return;
+      setState(() => _morphDone = true);
+    }
+
+    if (!mounted) return;
+    Navigator.of(context).pushReplacement(
+      PageRouteBuilder<void>(
+        transitionDuration: Duration.zero,
+        pageBuilder: (context, animation, secondaryAnimation) =>
+            const LoginScreen(animateEntrance: false),
+      ),
+    );
   }
 
   @override
   void dispose() {
     _controller.dispose();
     _loop.dispose();
+    _morph.dispose();
     super.dispose();
   }
 
@@ -151,134 +202,194 @@ class _SplashScreenState extends State<SplashScreen>
     final glowSize = math.min(width, height * 0.9);
 
     return Scaffold(
-      body: AnimatedBuilder(
-        animation: Listenable.merge([_controller, _loop]),
-        builder: (context, _) {
-          // Logo melayang pelan setelah muncul
-          final float =
-              math.sin(_loop.value * 2 * math.pi) * 5 * _logoFade.value;
-
-          return Container(
-            width: double.infinity,
-            height: double.infinity,
-            // Putih di atas, memudar ke krem di bawah (sesuai Figma)
-            decoration: const BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [Colors.white, _cream],
-                stops: [0.5, 0.917],
+      body: Stack(
+        key: _rootKey,
+        fit: StackFit.expand,
+        children: [
+          if (_assetsReady)
+            IgnorePointer(
+              ignoring: !_morphDone,
+              child: LoginScreen(
+                entranceAnimation: _morph,
+                logoKey: _targetLogoKey,
+                hideLogo: !_morphDone,
               ),
             ),
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                // Cahaya lembut di belakang logo
-                Center(
-                  child: Opacity(
-                    opacity: _glow.value.clamp(0.0, 1.0),
-                    child: Container(
-                      width: glowSize,
-                      height: glowSize,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        gradient: RadialGradient(
-                          colors: [
-                            _yellow.withOpacity(0.55),
-                            _yellow.withOpacity(0.0),
+          if (!_morphDone)
+            IgnorePointer(
+              ignoring: _morphing,
+              child: AnimatedBuilder(
+                animation: Listenable.merge([_controller, _loop, _morph]),
+                builder: (context, _) {
+                  final bgFade = _morphing
+                      ? (1.0 -
+                              Curves.easeOut
+                                  .transform((_morph.value / 0.38).clamp(0.0, 1.0)))
+                          .clamp(0.0, 1.0)
+                      : 1.0;
+                  final extrasFade = _morphing
+                      ? (1.0 -
+                              Curves.easeOut
+                                  .transform((_morph.value / 0.25).clamp(0.0, 1.0)))
+                          .clamp(0.0, 1.0)
+                      : 1.0;
+                  // Logo melayang pelan setelah muncul
+                  final float = _morphing
+                      ? 0.0
+                      : math.sin(_loop.value * 2 * math.pi) *
+                          5 *
+                          _logoFade.value;
+
+                  final logoT = const Cubic(0.22, 1.0, 0.36, 1.0)
+                      .transform((_morph.value / 0.65).clamp(0.0, 1.0));
+                  final flyingRect = (_morphing &&
+                          _startLogoRect != null &&
+                          _endLogoRect != null)
+                      ? Rect.lerp(_startLogoRect, _endLogoRect, logoT)
+                      : null;
+
+                  return Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      // Background gradient (leaf DecoratedBox, tanpa saveLayer seluruh Stack)
+                      Opacity(
+                        opacity: bgFade,
+                        child: Container(
+                          width: double.infinity,
+                          height: double.infinity,
+                          decoration: const BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [Colors.white, _cream],
+                              stops: [0.5, 0.917],
+                            ),
+                          ),
+                        ),
+                      ),
+
+                      // Cahaya lembut di belakang logo
+                      Center(
+                        child: Opacity(
+                          opacity: (_glow.value * extrasFade).clamp(0.0, 1.0),
+                          child: Container(
+                            width: glowSize,
+                            height: glowSize,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              gradient: RadialGradient(
+                                colors: [
+                                  _yellow.withOpacity(0.55),
+                                  _yellow.withOpacity(0.0),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+
+                      // Logo + tagline + titik loading
+                      Center(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Opacity(
+                              opacity: _morphing
+                                  ? 0.0
+                                  : _logoFade.value.clamp(0.0, 1.0),
+                              child: Transform.translate(
+                                offset: Offset(0, _logoRise.value + float),
+                                child: Transform.scale(
+                                  scale: _logoScale.value,
+                                  child: Image.asset(
+                                    'assets/images/logo.png',
+                                    key: _splashLogoKey,
+                                    width: logoWidth,
+                                    fit: BoxFit.contain,
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            Opacity(
+                              opacity:
+                                  (_textFade.value * extrasFade).clamp(0.0, 1.0),
+                              child: Transform.translate(
+                                offset: Offset(0, 16 * (1 - _textFade.value)),
+                                child: Text(
+                                  'Supply Organizer, Laporan & Inventory',
+                                  textAlign: TextAlign.center,
+                                  style: GoogleFonts.plusJakartaSans(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w600,
+                                    letterSpacing: _textSpacing.value,
+                                    color: _brown,
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 28),
+                            Opacity(
+                              opacity:
+                                  (_textFade.value * extrasFade).clamp(0.0, 1.0),
+                              child: _loadingDots(),
+                            ),
                           ],
                         ),
                       ),
-                    ),
-                  ),
-                ),
 
-                // Logo + tagline + titik loading
-                Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Opacity(
-                        opacity: _logoFade.value.clamp(0.0, 1.0),
-                        child: Transform.translate(
-                          offset: Offset(0, _logoRise.value + float),
-                          child: Transform.scale(
-                            scale: _logoScale.value,
-                            child: Image.asset(
-                              'assets/images/logo.png',
-                              width: logoWidth,
-                              fit: BoxFit.contain,
+                      // Penutup navy: memudar saat ornamen membuka
+                      if (!_morphing)
+                        Positioned.fill(
+                          child: IgnorePointer(
+                            child: Opacity(
+                              opacity: (1 - _open.value).clamp(0.0, 1.0),
+                              child: const ColoredBox(color: _navy),
                             ),
                           ),
                         ),
-                      ),
-                      const SizedBox(height: 12),
-                      Opacity(
-                        opacity: _textFade.value.clamp(0.0, 1.0),
-                        child: Transform.translate(
-                          offset: Offset(0, 16 * (1 - _textFade.value)),
-                          child: Text(
-                            'Supply Organizer, Laporan & Inventory',
-                            textAlign: TextAlign.center,
-                            style: GoogleFonts.plusJakartaSans(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
-                              letterSpacing: _textSpacing.value,
-                              color: _brown,
-                            ),
-                          ),
+
+                      // Ornamen atas (opacity langsung di Image, tanpa saveLayer)
+                      Positioned(
+                        top: -ornamentTravel * _open.value,
+                        left: 2,
+                        right: -2,
+                        child: Image.asset(
+                          'assets/images/ornament-top.png',
+                          width: width,
+                          height: isLandscape ? ornamentHeight : null,
+                          fit: isLandscape ? BoxFit.fill : BoxFit.fitWidth,
+                          opacity: AlwaysStoppedAnimation(bgFade),
                         ),
                       ),
-                      const SizedBox(height: 28),
-                      Opacity(
-                        opacity: _textFade.value.clamp(0.0, 1.0),
-                        child: _loadingDots(),
+
+                      // Ornamen bawah (opacity langsung di Image, tanpa saveLayer)
+                      Positioned(
+                        bottom: -ornamentTravel * _open.value,
+                        left: -2,
+                        right: 2,
+                        child: Image.asset(
+                          'assets/images/ornament-bottom.png',
+                          width: width,
+                          height: isLandscape ? ornamentHeight : null,
+                          fit: isLandscape ? BoxFit.fill : BoxFit.fitWidth,
+                          opacity: AlwaysStoppedAnimation(extrasFade),
+                        ),
                       ),
+                      if (flyingRect != null)
+                        Positioned.fromRect(
+                          rect: flyingRect,
+                          child: Image.asset(
+                            'assets/images/logo.png',
+                            fit: BoxFit.contain,
+                          ),
+                        ),
                     ],
-                  ),
-                ),
-
-                // Penutup navy: memudar saat ornamen membuka
-                Positioned.fill(
-                  child: IgnorePointer(
-                    child: Opacity(
-                      opacity: (1 - _open.value).clamp(0.0, 1.0),
-                      child: const ColoredBox(color: _navy),
-                    ),
-                  ),
-                ),
-
-                // Ornamen atas: bergerak ke atas, tetapi sisakan lengkungan
-                // navy/emas di tepi layar seperti desain yang diinginkan.
-                Positioned(
-                  top: -ornamentTravel * _open.value,
-                  left: 2,
-                  right: -2,
-                  child: Image.asset(
-                    'assets/images/ornament-top.png',
-                    width: width,
-                    height: isLandscape ? ornamentHeight : null,
-                    fit: isLandscape ? BoxFit.fill : BoxFit.fitWidth,
-                  ),
-                ),
-
-                // Ornamen bawah: bergerak ke bawah dengan jarak yang sama.
-                // Bagian lengkungan tetap terlihat di tepi bawah layar.
-                Positioned(
-                  bottom: -ornamentTravel * _open.value,
-                  left: -2,
-                  right: 2,
-                  child: Image.asset(
-                    'assets/images/ornament-bottom.png',
-                    width: width,
-                    height: isLandscape ? ornamentHeight : null,
-                    fit: isLandscape ? BoxFit.fill : BoxFit.fitWidth,
-                  ),
-                ),
-              ],
+                  );
+                },
+              ),
             ),
-          );
-        },
+        ],
       ),
     );
   }
