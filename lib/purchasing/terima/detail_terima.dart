@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../kasir/kasir_theme.dart' show ks;
+import '../../kasir/kasir_widgets.dart' show showCustomDateDialog;
 import '../../kitchen/kitchen_chrome.dart' show KP;
 import '../../models/purchase_order.dart' show poWaktu;
 import '../partials/colors.dart';
@@ -294,22 +295,11 @@ class _InputItemPageState extends State<InputItemPage> {
   }
 
   Future<void> _pickDate() async {
-    final r = await showDatePicker(
-      context: context,
-      initialDate: _date,
+    final r = await showCustomDateDialog(
+      context,
+      initial: _date,
       firstDate: DateTime.now(),
       lastDate: DateTime.now().add(const Duration(days: 3650)),
-      builder: (c, child) => Theme(
-        data: Theme.of(c).copyWith(
-          colorScheme: ColorScheme.light(
-            primary: const Color(0xFFE59E2C),
-            onPrimary: Colors.white,
-            surface: Colors.white,
-            onSurface: AppColors.brownDark,
-          ),
-        ),
-        child: child!,
-      ),
     );
     if (r != null) setState(() => _date = r);
   }

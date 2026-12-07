@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../kasir/kasir_theme.dart' show ks;
-import '../../kitchen/kitchen_chrome.dart' show KP;
+import '../../kitchen/kitchen_chrome.dart' show KP, KT;
 import 'po_draft_state.dart';
 import 'purchase_widgets.dart'
     show PressScale, PurchaseSheetHeader, PurchaseTokens, kPurchaseAccent;
@@ -31,47 +31,76 @@ class StepperHeader extends StatelessWidget {
     final theme = Theme.of(context).extension<PoFlowTheme>() ?? PoFlowTheme.standard;
     final dur = _motionDuration(context, 300);
 
-    return Container(
-      decoration: BoxDecoration(
-        color: theme.surface,
-        border: Border(bottom: BorderSide(color: theme.border)),
-      ),
-      child: SafeArea(
-        bottom: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(8, 6, 16, 12),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Row(
-                children: [
-                  Semantics(
-                    label: 'Kembali',
-                    button: true,
-                    child: InkWell(
-                      onTap: onBack,
-                      borderRadius: BorderRadius.circular(22),
-                      child: SizedBox(
-                        width: 44,
-                        height: 44,
-                        child: Icon(
-                          Icons.arrow_back_rounded,
-                          color: theme.navy,
-                          size: 22,
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.dark,
+      child: Container(
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [KP.yellow, KP.cream, KP.paper],
+            stops: [0.0, 0.6, 1.0],
+          ),
+          borderRadius: const BorderRadius.vertical(bottom: Radius.circular(24)),
+          boxShadow: [
+            BoxShadow(
+              color: KP.navy.withValues(alpha: 0.12),
+              blurRadius: 14,
+              offset: const Offset(0, 5),
+            ),
+          ],
+        ),
+        child: SafeArea(
+          bottom: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 10, 20, 14),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  children: [
+                    SizedBox(
+                      width: 44,
+                      child: Semantics(
+                        label: 'Kembali',
+                        button: true,
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: onBack,
+                          child: Container(
+                            width: 42,
+                            height: 42,
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              shape: BoxShape.circle,
+                              boxShadow: [
+                                BoxShadow(
+                                  color: KP.navy.withValues(alpha: 0.22),
+                                  blurRadius: 8,
+                                  offset: const Offset(0, 3),
+                                ),
+                              ],
+                            ),
+                            child: const Icon(
+                              Icons.arrow_back_rounded,
+                              color: KP.navy,
+                              size: 24,
+                            ),
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 4),
-                  Expanded(
-                    child: Text(
-                      'Buat PO',
-                      style: ks(18, w: FontWeight.w700, c: KP.ink),
+                    Expanded(
+                      child: Text(
+                        'Buat PO',
+                        textAlign: TextAlign.center,
+                        style: ks(KT.section, w: FontWeight.w800, c: KP.brown),
+                      ),
                     ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 6),
+                    const SizedBox(width: 44),
+                  ],
+                ),
+                const SizedBox(height: 10),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 12),
                 child: Column(
@@ -125,6 +154,7 @@ class StepperHeader extends StatelessWidget {
           ),
         ),
       ),
+    ),
     );
   }
 }

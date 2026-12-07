@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../../constants/ingredient_options.dart' show cloudinaryResize;
 import '../../kasir/kasir_theme.dart' show ks;
-import '../../kitchen/kitchen_chrome.dart' show KP;
+import '../../kitchen/kitchen_chrome.dart' show KP, KitchenTopBar;
 import '../../kitchen/kitchen_inventory.dart'
     show KitchenInventory, ikonKategoriBahan;
 import '../../models/ingredient.dart' show Batch, Ingredient;
@@ -72,7 +72,7 @@ class _InformasiBahanPageState extends State<InformasiBahanPage> {
         backgroundColor: theme.background,
         body: Column(
           children: [
-            _SimpleAppBar(onBack: () => Navigator.pop(context)),
+            const KitchenTopBar(title: 'Informasi Bahan'),
             Expanded(
               child: ListenableBuilder(
                 listenable: KitchenInventory.instance,
@@ -246,59 +246,6 @@ class _InformasiBahanPageState extends State<InformasiBahanPage> {
               ),
             ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-class _SimpleAppBar extends StatelessWidget {
-  final VoidCallback onBack;
-
-  const _SimpleAppBar({required this.onBack});
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context).extension<StockDetailTheme>() ??
-        StockDetailTheme.standard;
-
-    return Container(
-      decoration: BoxDecoration(
-        color: theme.surface,
-        border: Border(bottom: BorderSide(color: theme.border)),
-      ),
-      child: SafeArea(
-        bottom: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(8, 6, 16, 8),
-          child: Row(
-            children: [
-              Semantics(
-                label: 'Kembali',
-                button: true,
-                child: InkWell(
-                  onTap: onBack,
-                  borderRadius: BorderRadius.circular(22),
-                  child: SizedBox(
-                    width: 44,
-                    height: 44,
-                    child: Icon(
-                      Icons.arrow_back_rounded,
-                      color: theme.navy,
-                      size: 22,
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 4),
-              Expanded(
-                child: Text(
-                  'Informasi bahan',
-                  style: ks(18, w: FontWeight.w700, c: theme.ink),
-                ),
-              ),
-            ],
-          ),
         ),
       ),
     );
