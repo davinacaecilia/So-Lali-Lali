@@ -1,7 +1,15 @@
 import 'package:flutter/material.dart';
 
+import '../kitchen/kitchen_chrome.dart' show KP, KT;
+import '../kitchen/kitchen_widgets.dart' show FilterSectionLabel;
 import 'kasir_model.dart';
 import 'kasir_theme.dart';
+import 'kasir_widgets.dart'
+    show
+        KasirSheetHeader,
+        KasirStickyFilterFooter,
+        showCustomDateRangeDialog,
+        showKasirSheet;
 
 /// Hasil filter Riwayat.
 class RiwayatFilter {
@@ -25,14 +33,9 @@ Future<RiwayatFilter?> showRiwayatFilterSheet(
   BuildContext context,
   RiwayatFilter current,
 ) {
-  return showModalBottomSheet<RiwayatFilter>(
-    context: context,
-    isScrollControlled: true,
-    backgroundColor: Colors.white,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-    ),
-    builder: (_) => _RiwayatFilterSheet(initial: current),
+  return showKasirSheet<RiwayatFilter>(
+    context,
+    (_) => _RiwayatFilterSheet(initial: current),
   );
 }
 
@@ -47,14 +50,13 @@ class _RiwayatFilterSheet extends StatefulWidget {
 class _RiwayatFilterSheetState extends State<_RiwayatFilterSheet> {
   late DateTimeRange? _periode = widget.initial.periode;
 
+  RiwayatFilter get _draft => RiwayatFilter(periode: _periode);
+
+  int get _matchCount =>
+      KasirStore.instance.riwayat.where(_draft.cocok).length;
+
   Future<void> _pilihTanggal() async {
-    final now = DateTime.now();
-    final res = await showDateRangePicker(
-      context: context,
-      firstDate: DateTime(now.year - 2),
-      lastDate: DateTime(now.year + 1),
-      initialDateRange: _periode,
-    );
+    final res = await showCustomDateRangeDialog(context, initial: _periode);
     if (res != null) setState(() => _periode = res);
   }
 
@@ -64,94 +66,88 @@ class _RiwayatFilterSheetState extends State<_RiwayatFilterSheet> {
         ? 'Pilih Rentang Tanggal'
         : '${formatTanggal(_periode!.start)} - ${formatTanggal(_periode!.end)}';
 
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(24, 20, 24, 20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Header: X di kiri, judul di tengah
-            Row(
+    return ConstrainedBox(
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.of(context).size.height * 0.78,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const KasirSheetHeader(
+            title: 'Filter Riwayat',
+            subtitle: 'Pilih rentang tanggal untuk menyaring transaksi',
+          ),
+          Padding(
+            padding: const EdgeInsets.only(top: 4, bottom: 24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                GestureDetector(
-                  onTap: () => Navigator.pop(context),
-                  child: const Icon(Icons.close, size: 24, color: KColors.ink),
-                ),
-                Expanded(
-                  child: Text(
-                    'Filter Riwayat',
-                    textAlign: TextAlign.center,
-                    style: ks(17, w: FontWeight.w700, c: KColors.navy),
+                const FilterSectionLabel('Periode'),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  child: GestureDetector(
+                    onTap: _pilihTanggal,
+                    child: Container(
+                      height: 52,
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        border: Border.all(
+                          color: _periode != null ? KP.orange : KP.line,
+                          width: _periode != null ? 1.5 : 1,
+                        ),
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 34,
+                            height: 34,
+                            decoration: BoxDecoration(
+                              color: KP.cream,
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: const Icon(
+                              Icons.calendar_today_outlined,
+                              size: 18,
+                              color: KP.brown,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              teksPeriode,
+                              style: ks(
+                                KT.secondary,
+                                w: _periode == null
+                                    ? FontWeight.w500
+                                    : FontWeight.w700,
+                                c: _periode == null ? KP.inkSoft : KP.ink,
+                              ),
+                            ),
+                          ),
+                          const Icon(
+                            Icons.keyboard_arrow_down_rounded,
+                            size: 22,
+                            color: KP.navy,
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
                 ),
-                const SizedBox(width: 24),
               ],
             ),
-            const SizedBox(height: 26),
-            Text('Periode', style: ks(18, w: FontWeight.w700, c: KColors.navy)),
-            const SizedBox(height: 8),
-            GestureDetector(
-              onTap: _pilihTanggal,
-              child: Container(
-                height: 48,
-                padding: const EdgeInsets.symmetric(horizontal: 14),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  border: Border.all(color: KColors.sand),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Row(
-                  children: [
-                    const Icon(Icons.calendar_today_outlined, size: 18, color: KColors.ink),
-                    const SizedBox(width: 12),
-                    Expanded(child: Text(teksPeriode, style: ks(13, w: FontWeight.w500))),
-                    const Icon(Icons.keyboard_arrow_down, size: 24, color: KColors.ink),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 32),
-            // Tombol Terapkan (gradient amber)
-            GestureDetector(
-              onTap: () => Navigator.pop(
-                context,
-                RiwayatFilter(periode: _periode),
-              ),
-              child: Container(
-                height: 54,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(12),
-                  gradient: const LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [Color(0xFFF0B45E), KColors.amber],
-                  ),
-                ),
-                child: Text('Terapkan Filter',
-                    style: ks(17, w: FontWeight.w700, c: KColors.navyDark)),
-              ),
-            ),
-            const SizedBox(height: 10),
-            // Tombol Reset (outline)
-            SizedBox(
-              height: 54,
-              child: OutlinedButton(
-                onPressed: () => setState(() {
-                  _periode = null;
-                }),
-                style: OutlinedButton.styleFrom(
-                  side: const BorderSide(color: KColors.navyDark),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                ),
-                child: Center(
-                  child: Text('Reset', style: ks(17, w: FontWeight.w700, c: KColors.navyDark)),
-                ),
-              ),
-            ),
-          ],
-        ),
+          ),
+          KasirStickyFilterFooter(
+            canReset: _draft.aktif,
+            matchCount: _matchCount,
+            showShadow: false,
+            unitLabel: 'transaksi',
+            onReset: () => setState(() => _periode = null),
+            onApply: () => Navigator.pop(context, _draft),
+          ),
+        ],
       ),
     );
   }

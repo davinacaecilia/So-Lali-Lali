@@ -1,5 +1,6 @@
 import '../../kitchen/kitchen_chrome.dart' show KP, KT, KitchenTopBar, kCardDecoration;
 import '../../kasir/kasir_theme.dart' show ks;
+import '../../kasir/kasir_widgets.dart' show showCustomDateRangeDialog;
 import 'package:flutter/material.dart';
 
 import '../partials/bottom_nav.dart';
@@ -652,25 +653,11 @@ class _FilterSheetState extends State<_FilterSheet> {
       : (widget.type == 3 ? ['Selesai', 'Diproses', 'Dibatalkan'] : ['Selesai', 'Diproses', 'Ditolak']);
 
   Future<void> _pickRange() async {
-    final r = await showDateRangePicker(
-      context: context,
+    final r = await showCustomDateRangeDialog(
+      context,
       firstDate: DateTime(2024),
       lastDate: DateTime.now().add(const Duration(days: 365)),
-      initialDateRange: _range,
-      builder: (c, child) => Theme(
-        data: Theme.of(c).copyWith(
-          colorScheme: const ColorScheme.light(
-            primary: Color(0xFFE59E2C),
-            onPrimary: Colors.white,
-            secondary: Color(0xFFF3D58D),
-            onSecondary: KP.brown,
-            surface: Colors.white,
-            onSurface: KP.brown,
-          ),
-          datePickerTheme: const DatePickerThemeData(rangeSelectionBackgroundColor: Color(0xFFF3D58D)),
-        ),
-        child: child!,
-      ),
+      initial: _range,
     );
     if (r != null) setState(() => _range = r);
   }

@@ -22,9 +22,41 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _hidePassword = true;
 
   bool _loading = false;
+  String? _emailError;
+  String? _passwordError;
+  bool _emailHasError = false;
+
+  void _applyLoginError(String message) {
+    final lower = message.toLowerCase();
+    setState(() {
+      if (lower.contains('email') && !lower.contains('password')) {
+        _emailError = message;
+        _emailHasError = true;
+        _passwordError = null;
+      } else if (lower.contains('terdaftar') || lower.contains('nonaktif')) {
+        _emailError = message;
+        _emailHasError = true;
+        _passwordError = null;
+      } else if (lower.contains('atau password')) {
+        _emailError = null;
+        _emailHasError = true;
+        _passwordError =
+            'Email atau password salah. Periksa kembali lalu coba lagi.';
+      } else {
+        _emailError = null;
+        _emailHasError = false;
+        _passwordError = message;
+      }
+    });
+  }
 
   Future<void> _login() async {
     if (_loading || _googleLoading) return;
+    setState(() {
+      _emailError = null;
+      _emailHasError = false;
+      _passwordError = null;
+    });
     if (!_formKey.currentState!.validate()) return;
     setState(() => _loading = true);
     try {
@@ -36,10 +68,10 @@ class _LoginScreenState extends State<LoginScreen> {
       Navigator.pushNamedAndRemoveUntil(
         context,
         AuthService.routeForRole(role),
-            (_) => false,
+        (_) => false,
       );
     } on AuthException catch (e) {
-      if (mounted) showAuthMessage(context, e.message);
+      if (mounted) _applyLoginError(e.message);
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -95,16 +127,41 @@ class _LoginScreenState extends State<LoginScreen> {
                     label: 'Email',
                     controller: _emailController,
                     keyboardType: TextInputType.emailAddress,
-                    validator: (value) =>
-                        value == null || !value.contains('@')
-                            ? 'Masukkan email yang valid'
-                            : null,
+                    errorText: _emailError,
+                    hasError: _emailHasError,
+                    onChanged: (_) {
+                      if (_emailError != null || _emailHasError) {
+                        setState(() {
+                          _emailError = null;
+                          _emailHasError = false;
+                        });
+                      }
+                    },
+                    validator: (value) {
+                      final v = value?.trim() ?? '';
+                      if (v.isEmpty) {
+                        return 'Email wajib diisi, contoh: nama@email.com';
+                      }
+                      if (!v.contains('@') || !v.contains('.')) {
+                        return 'Masukkan email yang valid, contoh: nama@email.com';
+                      }
+                      return null;
+                    },
                   ),
                   const SizedBox(height: 12),
                   AuthTextField(
                     label: 'Password',
                     controller: _passwordController,
                     obscureText: _hidePassword,
+                    errorText: _passwordError,
+                    onChanged: (_) {
+                      if (_passwordError != null || _emailHasError) {
+                        setState(() {
+                          _passwordError = null;
+                          _emailHasError = false;
+                        });
+                      }
+                    },
                     suffixIcon: IconButton(
                       onPressed: () =>
                           setState(() => _hidePassword = !_hidePassword),

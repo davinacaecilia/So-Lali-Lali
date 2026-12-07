@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../kitchen/kitchen_chrome.dart' show KP;
 import 'daftar_menu.dart';
 import 'dashboard_kasir.dart';
 import 'kasir_model.dart';
@@ -35,7 +36,8 @@ class _KasirScreenState extends State<KasirScreen> {
       valueListenable: store.tab,
       builder: (context, index, _) {
         return Scaffold(
-          backgroundColor: Colors.white,
+          backgroundColor: KP.bg,
+          extendBody: true,
           body: Column(
             children: [
               const KasirHeader(),

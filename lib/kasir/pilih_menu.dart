@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../kitchen/kitchen_chrome.dart' show KP, KT;
 import 'kasir_model.dart';
 import 'kasir_theme.dart';
 import 'kasir_widgets.dart';
@@ -52,7 +53,7 @@ class _PilihMenuPageState extends State<PilihMenuPage> {
         .toList();
 
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: KP.bg,
       body: Column(
         children: [
           ListenableBuilder(
@@ -61,52 +62,77 @@ class _PilihMenuPageState extends State<PilihMenuPage> {
               title: 'Pilih Menu',
               trailing: GestureDetector(
                 onTap: _openKeranjang,
-                child: Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    const Icon(Icons.shopping_cart_outlined, size: 28, color: KColors.ink),
-                    if (_store.cart.isNotEmpty)
-                      Positioned(
-                        right: -2,
-                        top: -2,
-                        child: Container(
-                          width: 10,
-                          height: 10,
-                          decoration: const BoxDecoration(
-                            color: KColors.amber,
-                            shape: BoxShape.circle,
+                child: Container(
+                  width: 42,
+                  height: 42,
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    shape: BoxShape.circle,
+                    boxShadow: [
+                      BoxShadow(
+                        color: KP.navy.withValues(alpha: 0.22),
+                        blurRadius: 8,
+                        offset: const Offset(0, 3),
+                      ),
+                    ],
+                  ),
+                  child: Stack(
+                    alignment: Alignment.center,
+                    clipBehavior: Clip.none,
+                    children: [
+                      const Icon(
+                        Icons.shopping_cart_outlined,
+                        size: 22,
+                        color: KP.navy,
+                      ),
+                      if (_store.cart.isNotEmpty)
+                        Positioned(
+                          right: 6,
+                          top: 6,
+                          child: Container(
+                            width: 10,
+                            height: 10,
+                            decoration: const BoxDecoration(
+                              color: KP.orange,
+                              shape: BoxShape.circle,
+                            ),
                           ),
                         ),
-                      ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(25, 23, 25, 12),
+            padding: const EdgeInsets.fromLTRB(20, 18, 20, 12),
             child: KSearchField(
               hint: 'Cari nama menu',
               onChanged: (v) => setState(() => _query = v),
             ),
           ),
           SizedBox(
-            height: 34,
+            height: 36,
             child: ListView(
               scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 25),
+              padding: const EdgeInsets.symmetric(horizontal: 20),
               children: [
                 _chip('Semua', null),
                 for (final k in _store.kategoriList) _chip(k, k),
               ],
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 12),
           Expanded(
             child: menus.isEmpty
-                ? Center(child: Text('Menu tidak ditemukan', style: ks(14, c: KColors.muted)))
+                ? Center(
+                    child: Text(
+                      'Menu tidak ditemukan',
+                      style: ks(KT.secondary, c: KP.inkSoft),
+                    ),
+                  )
                 : ListView.builder(
-                    padding: EdgeInsets.zero,
+                    padding: const EdgeInsets.only(bottom: 16),
                     itemCount: menus.length,
                     itemBuilder: (context, i) {
                       final m = menus[i];
@@ -132,70 +158,96 @@ class _PilihMenuPageState extends State<PilihMenuPage> {
   Widget _chip(String label, String? value) {
     final on = _kategori == value;
     return Padding(
-      padding: const EdgeInsets.only(right: 6),
+      padding: const EdgeInsets.only(right: 8),
       child: GestureDetector(
         onTap: () => setState(() => _kategori = value),
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 16),
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: on ? KColors.navyLight : KColors.creamField,
-            borderRadius: BorderRadius.circular(6),
+            color: on ? KP.orange : Colors.white,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: on ? KP.orange : KP.line),
           ),
-          child: Text(label,
-              style: ks(13, w: FontWeight.w600, c: on ? Colors.white : KColors.brown)),
+          child: Text(
+            label,
+            style: ks(
+              KT.caption + 1,
+              w: FontWeight.w700,
+              c: on ? Colors.white : KP.brown,
+            ),
+          ),
         ),
       ),
     );
   }
 
   Widget _bottomPanel(MenuProduk m) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.fromLTRB(25, 20, 25, 20),
-          decoration: const BoxDecoration(
-            color: KColors.creamField,
-            border: Border(top: BorderSide(color: KColors.border)),
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        boxShadow: [
+          BoxShadow(
+            color: KP.navy.withValues(alpha: 0.12),
+            blurRadius: 14,
+            offset: const Offset(0, -4),
           ),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(m.nama, style: ks(14, w: FontWeight.w700, c: KColors.rust)),
-                    Text(rupiah(m.harga), style: ks(12, c: KColors.rust)),
-                  ],
+        ],
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
+            decoration: const BoxDecoration(
+              color: KP.cream,
+              borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+              border: Border(bottom: BorderSide(color: KP.line)),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        m.nama,
+                        style: ks(KT.body, w: FontWeight.w700, c: KP.brown),
+                      ),
+                      Text(
+                        rupiah(m.harga),
+                        style: ks(KT.secondary, w: FontWeight.w600, c: KP.inkSoft),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              QtyStepper(
-                qty: _qty,
-                size: 28,
-                onMinus: () => setState(() => _qty = _qty > 1 ? _qty - 1 : 1),
-                onPlus: () => setState(() => _qty++),
-              ),
-            ],
+                QtyStepper(
+                  qty: _qty,
+                  size: 30,
+                  onMinus: () => setState(() => _qty = _qty > 1 ? _qty - 1 : 1),
+                  onPlus: () => setState(() => _qty++),
+                ),
+              ],
+            ),
           ),
-        ),
-        Container(
-          color: Colors.white,
-          padding: const EdgeInsets.fromLTRB(25, 16, 25, 0),
-          child: SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.only(bottom: 16),
-              child: KButton(
-                label: 'Tambahkan ke Keranjang',
-                icon: Icons.shopping_cart_outlined,
-                onPressed: _tambah,
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
+            child: SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 16),
+                child: KButton(
+                  label: 'Tambahkan ke Keranjang',
+                  icon: Icons.shopping_cart_outlined,
+                  onPressed: _tambah,
+                ),
               ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

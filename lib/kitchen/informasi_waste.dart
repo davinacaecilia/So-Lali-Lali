@@ -23,15 +23,62 @@ class InformasiWastePage extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(25, 19, 25, 30),
               children: [
                 if (waste.photoUrl != null && waste.photoUrl!.isNotEmpty)
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(14),
-                    child: Image.network(
-                      waste.photoUrl!,
-                      height: 168,
-                      width: double.infinity,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) =>
-                          KImage(waste.bahan.gambar, height: 168, radius: 8),
+                  GestureDetector(
+                    onTap: () => showOpnamePhotoPreview(
+                      context,
+                      photoUrl: waste.photoUrl,
+                      title: 'Foto Bukti Waste',
+                    ),
+                    child: Stack(
+                      children: [
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(14),
+                          child: Image.network(
+                            waste.photoUrl!,
+                            height: 168,
+                            width: double.infinity,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) => KImage(
+                              waste.bahan.gambar,
+                              height: 168,
+                              radius: 8,
+                            ),
+                          ),
+                        ),
+                        Positioned(
+                          right: 10,
+                          bottom: 10,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.black54,
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(
+                                  Icons.zoom_in_rounded,
+                                  color: Colors.white,
+                                  size: 16,
+                                ),
+                                const SizedBox(width: 4),
+                                Text(
+                                  'Preview',
+                                  style: ks(
+                                    11,
+                                    w: FontWeight.w600,
+                                    c: Colors.white,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   )
                 else

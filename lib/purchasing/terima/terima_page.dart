@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
 
+import '../../kasir/kasir_model.dart' show formatTanggal;
 import '../../kasir/kasir_theme.dart' show ks;
-import '../../kitchen/kitchen_chrome.dart' show KP, KitchenSearchField;
+import '../../kasir/kasir_widgets.dart' show showCustomDateRangeDialog;
+import '../../kitchen/kitchen_chrome.dart'
+    show KP, KitchenSearchField, kCardDecoration;
+import '../../kitchen/kitchen_widgets.dart' show RemovableFilterChip;
 import '../../models/purchase_order.dart' show PoStatus, poWaktu;
 import '../../services/po_service.dart';
 import '../../services/receipt_service.dart';
@@ -38,6 +42,26 @@ class TerimaPage extends StatefulWidget {
 class _TerimaPageState extends State<TerimaPage> {
   int _sel = 0;
   String _query = '';
+  DateTimeRange? _range;
+
+  Future<void> _pickRange() async {
+    final now = DateTime.now();
+    final res = await showCustomDateRangeDialog(
+      context,
+      initial: _range,
+      firstDate: DateTime(now.year - 2),
+      lastDate: DateTime(now.year + 1),
+    );
+    if (res != null) setState(() => _range = res);
+  }
+
+  bool _cocokTanggal(DateTime t) {
+    if (_range == null) return true;
+    final mulai = DateTime(_range!.start.year, _range!.start.month, _range!.start.day);
+    final akhir = DateTime(_range!.end.year, _range!.end.month, _range!.end.day)
+        .add(const Duration(days: 1));
+    return !t.isBefore(mulai) && t.isBefore(akhir);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -59,6 +83,7 @@ class _TerimaPageState extends State<TerimaPage> {
     ];
     final list = all
         .where((e) => f == null || e.status == f)
+        .where((e) => _cocokTanggal(e.po.createdAt))
         .where((e) =>
             q.isEmpty ||
             e.code.toLowerCase().contains(q) ||
@@ -76,10 +101,48 @@ class _TerimaPageState extends State<TerimaPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  KitchenSearchField(
-                    hint: 'Cari nomor PO atau supplier',
-                    onChanged: (v) => setState(() => _query = v),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: KitchenSearchField(
+                          hint: 'Cari nomor PO atau supplier',
+                          onChanged: (v) => setState(() => _query = v),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Material(
+                        color: _range != null ? KP.cream : Colors.white,
+                        borderRadius: BorderRadius.circular(18),
+                        child: InkWell(
+                          onTap: _pickRange,
+                          borderRadius: BorderRadius.circular(18),
+                          child: Container(
+                            width: 52,
+                            height: 52,
+                            decoration: _range != null
+                                ? BoxDecoration(
+                                    borderRadius: BorderRadius.circular(18),
+                                    border: Border.all(color: KP.orange),
+                                  )
+                                : kCardDecoration(),
+                            child: Icon(
+                              Icons.calendar_month_rounded,
+                              color: _range != null ? KP.orange : KP.brown,
+                              size: 24,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
+                  if (_range != null) ...[
+                    const SizedBox(height: 10),
+                    RemovableFilterChip(
+                      label:
+                          '${formatTanggal(_range!.start)} - ${formatTanggal(_range!.end)}',
+                      onRemove: () => setState(() => _range = null),
+                    ),
+                  ],
                   const SizedBox(height: 20),
                   Row(
                     children: [
@@ -232,28 +295,58 @@ class _PoCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 4),
-            Text(
-              supplierName,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: ks(14, w: FontWeight.w600, c: KP.ink),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              'Dipesan ${poWaktu(po.po.createdAt)}',
-              style: ks(12, w: FontWeight.w400, c: KP.inkSoft),
-            ),
-            const SizedBox(height: 12),
             Row(
               children: [
+                Expanded(
+                  child: Text(
+                    supplierName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: ks(14, w: FontWeight.w600, c: KP.inkSoft),
+                  ),
+                ),
+                const SizedBox(width: 8),
                 Text(
                   '$totalItems item',
-                  style: ks(13, w: FontWeight.w500, c: KP.inkSoft),
+                  style: ks(13, w: FontWeight.w700, c: KP.navy),
                 ),
-                const Spacer(),
-                Text(
-                  formatRp(po.po.total),
-                  style: rupiahTextStyle(15, w: FontWeight.w700, c: KP.ink),
+              ],
+            ),
+            const Divider(height: 20, color: KP.line),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Dipesan ${poWaktu(po.po.createdAt)}',
+                        style: ks(12, w: FontWeight.w400, c: KP.inkSoft),
+                      ),
+                      if (done && po.receivedDate != null) ...[
+                        const SizedBox(height: 3),
+                        Text(
+                          'Diterima ${po.receivedDate}',
+                          style: ks(12, w: FontWeight.w600, c: KP.brown),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                      'Total',
+                      style: ks(11, w: FontWeight.w500, c: KP.inkSoft),
+                    ),
+                    Text(
+                      formatRp(po.po.total),
+                      style: rupiahTextStyle(15, w: FontWeight.w800, c: KP.ink),
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -317,12 +410,6 @@ class _PoCard extends StatelessWidget {
                     ),
                   ),
                 ],
-              ),
-            ] else if (po.receivedDate != null) ...[
-              const SizedBox(height: 8),
-              Text(
-                'Diterima ${po.receivedDate}',
-                style: ks(12, w: FontWeight.w500, c: KP.inkSoft),
               ),
             ],
           ],

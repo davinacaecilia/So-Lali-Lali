@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../kasir/kasir_theme.dart' show ks;
 import '../kitchen/kitchen_chrome.dart' show KP, KT, kCardDecoration;
+import '../kitchen/kitchen_widgets.dart' show KPill;
 import '../kitchen/kitchen_model.dart' show KitchenStore, RestockStatus;
 import '../models/opname_data.dart' show OpnameSession, OpnameStatus;
 import '../models/purchase_order.dart' show PoStatus, PurchaseOrder;
@@ -441,7 +442,7 @@ class _RestockCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       decoration: kCardDecoration(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -460,8 +461,7 @@ class _RestockCard extends StatelessWidget {
             for (int i = 0; i < items.length; i++) ...[
               if (i > 0)
                 const Divider(
-                  height: 18,
-                  thickness: 1,
+                  height: 1,
                   color: KP.line,
                 ),
               _RestockRow(item: items[i]),
@@ -482,7 +482,7 @@ class _RestockRow extends StatelessWidget {
       case _ItemType.box:
         return Icons.inventory_2;
       case _ItemType.po:
-        return Icons.monetization_on_outlined;
+        return Icons.shopping_bag_outlined;
       case _ItemType.terima:
         return Icons.volunteer_activism_outlined;
       case _ItemType.opname:
@@ -514,27 +514,49 @@ class _RestockRow extends StatelessWidget {
     Navigator.push(context, MaterialPageRoute(builder: (_) => page));
   }
 
+  (Color, Color) get _warna {
+    switch (item.type) {
+      case _ItemType.box:
+        return (KP.yellow.withValues(alpha: 0.6), KP.brown);
+      case _ItemType.po:
+        return (KP.cream, KP.brown);
+      case _ItemType.terima:
+        return (KP.sand, KP.brown);
+      case _ItemType.opname:
+        return (const Color(0xFFDCE4F2), KP.navy);
+    }
+  }
+
+  static String _statusLabel(AppStatus s) => switch (s) {
+        AppStatus.diproses => 'Diproses',
+        AppStatus.menunggu => 'Menunggu',
+        AppStatus.disetujui => 'Disetujui',
+        AppStatus.ditolak => 'Ditolak',
+        AppStatus.selesai => 'Selesai',
+      };
+
   @override
-  Widget build(BuildContext context) => GestureDetector(
-        behavior: HitTestBehavior.opaque,
+  Widget build(BuildContext context) => InkWell(
+        borderRadius: BorderRadius.circular(12),
         onTap: () => _open(context),
         child: _content(context),
       );
 
   Widget _content(BuildContext context) {
+    final (bg, fg) = _warna;
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
+      padding: const EdgeInsets.symmetric(vertical: 12),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           Container(
-            width: 42,
-            height: 42,
+            width: 48,
+            height: 48,
             decoration: BoxDecoration(
-              color: AppColors.iconTile,
-              borderRadius: BorderRadius.circular(12),
+              color: bg,
+              borderRadius: BorderRadius.circular(14),
             ),
-            child: Icon(_icon, color: AppColors.iconBrown, size: 22),
+            child: Icon(_icon, color: fg, size: 24),
           ),
           const SizedBox(width: 14),
           Expanded(
@@ -545,14 +567,14 @@ class _RestockRow extends StatelessWidget {
                   item.title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: ks(15, w: FontWeight.w700, c: KP.ink, h: 1.25),
+                  style: ks(KT.body, w: FontWeight.w700, c: KP.ink),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   item.subtitle,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: ks(12, w: FontWeight.w400, c: KP.inkSoft, h: 1.3),
+                  style: ks(KT.caption + 1, c: KP.inkSoft),
                 ),
               ],
             ),
@@ -562,16 +584,16 @@ class _RestockRow extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               if (item.status != null)
-                StatusBadge(status: item.status!)
+                KPill.status(_statusLabel(item.status!))
               else
                 Text(
                   item.trailingText!,
-                  style: ks(14, w: FontWeight.w700, c: KP.navy, h: 1.25),
+                  style: ks(KT.body, w: FontWeight.w800, c: KP.navy),
                 ),
               const SizedBox(height: 4),
               Text(
                 item.time,
-                style: ks(11.5, w: FontWeight.w400, c: KP.inkSoft),
+                style: ks(KT.caption, c: KP.inkSoft),
               ),
             ],
           ),

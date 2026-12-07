@@ -1,10 +1,20 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
-import '../../kitchen/kitchen_chrome.dart' show KP;
+import '../../kitchen/kitchen_chrome.dart'
+    show KP, KitchenSearchField, kCardDecoration;
+import '../../kitchen/kitchen_widgets.dart'
+    show
+        FilterButtonWithBadge,
+        FilterChipX,
+        FilterSectionLabel,
+        FilterSheetFrame,
+        RemovableFilterChip,
+        showKSheet;
 import '../../models/ingredient.dart' show Ingredient;
 import '../../services/ingredient_service.dart' show IngredientService;
 import '../partials/colors.dart';
-import 'purchase_widgets.dart' show PurchaseSheetHeader;
+import 'purchase_widgets.dart' show PurchaseSheetHeader, PurchaseStatusColors;
 
 /// Popup "Pilih Bahan" (bottom sheet) - dipakai di halaman Buat PO manual
 /// (tombol "Tambah Bahan"). Hanya tampilan, data masih dummy.
@@ -22,6 +32,7 @@ class BahanOption {
   final String unit;
   final double stock;
   final StokLevel level;
+  final String? photoUrl;
 
   const BahanOption({
     required this.id,
@@ -30,6 +41,7 @@ class BahanOption {
     required this.unit,
     required this.stock,
     required this.level,
+    this.photoUrl,
   });
 
   String get stockText =>
@@ -47,6 +59,7 @@ BahanOption _keOpsi(Ingredient i) => BahanOption(
   level: i.totalStock <= 0
       ? StokLevel.habis
       : (i.totalStock <= i.minStock ? StokLevel.menipis : StokLevel.aman),
+  photoUrl: i.photoUrl,
 );
 
 /// Tampilkan popup. Mengembalikan [BahanOption] yang dipilih.
@@ -85,16 +98,50 @@ class _PilihBahanSheet extends StatefulWidget {
 
 class _PilihBahanSheetState extends State<_PilihBahanSheet> {
   String _query = '';
+  Set<String> _kategori = const {};
+  Set<StokLevel> _status = const {};
   final _stream = IngredientService.instance.watchAll();
+  List<BahanOption> _latestAll = const [];
+
+  int get _filterCount => _kategori.length + _status.length;
 
   List<BahanOption> _filtrasi(List<BahanOption> semua) {
-    final list = semua
-        .where((b) => b.name.toLowerCase().contains(_query.toLowerCase()))
-        .toList();
+    final list = semua.where((b) {
+      if (_kategori.isNotEmpty && !_kategori.contains(b.category)) return false;
+      if (_status.isNotEmpty && !_status.contains(b.level)) return false;
+      if (_query.isNotEmpty &&
+          !b.name.toLowerCase().contains(_query.toLowerCase())) {
+        return false;
+      }
+      return true;
+    }).toList();
     // Habis & menipis di atas supaya mudah dipilih untuk restock.
     list.sort((a, b) => a.level.index.compareTo(b.level.index));
     return list;
   }
+
+  Future<void> _openFilter() async {
+    final res = await showKSheet<({Set<String> kategori, Set<StokLevel> status})>(
+      context,
+      (_) => _FilterPilihBahanSheet(
+        allItems: _latestAll,
+        initialKategori: _kategori,
+        initialStatus: _status,
+      ),
+    );
+    if (res != null) {
+      setState(() {
+        _kategori = res.kategori;
+        _status = res.status;
+      });
+    }
+  }
+
+  static String _statusLabel(StokLevel l) => switch (l) {
+        StokLevel.habis => 'Habis',
+        StokLevel.menipis => 'Menipis',
+        StokLevel.aman => 'Aman',
+      };
 
   @override
   Widget build(BuildContext context) {
@@ -106,9 +153,50 @@ class _PilihBahanSheetState extends State<_PilihBahanSheet> {
             subtitle: 'Tambahkan bahan ke daftar Purchase Order',
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
-            child: _SearchBox(onChanged: (v) => setState(() => _query = v)),
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 10),
+            child: Row(
+              children: [
+                Expanded(
+                  child: KitchenSearchField(
+                    hint: 'Cari nama bahan',
+                    onChanged: (v) => setState(() => _query = v),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                FilterButtonWithBadge(
+                  activeCount: _filterCount,
+                  onTap: _openFilter,
+                ),
+              ],
+            ),
           ),
+          if (_filterCount > 0)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final k in _kategori)
+                      RemovableFilterChip(
+                        label: k.split(' & ').first,
+                        onRemove: () => setState(() {
+                          _kategori = Set<String>.from(_kategori)..remove(k);
+                        }),
+                      ),
+                    for (final s in _status)
+                      RemovableFilterChip(
+                        label: _statusLabel(s),
+                        onRemove: () => setState(() {
+                          _status = Set<StokLevel>.from(_status)..remove(s);
+                        }),
+                      ),
+                  ],
+                ),
+              ),
+            ),
           Expanded(
             child: StreamBuilder<List<Ingredient>>(
               stream: _stream,
@@ -119,7 +207,8 @@ class _PilihBahanSheetState extends State<_PilihBahanSheet> {
                 if (!snap.hasData) {
                   return const Center(child: CircularProgressIndicator());
                 }
-                final items = _filtrasi(snap.data!.map(_keOpsi).toList());
+                _latestAll = snap.data!.map(_keOpsi).toList();
+                final items = _filtrasi(_latestAll);
                 return items.isEmpty
                     ? const Center(
                   child: Text(
@@ -132,9 +221,9 @@ class _PilihBahanSheetState extends State<_PilihBahanSheet> {
                   ),
                 )
                     : ListView.separated(
-                  padding: const EdgeInsets.fromLTRB(23, 6, 23, 16),
+                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
                   itemCount: items.length,
-                  separatorBuilder: (_, __) => const SizedBox(height: 14),
+                  separatorBuilder: (_, __) => const SizedBox(height: 10),
                   itemBuilder: (_, i) {
                     final b = items[i];
                     final bool added = widget.alreadyAdded.contains(b.name);
@@ -154,47 +243,45 @@ class _PilihBahanSheetState extends State<_PilihBahanSheet> {
   }
 }
 
-class _SearchBox extends StatelessWidget {
-  final ValueChanged<String> onChanged;
+class _BahanThumb extends StatelessWidget {
+  final String? photoUrl;
+  const _BahanThumb({this.photoUrl});
 
-  const _SearchBox({required this.onChanged});
+  Widget _fallback() => Container(
+        width: 48,
+        height: 48,
+        decoration: BoxDecoration(
+          color: KP.cream,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: const Icon(
+          Icons.inventory_2_outlined,
+          size: 22,
+          color: KP.brown,
+        ),
+      );
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      height: 44,
-      padding: const EdgeInsets.symmetric(horizontal: 12),
-      decoration: BoxDecoration(
-        color: AppColors.cardWarnBg,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: AppColors.cardWarnBorder, width: 1),
-      ),
-      child: Row(
-        children: [
-          const Icon(Icons.search, color: AppColors.iconBrown, size: 22),
-          const SizedBox(width: 8),
-          Expanded(
-            child: TextField(
-              onChanged: onChanged,
-              style: const TextStyle(
-                fontFamily: kFont,
-                fontSize: 14,
-                color: AppColors.brownDark,
-              ),
-              decoration: InputDecoration(
-                isDense: true,
-                border: InputBorder.none,
-                hintText: 'Cari nama bahan',
-                hintStyle: TextStyle(
-                  fontFamily: kFont,
-                  fontSize: 14,
-                  color: AppColors.subText.withOpacity(0.7),
-                ),
-              ),
+    final url = photoUrl?.trim();
+    if (url == null || url.isEmpty) return _fallback();
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(12),
+      child: url.startsWith('http')
+          ? Image.network(
+              url,
+              width: 48,
+              height: 48,
+              fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) => _fallback(),
+            )
+          : Image.asset(
+              'assets/images/$url',
+              width: 48,
+              height: 48,
+              fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) => _fallback(),
             ),
-          ),
-        ],
-      ),
     );
   }
 }
@@ -213,76 +300,84 @@ class _BahanRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(8),
-      child: Opacity(
-        opacity: disabled ? 0.55 : 1,
-        child: Row(
-          children: [
-            Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                color: AppColors.iconTile,
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: const Icon(Icons.inventory_2_outlined,
-                  size: 20, color: AppColors.iconBrown),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    bahan.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontFamily: kFont,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.brownDark,
-                    ),
-                  ),
-                  Text(
-                    '${bahan.category.split(' & ').first} · ${bahan.unit}',
-                    style: const TextStyle(
-                      fontFamily: kFont,
-                      fontSize: 11,
-                      color: AppColors.subText,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 8),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(18),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          decoration: kCardDecoration(),
+          child: Opacity(
+            opacity: disabled ? 0.55 : 1,
+            child: Row(
               children: [
-                disabled
-                    ? const _Chip(
-                  label: 'Sudah dalam daftar',
-                  bg: Color(0xFFEDE6DA),
-                  fg: AppColors.subText,
-                )
-                    : _levelChip(bahan.level),
+                _BahanThumb(photoUrl: bahan.photoUrl),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        bahan.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontFamily: kFont,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: KP.ink,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        '${bahan.category.split(' & ').first} · ${bahan.unit}',
+                        style: const TextStyle(
+                          fontFamily: kFont,
+                          fontSize: 12,
+                          color: KP.inkSoft,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    disabled
+                        ? const _Chip(
+                            label: 'Sudah dalam daftar',
+                            bg: Color(0xFFEDE6DA),
+                            fg: AppColors.subText,
+                          )
+                        : _levelChip(bahan.level),
+                    if (!disabled) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        bahan.stockText,
+                        style: const TextStyle(
+                          fontFamily: kFont,
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                          color: KP.ink,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
                 if (!disabled) ...[
-                  const SizedBox(height: 2),
-                  Text(
-                    bahan.stockText,
-                    style: const TextStyle(
-                      fontFamily: kFont,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.brownDark,
-                    ),
+                  const SizedBox(width: 8),
+                  const Icon(
+                    Icons.add_circle_outline_rounded,
+                    size: 22,
+                    color: KP.orange,
                   ),
                 ],
               ],
             ),
-          ],
+          ),
         ),
       ),
     );
@@ -354,6 +449,167 @@ class _Chip extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _FilterPilihBahanSheet extends StatefulWidget {
+  final List<BahanOption> allItems;
+  final Set<String> initialKategori;
+  final Set<StokLevel> initialStatus;
+
+  const _FilterPilihBahanSheet({
+    required this.allItems,
+    required this.initialKategori,
+    required this.initialStatus,
+  });
+
+  @override
+  State<_FilterPilihBahanSheet> createState() => _FilterPilihBahanSheetState();
+}
+
+class _FilterPilihBahanSheetState extends State<_FilterPilihBahanSheet> {
+  late final Set<String> _kategori = Set<String>.from(widget.initialKategori);
+  late final Set<StokLevel> _status = Set<StokLevel>.from(widget.initialStatus);
+
+  List<String> get _kategoriList =>
+      ({for (final b in widget.allItems) b.category}).toList()..sort();
+
+  int _catCount(String? k) {
+    return widget.allItems.where((b) {
+      if (_status.isNotEmpty && !_status.contains(b.level)) return false;
+      if (k != null && b.category != k) return false;
+      return true;
+    }).length;
+  }
+
+  int _statusCount(StokLevel? s) {
+    return widget.allItems.where((b) {
+      if (_kategori.isNotEmpty && !_kategori.contains(b.category)) return false;
+      if (s != null && b.level != s) return false;
+      return true;
+    }).length;
+  }
+
+  int get _matchCount {
+    return widget.allItems.where((b) {
+      if (_kategori.isNotEmpty && !_kategori.contains(b.category)) return false;
+      if (_status.isNotEmpty && !_status.contains(b.level)) return false;
+      return true;
+    }).length;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    const sc = PurchaseStatusColors.standard;
+    return FilterSheetFrame(
+      title: 'Filter Bahan',
+      subtitle: 'Saring bahan berdasarkan kategori dan status stok',
+      canReset: _kategori.isNotEmpty || _status.isNotEmpty,
+      matchCount: _matchCount,
+      itemUnitLabel: 'bahan',
+      onReset: () => setState(() {
+        _kategori.clear();
+        _status.clear();
+      }),
+      onApply: () => Navigator.pop(
+        context,
+        (kategori: _kategori, status: _status),
+      ),
+      children: [
+        const FilterSectionLabel('Kategori'),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              FilterChipX(
+                label: 'Semua Kategori',
+                count: _catCount(null),
+                selected: _kategori.isEmpty,
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  setState(() => _kategori.clear());
+                },
+              ),
+              for (final k in _kategoriList)
+                FilterChipX(
+                  label: k.split(' & ').first,
+                  count: _catCount(k),
+                  selected: _kategori.contains(k),
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    setState(() {
+                      if (!_kategori.add(k)) _kategori.remove(k);
+                    });
+                  },
+                ),
+            ],
+          ),
+        ),
+        const FilterSectionLabel('Status Stok'),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              FilterChipX(
+                label: 'Semua',
+                count: _statusCount(null),
+                selected: _status.isEmpty,
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  setState(() => _status.clear());
+                },
+              ),
+              FilterChipX(
+                label: 'Habis',
+                count: _statusCount(StokLevel.habis),
+                dotColor: sc.rejectedFg,
+                selected: _status.contains(StokLevel.habis),
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  setState(() {
+                    if (!_status.add(StokLevel.habis)) {
+                      _status.remove(StokLevel.habis);
+                    }
+                  });
+                },
+              ),
+              FilterChipX(
+                label: 'Menipis',
+                count: _statusCount(StokLevel.menipis),
+                dotColor: AppColors.menipisChipText,
+                selected: _status.contains(StokLevel.menipis),
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  setState(() {
+                    if (!_status.add(StokLevel.menipis)) {
+                      _status.remove(StokLevel.menipis);
+                    }
+                  });
+                },
+              ),
+              FilterChipX(
+                label: 'Aman',
+                count: _statusCount(StokLevel.aman),
+                dotColor: sc.receivedFg,
+                selected: _status.contains(StokLevel.aman),
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  setState(() {
+                    if (!_status.add(StokLevel.aman)) {
+                      _status.remove(StokLevel.aman);
+                    }
+                  });
+                },
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

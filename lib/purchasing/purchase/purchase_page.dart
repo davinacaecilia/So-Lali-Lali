@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
 
+import '../../kasir/kasir_model.dart' show formatTanggal;
 import '../../kasir/kasir_theme.dart' show ks;
-import '../../kitchen/kitchen_chrome.dart' show KP, KitchenSearchField;
+import '../../kasir/kasir_widgets.dart' show showCustomDateRangeDialog;
+import '../../kitchen/kitchen_chrome.dart'
+    show KP, KitchenSearchField, kCardDecoration;
+import '../../kitchen/kitchen_widgets.dart' show RemovableFilterChip;
 import '../../kitchen/kitchen_model.dart'
     show KitchenStore, RestockRequest, RestockStatus;
 import '../../models/purchase_order.dart';
@@ -36,6 +40,26 @@ class PurchasePage extends StatefulWidget {
 class _PurchasePageState extends State<PurchasePage> {
   late int _selectedFilter;
   String _query = '';
+  DateTimeRange? _range;
+
+  Future<void> _pickRange() async {
+    final now = DateTime.now();
+    final res = await showCustomDateRangeDialog(
+      context,
+      initial: _range,
+      firstDate: DateTime(now.year - 2),
+      lastDate: DateTime(now.year + 1),
+    );
+    if (res != null) setState(() => _range = res);
+  }
+
+  bool _cocokTanggal(DateTime t) {
+    if (_range == null) return true;
+    final mulai = DateTime(_range!.start.year, _range!.start.month, _range!.start.day);
+    final akhir = DateTime(_range!.end.year, _range!.end.month, _range!.end.day)
+        .add(const Duration(days: 1));
+    return !t.isBefore(mulai) && t.isBefore(akhir);
+  }
 
   @override
   void initState() {
@@ -69,6 +93,7 @@ class _PurchasePageState extends State<PurchasePage> {
 
     final List<PurchaseOrder> items = PoService.instance.orders
         .where((e) => filter == null || e.status == filter)
+        .where((e) => _cocokTanggal(e.createdAt))
         .where((e) =>
             q.isEmpty ||
             e.code.toLowerCase().contains(q) ||
@@ -95,10 +120,48 @@ class _PurchasePageState extends State<PurchasePage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  KitchenSearchField(
-                    hint: 'Cari nomor PO atau supplier',
-                    onChanged: (v) => setState(() => _query = v),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: KitchenSearchField(
+                          hint: 'Cari nomor PO atau supplier',
+                          onChanged: (v) => setState(() => _query = v),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Material(
+                        color: _range != null ? KP.cream : Colors.white,
+                        borderRadius: BorderRadius.circular(18),
+                        child: InkWell(
+                          onTap: _pickRange,
+                          borderRadius: BorderRadius.circular(18),
+                          child: Container(
+                            width: 52,
+                            height: 52,
+                            decoration: _range != null
+                                ? BoxDecoration(
+                                    borderRadius: BorderRadius.circular(18),
+                                    border: Border.all(color: KP.orange),
+                                  )
+                                : kCardDecoration(),
+                            child: Icon(
+                              Icons.calendar_month_rounded,
+                              color: _range != null ? KP.orange : KP.brown,
+                              size: 24,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
+                  if (_range != null) ...[
+                    const SizedBox(height: 10),
+                    RemovableFilterChip(
+                      label:
+                          '${formatTanggal(_range!.start)} - ${formatTanggal(_range!.end)}',
+                      onRemove: () => setState(() => _range = null),
+                    ),
+                  ],
                   const SizedBox(height: 20),
 
                   // ---------- BAGIAN 1: PERLU DIBUATKAN PO ----------

@@ -142,6 +142,7 @@ class Transaksi {
   final String kode;
   final DateTime waktu;
   final String kasir;
+  final String? namaPembeli;
   final String metodeBayar;
   final String status;
   final String? alasanBatal; // CancelReason.*
@@ -153,6 +154,7 @@ class Transaksi {
     required this.waktu,
     required this.items,
     this.kasir = '-',
+    this.namaPembeli,
     this.metodeBayar = 'Cash',
     this.status = TrxStatus.diproses,
     this.alasanBatal,
@@ -167,6 +169,7 @@ class Transaksi {
       // createdAt masih null sesaat setelah disimpan (menunggu server).
       waktu: (d['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
       kasir: d['cashierName'] ?? '-',
+      namaPembeli: (d['customerName'] as String?)?.trim(),
       metodeBayar: d['paymentMethod'] ?? '-',
       status: d['status'] ?? TrxStatus.diproses,
       alasanBatal: d['cancelReason'] as String?,
@@ -214,6 +217,24 @@ class KasirStore extends ChangeNotifier {
   bool loading = true;
   String? error;
   String kasirNama = 'Kasir';
+
+  /// Nama pembeli per kode transaksi (frontend-only, tanpa ubah backend).
+  final Map<String, String> customerNames = {};
+
+  String? customerNameFor(String kode) {
+    final v = customerNames[kode]?.trim();
+    return (v == null || v.isEmpty) ? null : v;
+  }
+
+  void setCustomerName(String kode, String? name) {
+    final trimmed = name?.trim() ?? '';
+    if (trimmed.isEmpty) {
+      customerNames.remove(kode);
+    } else {
+      customerNames[kode] = trimmed;
+    }
+    notifyListeners();
+  }
 
   List<MenuData> _menuData = const [];
   Map<String, Ingredient>? _bahan; // null = belum termuat
@@ -353,7 +374,7 @@ class KasirStore extends ChangeNotifier {
 
   /// Simpan keranjang ke Firestore sebagai transaksi baru, lalu kosongkan
   /// keranjang. Melempar [ServiceException] kalau gagal.
-  Future<Transaksi> checkout(String metodeBayar) async {
+  Future<Transaksi> checkout(String metodeBayar, {String? namaPembeli}) async {
     if (cart.isEmpty) throw ServiceException('Keranjang masih kosong.');
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) {
@@ -394,9 +415,11 @@ class KasirStore extends ChangeNotifier {
       itemCount: items.fold(0, (s, i) => s + i.qty),
       cashierId: user.uid,
       cashierName: kasirNama,
+      customerName: namaPembeli,
       needs: needs,
     );
 
+    final trimmedBuyer = namaPembeli?.trim();
     cart.clear();
     notifyListeners();
     return Transaksi(
@@ -404,6 +427,9 @@ class KasirStore extends ChangeNotifier {
       kode: created.code,
       waktu: DateTime.now(),
       kasir: kasirNama,
+      namaPembeli: (trimmedBuyer == null || trimmedBuyer.isEmpty)
+          ? null
+          : trimmedBuyer,
       metodeBayar: metodeBayar,
       items: items,
     );

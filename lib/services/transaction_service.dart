@@ -72,6 +72,7 @@ class TransactionService {
     required int itemCount,
     required String cashierId,
     required String cashierName,
+    String? customerName,
     List<StockNeed> needs = const [],
   }) async {
     if (items.isEmpty) throw ServiceException('Keranjang masih kosong.');
@@ -179,6 +180,8 @@ class TransactionService {
           'code': code,
           'cashierId': cashierId,
           'cashierName': cashierName,
+          if (customerName != null && customerName.trim().isNotEmpty)
+            'customerName': customerName.trim(),
           'paymentMethod': paymentMethod,
           'status': TrxStatus.diproses,
           'total': total,
