@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../kitchen/kitchen_chrome.dart' show KP, KT, kCardDecoration;
 import 'kasir_model.dart';
 import 'kasir_theme.dart';
 import 'kasir_widgets.dart';
@@ -22,44 +23,81 @@ class _KonfirmasiPageState extends State<KonfirmasiPage> {
   bool _menyimpan = false;
 
   Future<void> _pilihMetode() async {
-    final res = await showModalBottomSheet<String>(
-      context: context,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(12)),
-      ),
-      builder: (_) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const SizedBox(height: 10),
-            Container(
-              width: 40,
-              height: 4,
-              decoration: BoxDecoration(
-                color: const Color(0xFFD6C4AF),
-                borderRadius: BorderRadius.circular(4),
+    final res = await showKasirSheet<String>(
+      context,
+      (_) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.only(bottom: 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const KasirSheetHeader(
+                title: 'Metode Pembayaran',
+                subtitle: 'Pilih metode pembayaran untuk transaksi ini',
               ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(25, 18, 25, 8),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Text('Metode Pembayaran', style: ks(18, w: FontWeight.w700)),
-              ),
-            ),
-            for (final m in _metode)
-              ListTile(
-                contentPadding: const EdgeInsets.symmetric(horizontal: 25),
-                leading: const Icon(Icons.payments_rounded, color: KColors.amber),
-                title: Text(m, style: ks(16, w: FontWeight.w600)),
-                trailing: _dipilih == m
-                    ? const Icon(Icons.check_circle, color: KColors.amber)
-                    : null,
-                onTap: () => Navigator.pop(context, m),
-              ),
-            const SizedBox(height: 12),
-          ],
+              const SizedBox(height: 8),
+              for (final m in _metode)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+                  child: GestureDetector(
+                    onTap: () => Navigator.pop(context, m),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 14,
+                      ),
+                      decoration: BoxDecoration(
+                        color: _dipilih == m
+                            ? const Color(0xFFFFF4E5)
+                            : Colors.white,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: _dipilih == m ? KP.orange : KP.line,
+                          width: _dipilih == m ? 1.5 : 1,
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 38,
+                            height: 38,
+                            decoration: BoxDecoration(
+                              color: KP.cream,
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: const Icon(
+                              Icons.payments_rounded,
+                              color: KP.orange,
+                              size: 22,
+                            ),
+                          ),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Text(
+                              m,
+                              style: ks(
+                                KT.body,
+                                w: _dipilih == m
+                                    ? FontWeight.w700
+                                    : FontWeight.w600,
+                                c: _dipilih == m ? KP.brown : KP.ink,
+                              ),
+                            ),
+                          ),
+                          Icon(
+                            _dipilih == m
+                                ? Icons.check_circle_rounded
+                                : Icons.radio_button_unchecked_rounded,
+                            color: _dipilih == m ? KP.orange : KP.line,
+                            size: 22,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     );
@@ -89,84 +127,122 @@ class _KonfirmasiPageState extends State<KonfirmasiPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: KP.bg,
       body: Column(
         children: [
           const KasirTopBar(title: 'Konfirmasi Transaksi'),
           Expanded(
             child: ListView(
-              padding: EdgeInsets.zero,
+              padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
               children: [
                 Container(
-                  margin: const EdgeInsets.fromLTRB(25, 19, 25, 24),
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
-                    color: KColors.peach,
-                    borderRadius: BorderRadius.circular(12),
+                    color: KP.cream,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: KP.sand),
                   ),
                   child: Row(
                     children: [
-                      const Icon(Icons.error_outline, color: Color(0xFF835500), size: 24),
+                      const Icon(
+                        Icons.error_outline_rounded,
+                        color: KP.brown,
+                        size: 24,
+                      ),
                       const SizedBox(width: 12),
                       Expanded(
                         child: Text(
                           'Periksa kembali detail pesanan sebelum menyelesaikan transaksi.',
-                          style: ks(13, w: FontWeight.w500, c: const Color(0xFF835500), h: 1.4),
+                          style: ks(
+                            KT.caption + 1,
+                            w: FontWeight.w600,
+                            c: KP.brown,
+                            h: 1.4,
+                          ),
                         ),
                       ),
                     ],
                   ),
                 ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 25),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const SectionTitle('Detail Pesanan'),
-                      const SizedBox(height: 8),
-                      OrderLines(items: _store.cart),
-                    ],
+                const SizedBox(height: 22),
+                const SectionTitle('Detail Pesanan'),
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 6,
                   ),
+                  decoration: kCardDecoration(),
+                  child: OrderLines(items: _store.cart),
                 ),
-                const SizedBox(height: 18),
-                TotalBar(jumlahItem: _store.cartCount, total: _store.cartTotal),
               ],
             ),
           ),
-          // Metode pembayaran
-          InkWell(
-            onTap: _pilihMetode,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 25, vertical: 16),
-              decoration: const BoxDecoration(
-                border: Border.symmetric(horizontal: BorderSide(color: KColors.divider)),
-              ),
-              child: Row(
-                children: [
-                  const Icon(Icons.payments_rounded, color: KColors.amber, size: 26),
-                  const SizedBox(width: 22),
-                  Expanded(
-                    child: Text(
-                      _dipilih ?? 'Pilih Metode Pembayaran',
-                      style: ks(15, w: FontWeight.w600),
+          TotalBar(jumlahItem: _store.cartCount, total: _store.cartTotal),
+          Container(
+            color: Colors.white,
+            child: Column(
+              children: [
+                InkWell(
+                  onTap: _pilihMetode,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 20,
+                      vertical: 16,
+                    ),
+                    decoration: const BoxDecoration(
+                      border: Border(bottom: BorderSide(color: KP.line)),
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 38,
+                          height: 38,
+                          decoration: BoxDecoration(
+                            color: KP.cream,
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: const Icon(
+                            Icons.payments_rounded,
+                            color: KP.orange,
+                            size: 22,
+                          ),
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Text(
+                            _dipilih ?? 'Pilih Metode Pembayaran',
+                            style: ks(
+                              KT.body,
+                              w: FontWeight.w700,
+                              c: _dipilih == null ? KP.inkSoft : KP.ink,
+                            ),
+                          ),
+                        ),
+                        const Icon(
+                          Icons.chevron_right_rounded,
+                          size: 22,
+                          color: KP.inkSoft,
+                        ),
+                      ],
                     ),
                   ),
-                  const Icon(Icons.chevron_right, size: 20, color: KColors.muted),
-                ],
-              ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(25, 28, 25, 0),
-            child: SafeArea(
-              top: false,
-              child: Padding(
-                padding: const EdgeInsets.only(bottom: 16),
-                child: KButton(
-                  label: 'Konfirmasi Transaksi',
-                  onPressed: (_dipilih == null || _menyimpan) ? null : _konfirmasi,
                 ),
-              ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+                  child: SafeArea(
+                    top: false,
+                    child: Padding(
+                      padding: const EdgeInsets.only(bottom: 16),
+                      child: KButton(
+                        label: 'Konfirmasi Transaksi',
+                        onPressed:
+                            (_dipilih == null || _menyimpan) ? null : _konfirmasi,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
         ],

@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
+import '../kitchen/kitchen_widgets.dart' show FilterSectionLabel;
 import 'kasir_model.dart';
 import 'kasir_theme.dart';
+import 'kasir_widgets.dart'
+    show KasirFilterChip, KasirSheetHeader, KasirStickyFilterFooter, showKasirSheet;
 
 class MenuFilter {
   final String? kategori; // null = semua kategori
@@ -23,14 +27,9 @@ Future<MenuFilter?> showFilterMenuSheet(
   List<MenuProduk>? menus,
   bool ketersediaanTunggal = false,
 }) {
-  return showModalBottomSheet<MenuFilter>(
-    context: context,
-    backgroundColor: Colors.white,
-    isScrollControlled: true,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(12)),
-    ),
-    builder: (_) => _FilterSheet(
+  return showKasirSheet<MenuFilter>(
+    context,
+    (_) => _FilterSheet(
       initial: current,
       menus: menus,
       ketersediaanTunggal: ketersediaanTunggal,
@@ -56,230 +55,161 @@ class _FilterSheet extends StatefulWidget {
 class _FilterSheetState extends State<_FilterSheet> {
   late String? _kategori = widget.initial.kategori;
   late final Set<bool> _ket = {...widget.initial.ketersediaan};
+  bool _hasScrollShadow = false;
 
-  List<String> get _kategoriList {
-    final m = widget.menus;
-    if (m == null) return KasirStore.instance.kategoriList;
-    return ({for (final x in m) x.kategori}).toList()..sort();
+  List<MenuProduk> get _allMenus => widget.menus ?? KasirStore.instance.menus;
+
+  List<String> get _kategoriList =>
+      ({
+        for (final x in _allMenus)
+          if (x.kategori.trim().isNotEmpty) x.kategori,
+      }).toList()
+        ..sort();
+
+  int _catCount(String? k) {
+    return _allMenus.where((m) {
+      if (_ket.isNotEmpty && !_ket.contains(m.tersedia)) return false;
+      if (k != null && m.kategori != k) return false;
+      return true;
+    }).length;
   }
 
-  int _count(String? k) {
-    final m = widget.menus;
-    if (m == null) return KasirStore.instance.countKategori(k);
-    return k == null ? m.length : m.where((x) => x.kategori == k).length;
+  int _ketCount(bool? v) {
+    return _allMenus.where((m) {
+      if (_kategori != null && m.kategori != _kategori) return false;
+      if (v != null && m.tersedia != v) return false;
+      return true;
+    }).length;
+  }
+
+  MenuFilter get _draft => MenuFilter(kategori: _kategori, ketersediaan: {..._ket});
+
+  int get _matchCount => _allMenus.where(_draft.cocok).length;
+
+  void _toggleKet(bool value) {
+    HapticFeedback.selectionClick();
+    setState(() {
+      if (widget.ketersediaanTunggal) {
+        final wasOn = _ket.contains(value);
+        _ket.clear();
+        if (!wasOn) _ket.add(value);
+      } else {
+        if (!_ket.add(value)) _ket.remove(value);
+      }
+    });
   }
 
   @override
   Widget build(BuildContext context) {
-    return SafeArea(
+    return ConstrainedBox(
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.of(context).size.height * 0.78,
+      ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const SizedBox(height: 10),
-          Container(
-            width: 40,
-            height: 4,
-            decoration: BoxDecoration(
-              color: const Color(0xFFD6C4AF),
-              borderRadius: BorderRadius.circular(4),
-            ),
+          const KasirSheetHeader(
+            title: 'Filter Menu',
+            subtitle: 'Pilih kategori dan ketersediaan daftar menu',
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(23, 20, 23, 10),
-            child: Row(
-              children: [
-                Expanded(
+          Flexible(
+            child: NotificationListener<ScrollNotification>(
+              onNotification: (n) {
+                final show = n.metrics.pixels < n.metrics.maxScrollExtent - 2;
+                if (show != _hasScrollShadow) {
+                  setState(() => _hasScrollShadow = show);
+                }
+                return false;
+              },
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.only(top: 4, bottom: 20),
+                child: SizedBox(
+                  width: double.infinity,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Filter Menu', style: ks(20, w: FontWeight.w700)),
-                      Text('Pilih kategori untuk menyaring daftar menu',
-                          style: ks(12, c: KColors.inkSoft)),
+                      const FilterSectionLabel('Kategori'),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 20),
+                        child: Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            KasirFilterChip(
+                              label: 'Semua Kategori',
+                              count: _catCount(null),
+                              selected: _kategori == null,
+                              onTap: () {
+                                HapticFeedback.selectionClick();
+                                setState(() => _kategori = null);
+                              },
+                            ),
+                            for (final k in _kategoriList)
+                              KasirFilterChip(
+                                label: k,
+                                count: _catCount(k),
+                                selected: _kategori == k,
+                                onTap: () {
+                                  HapticFeedback.selectionClick();
+                                  setState(
+                                    () => _kategori = _kategori == k ? null : k,
+                                  );
+                                },
+                              ),
+                          ],
+                        ),
+                      ),
+                      const FilterSectionLabel('Ketersediaan'),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 20),
+                        child: Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            KasirFilterChip(
+                              label: 'Semua',
+                              count: _ketCount(null),
+                              selected: _ket.isEmpty,
+                              onTap: () {
+                                HapticFeedback.selectionClick();
+                                setState(() => _ket.clear());
+                              },
+                            ),
+                            KasirFilterChip(
+                              label: 'Tersedia',
+                              count: _ketCount(true),
+                              dotColor: KColors.green,
+                              selected: _ket.contains(true),
+                              onTap: () => _toggleKet(true),
+                            ),
+                            KasirFilterChip(
+                              label: 'Tidak Tersedia',
+                              count: _ketCount(false),
+                              dotColor: KColors.red,
+                              selected: _ket.contains(false),
+                              onTap: () => _toggleKet(false),
+                            ),
+                          ],
+                        ),
+                      ),
                     ],
                   ),
                 ),
-                GestureDetector(
-                  onTap: () => Navigator.pop(context),
-                  child: Container(
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(
-                      color: KColors.peach,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: const Icon(Icons.close, size: 20, color: KColors.inkSoft),
-                  ),
-                ),
-              ],
+              ),
             ),
           ),
-          const Divider(height: 1, color: Color(0xFFF4EBDB)),
-          const SizedBox(height: 10),
-          _kategoriTile(null, 'Semua Kategori'),
-          for (final k in _kategoriList) _kategoriTile(k, k),
-          const SizedBox(height: 18),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 23),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: Text('Ketersediaan', style: ks(14, w: FontWeight.w700, c: KColors.rustDark)),
-            ),
+          KasirStickyFilterFooter(
+            canReset: _draft.aktif,
+            matchCount: _matchCount,
+            showShadow: _hasScrollShadow,
+            unitLabel: 'menu',
+            onReset: () => setState(() {
+              _kategori = null;
+              _ket.clear();
+            }),
+            onApply: () => Navigator.pop(context, _draft),
           ),
-          const SizedBox(height: 8),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 23),
-            child: Row(
-              children: [
-                _chip('Tersedia', true, KColors.greenBg, KColors.green),
-                const SizedBox(width: 4),
-                _chip('Tidak Tersedia', false, KColors.redBg, KColors.red),
-              ],
-            ),
-          ),
-          const SizedBox(height: 26),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 23),
-            child: Row(
-              children: [
-                Expanded(
-                  flex: 4,
-                  child: _actionButton(
-                    label: 'Reset',
-                    icon: Icons.refresh,
-                    bg: KColors.peach,
-                    fg: KColors.navyLight,
-                    onTap: () => setState(() {
-                      _kategori = null;
-                      _ket.clear();
-                    }),
-                  ),
-                ),
-                const SizedBox(width: 13),
-                Expanded(
-                  flex: 5,
-                  child: _actionButton(
-                    label: 'Terapkan Filter',
-                    icon: Icons.check,
-                    bg: KColors.amber,
-                    fg: Colors.white,
-                    onTap: () => Navigator.pop(
-                      context,
-                      MenuFilter(kategori: _kategori, ketersediaan: {..._ket}),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 24),
         ],
-      ),
-    );
-  }
-
-  Widget _kategoriTile(String? value, String label) {
-    final selected = _kategori == value;
-    return GestureDetector(
-      onTap: () => setState(() => _kategori = value),
-      child: Container(
-        margin: const EdgeInsets.fromLTRB(23, 2, 23, 2),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-        decoration: BoxDecoration(
-          color: selected ? const Color(0xFFFFE6D2) : KColors.creamField,
-          borderRadius: BorderRadius.circular(6),
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 20,
-              height: 20,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: selected ? KColors.amber : const Color(0xFFFADEC3),
-              ),
-              child: selected
-                  ? Center(
-                      child: Container(
-                        width: 8,
-                        height: 8,
-                        decoration: const BoxDecoration(
-                          color: KColors.brownDark,
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                    )
-                  : null,
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Text(label,
-                  style: ks(16, w: selected ? FontWeight.w700 : FontWeight.w400)),
-            ),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-              decoration: BoxDecoration(
-                color: selected ? const Color(0xFFFADEC3) : KColors.peach,
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Text('${_count(value)} menu',
-                  style: ks(11, w: FontWeight.w600, c: KColors.inkSoft)),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _chip(String label, bool value, Color bg, Color fg) {
-    final on = _ket.contains(value);
-    return GestureDetector(
-      onTap: () => setState(() {
-        final wasOn = on;
-        _ket.clear();
-        if (!wasOn) _ket.add(value);
-      }),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        decoration: BoxDecoration(
-          color: bg,
-          borderRadius: BorderRadius.circular(4),
-          border: Border.all(color: on ? fg : Colors.transparent, width: 1.5),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (on) ...[Icon(Icons.check, size: 14, color: fg), const SizedBox(width: 4)],
-            Text(label, style: ks(12, w: FontWeight.w500, c: fg)),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _actionButton({
-    required String label,
-    required IconData icon,
-    required Color bg,
-    required Color fg,
-    required VoidCallback onTap,
-  }) {
-    return SizedBox(
-      height: 48,
-      child: Material(
-        color: bg,
-        borderRadius: BorderRadius.circular(4),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(4),
-          onTap: onTap,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(icon, size: 18, color: fg),
-              const SizedBox(width: 6),
-              Text(label, style: ks(15, w: FontWeight.w600, c: fg)),
-            ],
-          ),
-        ),
       ),
     );
   }

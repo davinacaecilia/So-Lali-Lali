@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../kitchen/kitchen_chrome.dart' show KP, KT, kCardDecoration;
 import 'kasir_model.dart';
 import 'kasir_theme.dart';
 import 'kasir_widgets.dart';
@@ -12,32 +13,39 @@ class TransaksiBerhasilPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: KP.bg,
       body: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(25, 0, 25, 24),
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
           child: Column(
             children: [
               const Spacer(flex: 3),
               Container(
-                width: 128,
-                height: 128,
+                width: 124,
+                height: 124,
                 decoration: const BoxDecoration(
-                  color: Color(0xFFFDE7C4),
+                  color: KP.cream,
                   shape: BoxShape.circle,
                 ),
                 child: Center(
                   child: Container(
-                    width: 98,
-                    height: 98,
-                    decoration: const BoxDecoration(
-                      color: Color(0xFFF59E2B),
+                    width: 94,
+                    height: 94,
+                    decoration: BoxDecoration(
+                      color: KP.orange,
                       shape: BoxShape.circle,
+                      boxShadow: [
+                        BoxShadow(
+                          color: KP.orange.withValues(alpha: 0.45),
+                          blurRadius: 16,
+                          offset: const Offset(0, 6),
+                        ),
+                      ],
                     ),
                     child: const Icon(
                       Icons.check_rounded,
                       color: Colors.white,
-                      size: 62,
+                      size: 58,
                     ),
                   ),
                 ),
@@ -45,23 +53,20 @@ class TransaksiBerhasilPage extends StatelessWidget {
               const SizedBox(height: 22),
               Text(
                 'Transaksi Berhasil',
-                style: ks(30, w: FontWeight.w800, c: KColors.rust),
+                style: ks(28, w: FontWeight.w800, c: KP.brown),
               ),
               const SizedBox(height: 6),
               Text(
                 'Transaksi penjualan berhasil disimpan dan stok bahan telah diperbarui.',
                 textAlign: TextAlign.center,
-                style: ks(13, c: KColors.brown, h: 1.4),
+                style: ks(KT.secondary, c: KP.inkSoft, h: 1.4),
               ),
-              const SizedBox(height: 40),
+              const SizedBox(height: 32),
               Container(
                 width: double.infinity,
-                margin: const EdgeInsets.symmetric(horizontal: 22),
-                padding: const EdgeInsets.fromLTRB(26, 22, 26, 26),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFFF3E0),
-                  borderRadius: BorderRadius.circular(16),
-                ),
+                margin: const EdgeInsets.symmetric(horizontal: 12),
+                padding: const EdgeInsets.fromLTRB(22, 20, 22, 22),
+                decoration: kCardDecoration(),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -72,12 +77,12 @@ class TransaksiBerhasilPage extends StatelessWidget {
                           width: 44,
                           height: 44,
                           decoration: BoxDecoration(
-                            color: KColors.iconBg,
-                            borderRadius: BorderRadius.circular(4),
+                            color: KP.cream,
+                            borderRadius: BorderRadius.circular(12),
                           ),
                           child: const Icon(
-                            Icons.assignment_outlined,
-                            color: KColors.brown,
+                            Icons.receipt_long_outlined,
+                            color: KP.brown,
                           ),
                         ),
                         const SizedBox(width: 12),
@@ -87,27 +92,33 @@ class TransaksiBerhasilPage extends StatelessWidget {
                             Text(
                               trx.kode,
                               style: ks(
-                                17,
+                                KT.section,
                                 w: FontWeight.w800,
-                                c: KColors.navyDark,
+                                c: KP.navy,
                               ),
                             ),
                             Text(
                               formatWaktu(trx.waktu),
-                              style: ks(12, c: KColors.grey),
+                              style: ks(KT.caption, c: KP.inkSoft),
                             ),
                           ],
                         ),
                       ],
                     ),
-                    const SizedBox(height: 20),
+                    const SizedBox(height: 18),
+                    const Divider(height: 1, color: KP.line),
+                    const SizedBox(height: 16),
                     Center(
                       child: Column(
                         children: [
-                          Text('Subtotal', style: ks(12, c: KColors.grey)),
+                          Text(
+                            'Total Pembayaran',
+                            style: ks(KT.caption, c: KP.inkSoft),
+                          ),
+                          const SizedBox(height: 2),
                           Text(
                             rupiah(trx.total),
-                            style: ks(32, w: FontWeight.w800, c: KColors.rust),
+                            style: ks(30, w: FontWeight.w800, c: KP.brown),
                           ),
                         ],
                       ),

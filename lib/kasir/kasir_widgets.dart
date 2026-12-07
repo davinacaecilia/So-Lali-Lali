@@ -1,6 +1,10 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../auth/auth_widgets.dart';
+import '../kitchen/kitchen_chrome.dart' show KP, KT, kCardDecoration, kCardShadow;
 import 'kasir_model.dart';
 import 'kasir_theme.dart';
 
@@ -58,77 +62,122 @@ class KImage extends StatelessWidget {
 }
 
 // ---------------------------------------------------------------------------
-// Header & top bar
+// Header & top bar (selaras dengan KitchenHeader & KitchenTopBar)
 // ---------------------------------------------------------------------------
 
-const _barShadow = [
-  BoxShadow(color: Color(0x1F000000), blurRadius: 6, offset: Offset(0, 2)),
-];
+class _KasirSurface extends StatelessWidget {
+  final Widget child;
+  const _KasirSurface({required this.child});
 
-/// Header halaman utama (logo + "SO LALI LALI" + foto profil).
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [KP.yellow, KP.cream, KP.paper],
+          stops: [0.0, 0.6, 1.0],
+        ),
+        borderRadius: const BorderRadius.vertical(bottom: Radius.circular(24)),
+        boxShadow: [
+          BoxShadow(
+            color: KP.navy.withValues(alpha: 0.12),
+            blurRadius: 14,
+            offset: const Offset(0, 5),
+          ),
+        ],
+      ),
+      child: child,
+    );
+  }
+}
+
+/// Header halaman utama (logo + "SO LALI LALI" + pill role + tombol profil).
 class KasirHeader extends StatelessWidget {
   const KasirHeader({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: const BoxDecoration(
-        color: KColors.cream,
-        boxShadow: _barShadow,
-      ),
+    return _KasirSurface(
       child: SafeArea(
         bottom: false,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(25, 18, 25, 16),
-          child: Row(
-            children: [
-              const KImage(
-                KImage.logo,
-                width: 58,
-                height: 58,
-                fit: BoxFit.contain,
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 18),
+          child: TweenAnimationBuilder<double>(
+            tween: Tween(begin: 0, end: 1),
+            duration: const Duration(milliseconds: 650),
+            curve: Curves.easeOutCubic,
+            builder: (context, t, child) => Opacity(
+              opacity: t,
+              child: Transform.translate(
+                offset: Offset(0, 10 * (1 - t)),
+                child: child,
               ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'SO LALI LALI',
-                      style: ks(20, w: FontWeight.w800, c: KColors.brown),
-                    ),
-                    Text(
-                      'Staff Kasir',
-                      style: ks(
-                        15,
-                        w: FontWeight.w500,
-                        c: const Color(0xFFA8794A),
+            ),
+            child: Row(
+              children: [
+                const KImage(
+                  KImage.logo,
+                  width: 50,
+                  height: 50,
+                  fit: BoxFit.contain,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'SO LALI LALI',
+                        style: ks(KT.section + 1, w: FontWeight.w800, c: KP.brown),
                       ),
-                    ),
-                  ],
-                ),
-              ),
-              GestureDetector(
-                onTap: () => showProfileLogoutSheet(
-                  context,
-                  roleLabel: 'Staff Kasir',
-                ),
-                child: Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(color: Colors.white, width: 2),
-                    boxShadow: const [
-                      BoxShadow(color: Color(0x33000000), blurRadius: 4),
+                      const SizedBox(height: 2),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.6),
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Text(
+                          'Staff Kasir',
+                          style: ks(KT.caption + 1, w: FontWeight.w700, c: KP.navy),
+                        ),
+                      ),
                     ],
                   ),
-                  child: const ClipOval(
-                    child: KImage(KImage.profil, width: 44, height: 44),
+                ),
+                GestureDetector(
+                  onTap: () => showProfileLogoutSheet(
+                    context,
+                    roleLabel: 'Staff Kasir',
+                  ),
+                  child: Container(
+                    width: 42,
+                    height: 42,
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      shape: BoxShape.circle,
+                      boxShadow: [
+                        BoxShadow(
+                          color: KP.navy.withValues(alpha: 0.22),
+                          blurRadius: 8,
+                          offset: const Offset(0, 3),
+                        ),
+                      ],
+                    ),
+                    child: const Icon(
+                      Icons.person_rounded,
+                      color: KP.navy,
+                      size: 26,
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -136,7 +185,7 @@ class KasirHeader extends StatelessWidget {
   }
 }
 
-/// Top bar halaman dalam (tombol back + judul di tengah + aksi opsional).
+/// Top bar halaman dalam (tombol back bulat putih + judul di tengah + aksi opsional).
 class KasirTopBar extends StatelessWidget {
   final String title;
   final Widget? trailing;
@@ -153,40 +202,56 @@ class KasirTopBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: const BoxDecoration(
-        color: KColors.cream,
-        boxShadow: _barShadow,
-      ),
-      child: SafeArea(
-        bottom: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(25, 20, 25, 18),
-          child: Row(
-            children: [
-              SizedBox(
-                width: 32,
-                child: showBack
-                    ? GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: onBack ?? () => Navigator.maybePop(context),
-                        child: const Icon(
-                          Icons.arrow_back,
-                          color: KColors.ink,
-                          size: 24,
-                        ),
-                      )
-                    : null,
-              ),
-              Expanded(
-                child: Text(
-                  title,
-                  textAlign: TextAlign.center,
-                  style: ks(17, w: FontWeight.w700),
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.dark,
+      child: _KasirSurface(
+        child: SafeArea(
+          bottom: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 10, 20, 16),
+            child: Row(
+              children: [
+                SizedBox(
+                  width: 44,
+                  child: showBack
+                      ? GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: onBack ?? () => Navigator.maybePop(context),
+                          child: Container(
+                            width: 42,
+                            height: 42,
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              shape: BoxShape.circle,
+                              boxShadow: [
+                                BoxShadow(
+                                  color: KP.navy.withValues(alpha: 0.22),
+                                  blurRadius: 8,
+                                  offset: const Offset(0, 3),
+                                ),
+                              ],
+                            ),
+                            child: const Icon(
+                              Icons.arrow_back_rounded,
+                              color: KP.navy,
+                              size: 24,
+                            ),
+                          ),
+                        )
+                      : null,
                 ),
-              ),
-              SizedBox(width: 32, child: trailing),
-            ],
+                Expanded(
+                  child: Text(
+                    title,
+                    textAlign: TextAlign.center,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: ks(KT.section, w: FontWeight.w800, c: KP.brown),
+                  ),
+                ),
+                SizedBox(width: 44, child: trailing),
+              ],
+            ),
           ),
         ),
       ),
@@ -195,7 +260,7 @@ class KasirTopBar extends StatelessWidget {
 }
 
 // ---------------------------------------------------------------------------
-// Bottom navigation
+// Bottom navigation 3 tab dengan "notch" bergerak (selaras Kitchen & Owner)
 // ---------------------------------------------------------------------------
 
 class KasirBottomNav extends StatelessWidget {
@@ -206,67 +271,212 @@ class KasirBottomNav extends StatelessWidget {
   static const _items = [
     (Icons.home_outlined, Icons.home, 'Beranda'),
     (Icons.rice_bowl_outlined, Icons.rice_bowl, 'Menu'),
-    (Icons.history, Icons.history, 'Riwayat'),
+    (Icons.history_rounded, Icons.history_rounded, 'Riwayat'),
   ];
+
+  /// Tinggi area yang tertutup nav (dipakai tombol melayang & padding daftar).
+  static double clearance(BuildContext context) =>
+      _rise + _barH + 8 + MediaQuery.of(context).padding.bottom;
+
+  // --- ukuran (px), sama dengan nav Kitchen & Owner ---
+  static const double _rise = 34;
+  static const double _barH = 66;
+  static const double _side = 10;
+  static const double _inset = 80.3;
+  static const double _cyOff = 2;
+  static const double _circleR = 28;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: const BoxDecoration(
-        color: KColors.cream,
-        boxShadow: [
-          BoxShadow(
-            color: Color(0x1A000000),
-            blurRadius: 6,
-            offset: Offset(0, -2),
-          ),
-        ],
-      ),
-      child: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 12),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceAround,
-            children: [
-              for (var i = 0; i < _items.length; i++)
-                GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () => onTap(i),
-                  child: SizedBox(
-                    width: 90,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Container(
-                          width: 47,
-                          height: 47,
-                          decoration: BoxDecoration(
-                            color: i == index
-                                ? KColors.divider
-                                : Colors.transparent,
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: Icon(
-                            i == index
-                                ? _items[i].$2
-                                : _items[i].$1, // fill kalau dipilih
-                            color: KColors.brown,
-                            size: 24,
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: SizedBox(
+          height: _rise + _barH,
+          child: LayoutBuilder(
+            builder: (context, box) {
+              final w = box.maxWidth;
+              final span = (w - 2 * _inset) / (_items.length - 1);
+              double centerOf(double i) => _inset + span * i;
+
+              return TweenAnimationBuilder<double>(
+                tween: Tween<double>(end: index.toDouble()),
+                duration: const Duration(milliseconds: 420),
+                curve: Curves.easeOutCubic,
+                builder: (context, pos, _) {
+                  final cx = centerOf(pos);
+                  return Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      Positioned.fill(
+                        child: CustomPaint(
+                          painter: _KasirNotchPainter(
+                            cx: cx,
+                            rise: _rise,
+                            barH: _barH,
+                            side: _side,
                           ),
                         ),
-                        const SizedBox(height: 6),
-                        Text(_items[i].$3, style: ks(12, w: FontWeight.w500)),
-                      ],
-                    ),
-                  ),
-                ),
-            ],
+                      ),
+                      for (var i = 0; i < _items.length; i++)
+                        Positioned(
+                          left: centerOf(i.toDouble()) - span / 2,
+                          width: span,
+                          top: _rise,
+                          height: _barH,
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: () => onTap(i),
+                            child: Stack(
+                              alignment: Alignment.topCenter,
+                              children: [
+                                Positioned(
+                                  top: 13,
+                                  child: Opacity(
+                                    opacity: ((pos - i).abs() * 1.3)
+                                        .clamp(0.0, 1.0),
+                                    child: Icon(
+                                      _items[i].$1,
+                                      size: 24,
+                                      color: KP.sand.withValues(alpha: 0.85),
+                                    ),
+                                  ),
+                                ),
+                                Positioned(
+                                  bottom: 9,
+                                  child: Text(
+                                    _items[i].$3,
+                                    style: ks(
+                                      KT.caption,
+                                      w: i == index
+                                          ? FontWeight.w800
+                                          : FontWeight.w500,
+                                      c: i == index
+                                          ? KP.yellow
+                                          : KP.sand.withValues(alpha: 0.8),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      Positioned(
+                        left: cx - _circleR,
+                        top: _rise + _cyOff - _circleR,
+                        width: _circleR * 2,
+                        height: _circleR * 2,
+                        child: IgnorePointer(
+                          child: Container(
+                            decoration: BoxDecoration(
+                              color: KP.orange,
+                              shape: BoxShape.circle,
+                              boxShadow: [
+                                BoxShadow(
+                                  color: KP.orange.withValues(alpha: 0.55),
+                                  blurRadius: 14,
+                                  offset: const Offset(0, 5),
+                                ),
+                              ],
+                            ),
+                            child: AnimatedSwitcher(
+                              duration: const Duration(milliseconds: 260),
+                              switchInCurve: Curves.easeOutBack,
+                              transitionBuilder: (child, anim) =>
+                                  ScaleTransition(
+                                scale: anim,
+                                child: FadeTransition(
+                                  opacity: anim,
+                                  child: child,
+                                ),
+                              ),
+                              child: Icon(
+                                _items[index].$2,
+                                key: ValueKey(index),
+                                color: Colors.white,
+                                size: 26,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  );
+                },
+              );
+            },
           ),
         ),
       ),
     );
   }
+}
+
+class _KasirNotchPainter extends CustomPainter {
+  final double cx;
+  final double rise;
+  final double barH;
+  final double side;
+
+  const _KasirNotchPainter({
+    required this.cx,
+    required this.rise,
+    required this.barH,
+    required this.side,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const r = 26.0;
+    const circleR = 28.0;
+    const gap = 5.0;
+    const f = 10.0;
+    const cyOff = 2.0;
+    const notchR = circleR + gap;
+
+    final left = side;
+    final right = size.width - side;
+    final top = rise;
+    final bottom = rise + barH;
+    final cy = top + cyOff;
+
+    final xs = math.sqrt(math.pow(notchR + f, 2) - math.pow(f - cyOff, 2));
+    const k = notchR / (notchR + f);
+    final t1 = Offset(cx - xs * k, cy + (top + f - cy) * k);
+    final t2 = Offset(cx + xs * k, t1.dy);
+
+    const corner = Radius.circular(r);
+    final path = Path()
+      ..moveTo(left, top + r)
+      ..arcToPoint(Offset(left + r, top), radius: corner)
+      ..lineTo(cx - xs, top)
+      ..arcToPoint(t1, radius: const Radius.circular(f))
+      ..arcToPoint(t2, radius: const Radius.circular(notchR), clockwise: false)
+      ..arcToPoint(Offset(cx + xs, top), radius: const Radius.circular(f))
+      ..lineTo(right - r, top)
+      ..arcToPoint(Offset(right, top + r), radius: corner)
+      ..lineTo(right, bottom - r)
+      ..arcToPoint(Offset(right - r, bottom), radius: corner)
+      ..lineTo(left + r, bottom)
+      ..arcToPoint(Offset(left, bottom - r), radius: corner)
+      ..close();
+
+    canvas.drawShadow(path, KP.navy.withValues(alpha: 0.55), 10, true);
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = Colors.white
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 7
+        ..strokeJoin = StrokeJoin.round,
+    );
+    canvas.drawPath(path, Paint()..color = KP.navy);
+  }
+
+  @override
+  bool shouldRepaint(_KasirNotchPainter old) =>
+      old.cx != cx || old.rise != rise || old.barH != barH || old.side != side;
 }
 
 // ---------------------------------------------------------------------------
@@ -281,30 +491,19 @@ class KSearchField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      height: 43,
-      padding: const EdgeInsets.symmetric(horizontal: 12),
-      decoration: BoxDecoration(
-        color: KColors.creamField.withAlpha(153),
-        border: Border.all(color: KColors.border),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Row(
-        children: [
-          const Icon(Icons.search, size: 20, color: KColors.inkSoft),
-          const SizedBox(width: 8),
-          Expanded(
-            child: TextField(
-              onChanged: onChanged,
-              style: ks(14),
-              decoration: InputDecoration(
-                isCollapsed: true,
-                border: InputBorder.none,
-                hintText: hint,
-                hintStyle: ks(14, c: KColors.muted),
-              ),
-            ),
-          ),
-        ],
+      height: 52,
+      decoration: kCardDecoration(),
+      child: TextField(
+        onChanged: onChanged,
+        style: ks(KT.body, c: KP.ink),
+        decoration: InputDecoration(
+          isCollapsed: true,
+          border: InputBorder.none,
+          hintText: hint,
+          hintStyle: ks(KT.secondary, c: KP.inkSoft),
+          prefixIcon: const Icon(Icons.search, color: KP.navy, size: 24),
+          contentPadding: const EdgeInsets.symmetric(vertical: 15),
+        ),
       ),
     );
   }
@@ -312,21 +511,31 @@ class KSearchField extends StatelessWidget {
 
 class KFilterButton extends StatelessWidget {
   final VoidCallback onTap;
-  const KFilterButton({super.key, required this.onTap});
+  final bool active;
+  const KFilterButton({super.key, required this.onTap, this.active = false});
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: 43,
-        height: 43,
-        decoration: BoxDecoration(
-          color: KColors.creamField.withAlpha(153),
-          border: Border.all(color: KColors.border),
-          borderRadius: BorderRadius.circular(8),
+    return Material(
+      color: active ? KP.cream : Colors.white,
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(18),
+        child: Container(
+          width: 52,
+          height: 52,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: active ? KP.orange : KP.line),
+            boxShadow: kCardShadow,
+          ),
+          child: Icon(
+            Icons.tune_rounded,
+            size: 24,
+            color: active ? KP.orange : KP.brown,
+          ),
         ),
-        child: const Icon(Icons.tune, size: 22, color: KColors.inkSoft),
       ),
     );
   }
@@ -350,7 +559,7 @@ class StatusPill extends StatelessWidget {
         textAlign: TextAlign.center,
         style: ks(
           12,
-          w: FontWeight.w500,
+          w: FontWeight.w700,
           c: tersedia ? KColors.green : KColors.red,
         ),
       ),
@@ -373,22 +582,30 @@ class MenuRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final dim = !menu.tersedia;
-    final textColor = dim ? KColors.grey : KColors.ink;
+    final textColor = dim ? KColors.grey : KP.ink;
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 25, vertical: 4),
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
       child: Material(
-        color: selected ? const Color(0xFFF1E6D8) : Colors.transparent,
-        borderRadius: BorderRadius.circular(12),
+        color: selected ? KP.cream : Colors.white,
+        borderRadius: BorderRadius.circular(18),
         child: InkWell(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(18),
           onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(8, 8, 12, 8),
+          child: Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(
+                color: selected ? KP.orange : KP.line,
+                width: selected ? 1.5 : 1,
+              ),
+              boxShadow: kCardShadow,
+            ),
             child: Row(
               children: [
                 Opacity(
-                  opacity: dim ? 0.6 : 1,
-                  child: KImage(menu.gambar, width: 64, height: 64, radius: 6),
+                  opacity: dim ? 0.55 : 1,
+                  child: KImage(menu.gambar, width: 64, height: 64, radius: 12),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -399,11 +616,21 @@ class MenuRow extends StatelessWidget {
                         menu.nama,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: ks(16, w: FontWeight.w700, c: textColor, h: 1.3),
+                        style: ks(
+                          KT.body,
+                          w: FontWeight.w700,
+                          c: textColor,
+                          h: 1.3,
+                        ),
                       ),
+                      const SizedBox(height: 2),
                       Text(
                         menu.kategori,
-                        style: ks(11, c: dim ? KColors.grey : KColors.inkSoft),
+                        style: ks(
+                          KT.caption,
+                          w: FontWeight.w500,
+                          c: dim ? KColors.grey : KP.inkSoft,
+                        ),
                       ),
                     ],
                   ),
@@ -414,7 +641,7 @@ class MenuRow extends StatelessWidget {
                   children: [
                     Text(
                       rupiah(menu.harga),
-                      style: ks(16, w: FontWeight.w700, c: textColor),
+                      style: ks(KT.body, w: FontWeight.w800, c: textColor),
                     ),
                     const SizedBox(height: 6),
                     StatusPill(tersedia: menu.tersedia),
@@ -499,8 +726,8 @@ class SectionTitle extends StatelessWidget {
   const SectionTitle(
     this.text, {
     super.key,
-    this.size = 16,
-    this.lineColor = const Color(0xFFF3DFC4),
+    this.size = KT.section,
+    this.lineColor = KP.line,
   });
 
   @override
@@ -508,12 +735,25 @@ class SectionTitle extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          text,
-          style: ks(size, w: FontWeight.w700, c: KColors.navy),
+        Row(
+          children: [
+            Container(
+              width: 5,
+              height: 18,
+              decoration: BoxDecoration(
+                color: KP.orange,
+                borderRadius: BorderRadius.circular(3),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Text(
+              text,
+              style: ks(size, w: FontWeight.w800, c: KP.navy),
+            ),
+          ],
         ),
         const SizedBox(height: 10),
-        Container(height: 2, color: lineColor),
+        Container(height: 1.5, color: lineColor),
       ],
     );
   }
@@ -572,15 +812,21 @@ class TotalBar extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       width: double.infinity,
-      color: KColors.creamCard,
-      padding: const EdgeInsets.symmetric(horizontal: 25, vertical: 16),
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+      decoration: const BoxDecoration(
+        color: KP.cream,
+        border: Border.symmetric(horizontal: BorderSide(color: KP.line)),
+      ),
       child: Row(
         children: [
-          Text('Total ($jumlahItem Item)', style: ks(13, w: FontWeight.w700)),
+          Text(
+            'Total ($jumlahItem Item)',
+            style: ks(KT.secondary, w: FontWeight.w700, c: KP.navy),
+          ),
           const Spacer(),
           Text(
             rupiah(total),
-            style: ks(26, w: FontWeight.w800, c: KColors.rust),
+            style: ks(24, w: FontWeight.w800, c: KP.brown),
           ),
         ],
       ),
@@ -588,7 +834,7 @@ class TotalBar extends StatelessWidget {
   }
 }
 
-/// Tombol utama (amber) atau outline (navy).
+/// Tombol utama (oranye) atau outline (navy).
 class KButton extends StatelessWidget {
   final String label;
   final VoidCallback? onPressed;
@@ -606,37 +852,311 @@ class KButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final enabled = onPressed != null;
-    final fg = outlined ? KColors.navyDark : Colors.white;
+    final fg = outlined ? KP.navy : Colors.white;
     return SizedBox(
       width: double.infinity,
-      height: 55,
+      height: 54,
       child: Material(
         color: outlined
             ? Colors.white
-            : (enabled ? KColors.amber : KColors.amberDisabled),
+            : (enabled ? KP.orange : KColors.amberDisabled),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(16),
           side: outlined
-              ? const BorderSide(color: KColors.navyDark)
+              ? const BorderSide(color: KP.navy, width: 1.5)
               : BorderSide.none,
         ),
         child: InkWell(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(16),
           onTap: onPressed,
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               if (icon != null) ...[
-                Icon(icon, color: fg, size: 24),
+                Icon(icon, color: fg, size: 22),
                 const SizedBox(width: 8),
               ],
               Text(
                 label,
-                style: ks(16, w: FontWeight.w700, c: fg),
+                style: ks(KT.body, w: FontWeight.w700, c: fg),
               ),
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Bottom sheet helpers (selaras dengan Purchasing / Kitchen / Owner)
+// ---------------------------------------------------------------------------
+
+Future<T?> showKasirSheet<T>(BuildContext context, WidgetBuilder builder) {
+  return showModalBottomSheet<T>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: KP.bg,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+    ),
+    builder: builder,
+  );
+}
+
+class KasirSheetHeader extends StatelessWidget {
+  final String title;
+  final String? subtitle;
+
+  const KasirSheetHeader({
+    super.key,
+    required this.title,
+    this.subtitle,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 12, 12, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Center(
+            child: Container(
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(
+                color: KP.line,
+                borderRadius: BorderRadius.circular(4),
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: ks(20, w: FontWeight.w700, c: KP.ink),
+                    ),
+                    if (subtitle != null) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        subtitle!,
+                        style: ks(13, w: FontWeight.w400, c: KP.inkSoft),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              Semantics(
+                label: 'Tutup',
+                button: true,
+                child: InkWell(
+                  onTap: () => Navigator.pop(context),
+                  borderRadius: BorderRadius.circular(22),
+                  child: const SizedBox(
+                    width: 44,
+                    height: 44,
+                    child: Icon(
+                      Icons.close_rounded,
+                      size: 22,
+                      color: KP.inkSoft,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class KasirFilterChip extends StatelessWidget {
+  final String label;
+  final int count;
+  final Color? dotColor;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const KasirFilterChip({
+    super.key,
+    required this.label,
+    required this.count,
+    this.dotColor,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final reduce = MediaQuery.of(context).disableAnimations;
+    final dur = Duration(milliseconds: reduce ? 0 : 150);
+
+    return GestureDetector(
+      onTap: onTap,
+      child: Opacity(
+        opacity: count == 0 && !selected ? 0.5 : 1.0,
+        child: AnimatedContainer(
+          duration: dur,
+          curve: Curves.easeOutCubic,
+          constraints: const BoxConstraints(minHeight: 40),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          decoration: BoxDecoration(
+            color: selected ? const Color(0xFFFFF4E5) : Colors.white,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: selected ? KP.orange : KP.line,
+              width: selected ? 1.5 : 1,
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (dotColor != null) ...[
+                Container(
+                  width: 8,
+                  height: 8,
+                  decoration: BoxDecoration(
+                    color: dotColor,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+                const SizedBox(width: 6),
+              ],
+              Text(
+                label,
+                style: ks(
+                  13,
+                  w: selected ? FontWeight.w700 : FontWeight.w500,
+                  c: selected ? KP.brown : KP.ink,
+                ),
+              ),
+              const SizedBox(width: 6),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                decoration: BoxDecoration(
+                  color: selected
+                      ? KP.orange.withValues(alpha: 0.16)
+                      : KP.cream,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  '$count',
+                  style: ks(
+                    11,
+                    w: FontWeight.w700,
+                    c: selected ? KP.brown : KP.inkSoft,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class KasirStickyFilterFooter extends StatelessWidget {
+  final bool canReset;
+  final int matchCount;
+  final bool showShadow;
+  final VoidCallback onReset;
+  final VoidCallback onApply;
+  final String unitLabel;
+
+  const KasirStickyFilterFooter({
+    super.key,
+    required this.canReset,
+    required this.matchCount,
+    required this.showShadow,
+    required this.onReset,
+    required this.onApply,
+    this.unitLabel = 'menu',
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final reduce = MediaQuery.of(context).disableAnimations;
+    final hasResults = matchCount > 0;
+
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        border: const Border(top: BorderSide(color: KP.line)),
+        boxShadow: showShadow
+            ? [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.06),
+                  blurRadius: 10,
+                  offset: const Offset(0, -4),
+                ),
+              ]
+            : null,
+      ),
+      padding: EdgeInsets.fromLTRB(
+        20,
+        12,
+        20,
+        MediaQuery.of(context).padding.bottom + 14,
+      ),
+      child: Row(
+        children: [
+          TextButton(
+            onPressed: canReset ? onReset : null,
+            style: TextButton.styleFrom(
+              minimumSize: const Size(64, 48),
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+            ),
+            child: Text(
+              'Reset',
+              style: ks(
+                14,
+                w: FontWeight.w700,
+                c: canReset ? KP.navy : KP.inkSoft.withValues(alpha: 0.45),
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Material(
+              color: hasResults
+                  ? KP.orange
+                  : KP.line.withValues(alpha: 0.7),
+              borderRadius: BorderRadius.circular(14),
+              child: InkWell(
+                onTap: hasResults ? onApply : null,
+                borderRadius: BorderRadius.circular(14),
+                child: SizedBox(
+                  height: 48,
+                  child: Center(
+                    child: AnimatedSwitcher(
+                      duration: Duration(milliseconds: reduce ? 0 : 150),
+                      child: Text(
+                        hasResults
+                            ? 'Tampilkan $matchCount $unitLabel'
+                            : 'Tidak ada $unitLabel yang cocok',
+                        key: ValueKey('${matchCount}_$unitLabel'),
+                        style: ks(
+                          14,
+                          w: FontWeight.w700,
+                          c: hasResults ? Colors.white : KP.inkSoft,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -651,58 +1171,58 @@ Future<bool> showHapusDialog(BuildContext context, String namaItem) async {
     context: context,
     builder: (_) => Dialog(
       backgroundColor: Colors.white,
-      insetPadding: const EdgeInsets.symmetric(horizontal: 68),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      insetPadding: const EdgeInsets.symmetric(horizontal: 40),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(24, 25, 24, 24),
+        padding: const EdgeInsets.fromLTRB(24, 26, 24, 22),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-              width: 75,
-              height: 75,
+              width: 72,
+              height: 72,
               decoration: BoxDecoration(
                 color: KColors.dangerBg,
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(18),
               ),
               child: const Icon(
-                Icons.delete_outline,
+                Icons.delete_outline_rounded,
                 color: KColors.danger,
-                size: 34,
+                size: 36,
               ),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 16),
             Text.rich(
               TextSpan(
-                style: ks(18, w: FontWeight.w700, h: 1.4),
+                style: ks(KT.section, w: FontWeight.w800, c: KP.ink, h: 1.35),
                 children: [
                   const TextSpan(text: 'Hapus Item '),
                   TextSpan(
                     text: namaItem,
-                    style: const TextStyle(color: KColors.amber),
+                    style: const TextStyle(color: KP.orange),
                   ),
                   const TextSpan(text: ' dari Keranjang?'),
                 ],
               ),
               textAlign: TextAlign.center,
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 22),
             Row(
               children: [
                 Expanded(
                   child: SizedBox(
-                    height: 38,
+                    height: 44,
                     child: OutlinedButton(
                       onPressed: () => Navigator.pop(context, false),
                       style: OutlinedButton.styleFrom(
-                        side: const BorderSide(color: KColors.brownDark),
+                        side: const BorderSide(color: KP.navy),
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8),
+                          borderRadius: BorderRadius.circular(12),
                         ),
                       ),
                       child: Text(
                         'Batal',
-                        style: ks(14, w: FontWeight.w700, c: KColors.brownDark),
+                        style: ks(KT.secondary, w: FontWeight.w700, c: KP.navy),
                       ),
                     ),
                   ),
@@ -710,19 +1230,19 @@ Future<bool> showHapusDialog(BuildContext context, String namaItem) async {
                 const SizedBox(width: 10),
                 Expanded(
                   child: SizedBox(
-                    height: 38,
+                    height: 44,
                     child: ElevatedButton(
                       onPressed: () => Navigator.pop(context, true),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: KColors.danger,
                         elevation: 0,
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8),
+                          borderRadius: BorderRadius.circular(12),
                         ),
                       ),
                       child: Text(
                         'Hapus',
-                        style: ks(14, w: FontWeight.w700, c: Colors.white),
+                        style: ks(KT.secondary, w: FontWeight.w700, c: Colors.white),
                       ),
                     ),
                   ),

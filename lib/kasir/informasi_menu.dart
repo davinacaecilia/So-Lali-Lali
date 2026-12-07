@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../kitchen/kitchen_chrome.dart' show KP, KT, kCardDecoration;
+import '../kitchen/kitchen_widgets.dart' show NamaQtyRow;
 import 'kasir_model.dart';
 import 'kasir_theme.dart';
 import 'kasir_widgets.dart';
@@ -11,16 +13,20 @@ class InformasiMenuPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: KP.bg,
       body: Column(
         children: [
           const KasirTopBar(title: 'Informasi Menu'),
           Expanded(
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(25, 19, 25, 30),
+              padding: const EdgeInsets.fromLTRB(20, 18, 20, 30),
               children: [
-                KImage(menu.gambar, height: 168, radius: 8),
-                const SizedBox(height: 12),
+                Container(
+                  decoration: kCardDecoration(),
+                  padding: const EdgeInsets.all(6),
+                  child: KImage(menu.gambar, height: 176, radius: 14),
+                ),
+                const SizedBox(height: 16),
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -28,40 +34,35 @@ class InformasiMenuPage extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(menu.nama, style: ks(24, w: FontWeight.w800)),
-                          Text('ID: ${menu.kode}', style: ks(11, c: KColors.inkSoft)),
+                          Text(
+                            menu.nama,
+                            style: ks(
+                              KT.pageTitle,
+                              w: FontWeight.w800,
+                              c: KP.ink,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            'ID: ${menu.kode}',
+                            style: ks(KT.caption, c: KP.inkSoft),
+                          ),
                         ],
                       ),
                     ),
-                    const SizedBox(width: 8),
-                    Container(
-                      width: 103,
-                      padding: const EdgeInsets.symmetric(vertical: 6),
-                      decoration: BoxDecoration(
-                        color: menu.tersedia ? KColors.greenBg : KColors.redBg,
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                      child: Text(
-                        menu.tersedia ? 'Tersedia' : 'Tidak Tersedia',
-                        textAlign: TextAlign.center,
-                        style: ks(12, w: FontWeight.w500,
-                            c: menu.tersedia ? KColors.green : KColors.red),
-                      ),
-                    ),
+                    const SizedBox(width: 10),
+                    StatusPill(tersedia: menu.tersedia),
                   ],
                 ),
-                const SizedBox(height: 30),
-                const SectionTitle('Detail Menu', size: 20, lineColor: KColors.border),
-                const SizedBox(height: 14),
+                const SizedBox(height: 26),
+                const SectionTitle('Detail Menu'),
+                const SizedBox(height: 12),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(8),
-                    boxShadow: const [
-                      BoxShadow(color: Color(0x14000000), blurRadius: 6, offset: Offset(0, 1)),
-                    ],
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 4,
                   ),
+                  decoration: kCardDecoration(),
                   child: Column(
                     children: [
                       _detailRow('Nama Menu', menu.nama, border: true),
@@ -70,10 +71,14 @@ class InformasiMenuPage extends StatelessWidget {
                     ],
                   ),
                 ),
-                const SizedBox(height: 30),
-                const SectionTitle('Rincian Resep', size: 20, lineColor: KColors.border),
-                const SizedBox(height: 14),
-                for (final b in menu.resep) _resepRow(b),
+                const SizedBox(height: 26),
+                const SectionTitle('Rincian Resep'),
+                const SizedBox(height: 12),
+                for (final b in menu.resep)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: NamaQtyRow(nama: b.nama, qty: b.takaran),
+                  ),
               ],
             ),
           ),
@@ -84,48 +89,18 @@ class InformasiMenuPage extends StatelessWidget {
 
   Widget _detailRow(String label, String value, {bool border = false}) {
     return Container(
-      padding: const EdgeInsets.symmetric(vertical: 13),
+      padding: const EdgeInsets.symmetric(vertical: 14),
       decoration: BoxDecoration(
-        border: border ? const Border(bottom: BorderSide(color: KColors.divider)) : null,
+        border: border ? const Border(bottom: BorderSide(color: KP.line)) : null,
       ),
       child: Row(
         children: [
-          Text(label, style: ks(13, c: KColors.rust)),
+          Text(
+            label,
+            style: ks(KT.secondary, w: FontWeight.w600, c: KP.brown),
+          ),
           const Spacer(),
-          Text(value, style: ks(13, w: FontWeight.w700)),
-        ],
-      ),
-    );
-  }
-
-  Widget _resepRow(Bahan b) {
-    return Container(
-      height: 56,
-      margin: const EdgeInsets.only(bottom: 13),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: KColors.brown, width: 0.8),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Row(
-        children: [
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Text(b.nama, style: ks(15)),
-            ),
-          ),
-          Container(
-            width: 105,
-            height: double.infinity,
-            alignment: Alignment.centerLeft,
-            padding: const EdgeInsets.only(left: 20),
-            decoration: const BoxDecoration(
-              color: KColors.sand,
-              border: Border(left: BorderSide(color: KColors.brown, width: 0.8)),
-            ),
-            child: Text(b.takaran, style: ks(16, w: FontWeight.w700, c: KColors.brown)),
-          ),
+          Text(value, style: ks(KT.secondary, w: FontWeight.w700, c: KP.ink)),
         ],
       ),
     );
