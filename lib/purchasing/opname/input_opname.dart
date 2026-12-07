@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 
 import '../../constants/ingredient_options.dart';
+import '../../kitchen/kitchen_chrome.dart' show KP, KitchenSearchField;
 import '../../models/opname_data.dart';
 import '../../services/ingredient_service.dart' show ServiceException;
 import '../../services/opname_service.dart';
 import '../partials/colors.dart';
+import '../purchase/purchase_widgets.dart'
+    show PurchaseSheetHeader, PurchaseTokens;
 import '../terima/terima_common.dart';
 import 'hasil_opname.dart';
 
@@ -155,54 +158,26 @@ class _InputOpnamePageState extends State<InputOpnamePage> {
                             style: ts(13, FontWeight.w600, AppColors.primary),
                           ),
                           style: OutlinedButton.styleFrom(
-                            minimumSize: const Size(double.infinity, 42),
-                            side: const BorderSide(color: AppColors.primary),
+                            minimumSize: const Size(double.infinity, 46),
+                            side: const BorderSide(color: KP.navy),
                             shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(8),
+                              borderRadius: BorderRadius.circular(12),
                             ),
                           ),
                         ),
-                        const SizedBox(height: 10),
-                        Container(
-                          height: 42,
-                          padding: const EdgeInsets.symmetric(horizontal: 12),
-                          decoration: BoxDecoration(
-                            color: AppColors.cardWarnBg,
-                            borderRadius: BorderRadius.circular(8),
-                            border:
-                                Border.all(color: AppColors.cardWarnBorder),
-                          ),
-                          child: Row(children: [
-                            const Icon(Icons.search,
-                                size: 20, color: AppColors.iconBrown),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: TextField(
-                                onChanged: (v) => setState(() => _q = v),
-                                style:
-                                    ts(13, FontWeight.w400, AppColors.brownDark),
-                                decoration: InputDecoration(
-                                  isDense: true,
-                                  border: InputBorder.none,
-                                  hintText: 'Cari nama atau kode bahan',
-                                  hintStyle: ts(
-                                    13,
-                                    FontWeight.w400,
-                                    AppColors.subText.withValues(alpha: 0.7),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ]),
+                        const SizedBox(height: 12),
+                        KitchenSearchField(
+                          hint: 'Cari nama atau kode bahan',
+                          onChanged: (v) => setState(() => _q = v),
                         ),
-                        const SizedBox(height: 10),
+                        const SizedBox(height: 12),
                         SizedBox(
-                          height: 30,
+                          height: 34,
                           child: ListView.separated(
                             scrollDirection: Axis.horizontal,
                             itemCount: catKeys.length,
                             separatorBuilder: (_, __) =>
-                                const SizedBox(width: 6),
+                                const SizedBox(width: 8),
                             itemBuilder: (_, i) {
                               final key = catKeys[i];
                               final label = key == 'all'
@@ -217,17 +192,15 @@ class _InputOpnamePageState extends State<InputOpnamePage> {
                                       horizontal: 14),
                                   alignment: Alignment.center,
                                   decoration: BoxDecoration(
-                                    color: active
-                                        ? AppColors.primary
-                                        : AppColors.filterItemBg,
-                                    borderRadius: BorderRadius.circular(6),
+                                    color: active ? KP.navy : KP.cream,
+                                    borderRadius: BorderRadius.circular(10),
                                   ),
                                   child: Text(
                                     label,
                                     style: ts(
                                       12,
-                                      FontWeight.w600,
-                                      active ? Colors.white : AppColors.brown,
+                                      FontWeight.w700,
+                                      active ? Colors.white : KP.brown,
                                     ),
                                   ),
                                 ),
@@ -547,9 +520,9 @@ Future<void> showDetailStockSheet(
   return showModalBottomSheet(
     context: context,
     isScrollControlled: true,
-    backgroundColor: Colors.white,
+    backgroundColor: KP.bg,
     shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
     ),
     builder: (_) => _StockSheet(sessionId: sessionId, item: item),
   );
@@ -626,53 +599,30 @@ class _StockSheetState extends State<_StockSheet> {
         : (d > 0 ? AppColors.disetujuiText : AppColors.subText);
 
     return Padding(
-      padding: EdgeInsets.fromLTRB(
-        20,
-        10,
-        20,
-        MediaQuery.of(context).viewInsets.bottom +
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.of(context).viewInsets.bottom +
             MediaQuery.of(context).padding.bottom +
             20,
       ),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Container(
-          width: 40,
-          height: 4,
-          decoration: BoxDecoration(
-            color: AppColors.sheetHandle,
-            borderRadius: BorderRadius.circular(2),
-          ),
+        const PurchaseSheetHeader(
+          title: 'Detail stok',
+          subtitle: 'Masukkan jumlah fisik hasil penghitungan',
         ),
-        const SizedBox(height: 14),
-        Row(children: [
-          Expanded(
-            child: Text('Detail Stock',
-                style: ts(14, FontWeight.w600, AppColors.brownDark)),
-          ),
-          InkWell(
-            onTap: () => Navigator.pop(context),
-            child: Container(
-              width: 28,
-              height: 28,
-              decoration: const BoxDecoration(
-                color: AppColors.filterItemBg,
-                shape: BoxShape.circle,
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const SizedBox(height: 4),
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: PurchaseTokens.card(color: KP.cream),
+                child: Row(children: [
+                  TItemTile(
+                      name: it.name, sub: '${it.code} · ${it.category.label}'),
+                ]),
               ),
-              child: const Icon(Icons.close, size: 16, color: AppColors.brown),
-            ),
-          ),
-        ]),
-        const SizedBox(height: 12),
-        Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: AppColors.cardWarnBg,
-            borderRadius: BorderRadius.circular(8),
-          ),
-          child: Row(children: [
-            TItemTile(name: it.name, sub: '${it.code} · ${it.category.label}'),
-          ]),
-        ),
         const SizedBox(height: 12),
         Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
           Expanded(
@@ -757,6 +707,9 @@ class _StockSheetState extends State<_StockSheet> {
           onPressed: () => Navigator.pop(context),
           child: Text('Kembali',
               style: ts(13, FontWeight.w500, AppColors.brownDark)),
+        ),
+            ],
+          ),
         ),
       ]),
     );

@@ -1,13 +1,105 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../kasir/kasir_theme.dart';
-import '../kasir/kasir_widgets.dart';
+import '../purchasing/purchase/purchase_widgets.dart'
+    show PurchaseSheetHeader, kPurchaseAccent;
+import '../purchasing/stok/filter_bahan.dart' show StickyFilterFooter;
 import 'kitchen_chrome.dart';
 import 'kitchen_model.dart';
 
 // Header, bottom nav, dan top bar sekarang ada di kitchen_chrome.dart.
 // Di-export di sini supaya file lain yang import kitchen_widgets.dart tetap jalan.
 export 'kitchen_chrome.dart';
+export '../purchasing/purchase/purchase_widgets.dart'
+    show
+        PurchaseSheetHeader,
+        PurchaseTokens,
+        SheetDropdownField,
+        kPurchaseAccent,
+        showPickerSheet;
+export '../purchasing/stok/filter_bahan.dart'
+    show FilterChipX, SortOptionTile, StickyFilterFooter;
+
+/// Tombol filter dengan badge jumlah filter aktif.
+class FilterButtonWithBadge extends StatelessWidget {
+  final int activeCount;
+  final VoidCallback onTap;
+
+  const FilterButtonWithBadge({
+    super.key,
+    required this.activeCount,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        KitchenFilterButton(onTap: onTap),
+        if (activeCount > 0)
+          Positioned(
+            right: -4,
+            top: -4,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              decoration: const BoxDecoration(
+                color: kPurchaseAccent,
+                shape: BoxShape.circle,
+              ),
+              child: Text(
+                '$activeCount',
+                style: ks(10, w: FontWeight.w700, c: Colors.white),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// Chip filter aktif yang dapat dihapus satu per satu.
+class RemovableFilterChip extends StatelessWidget {
+  final String label;
+  final VoidCallback onRemove;
+
+  const RemovableFilterChip({
+    super.key,
+    required this.label,
+    required this.onRemove,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(10, 5, 6, 5),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFF4E5),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: kPurchaseAccent, width: 1),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            label,
+            style: ks(12, w: FontWeight.w600, c: kPurchaseAccent),
+          ),
+          const SizedBox(width: 4),
+          GestureDetector(
+            onTap: onRemove,
+            child: const Icon(
+              Icons.close_rounded,
+              size: 16,
+              color: kPurchaseAccent,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
 
 // ---------------------------------------------------------------------------
 // Pill status
@@ -392,9 +484,9 @@ Future<T?> showKSheet<T>(BuildContext context, WidgetBuilder builder) {
   return showModalBottomSheet<T>(
     context: context,
     isScrollControlled: true,
-    backgroundColor: Colors.white,
+    backgroundColor: KP.bg,
     shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(12)),
+      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
     ),
     builder: builder,
   );
@@ -565,12 +657,15 @@ class _PilihListState<T> extends State<_PilihList<T>> {
 // Kerangka sheet filter (dipakai Filter Bahan, Waste, Riwayat Restock)
 // ---------------------------------------------------------------------------
 
-class FilterSheetFrame extends StatelessWidget {
+class FilterSheetFrame extends StatefulWidget {
   final String title;
   final String subtitle;
   final List<Widget> children;
   final VoidCallback onReset;
   final VoidCallback onApply;
+  final bool canReset;
+  final int? matchCount;
+  final String itemUnitLabel;
 
   const FilterSheetFrame({
     super.key,
@@ -579,117 +674,140 @@ class FilterSheetFrame extends StatelessWidget {
     required this.children,
     required this.onReset,
     required this.onApply,
+    this.canReset = true,
+    this.matchCount,
+    this.itemUnitLabel = 'bahan',
   });
 
   @override
+  State<FilterSheetFrame> createState() => _FilterSheetFrameState();
+}
+
+class _FilterSheetFrameState extends State<FilterSheetFrame> {
+  bool _hasScrollShadow = false;
+
+  @override
   Widget build(BuildContext context) {
-    return SafeArea(
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          maxHeight: MediaQuery.of(context).size.height * 0.9,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            sheetHandle(),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(23, 20, 23, 10),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(title, style: ks(KT.section + 2, w: FontWeight.w800)),
-                        Text(subtitle, style: ks(KT.caption + 1, c: KColors.inkSoft)),
-                      ],
-                    ),
-                  ),
-                  const SheetCloseButton(),
-                ],
-              ),
-            ),
-            const Divider(height: 1, color: KColors.sand),
-            Flexible(
+    final count = widget.matchCount;
+    return ConstrainedBox(
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.of(context).size.height * 0.78,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          PurchaseSheetHeader(
+            title: widget.title,
+            subtitle: widget.subtitle,
+          ),
+          Flexible(
+            child: NotificationListener<ScrollNotification>(
+              onNotification: (n) {
+                final show = n.metrics.pixels < n.metrics.maxScrollExtent - 2;
+                if (show != _hasScrollShadow) {
+                  setState(() => _hasScrollShadow = show);
+                }
+                return false;
+              },
               child: SingleChildScrollView(
-                padding: const EdgeInsets.only(top: 10),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: children,
+                padding: const EdgeInsets.only(top: 4, bottom: 20),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: widget.children,
+                  ),
                 ),
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(23, 20, 23, 20),
+          ),
+          if (count != null)
+            StickyFilterFooter(
+              canReset: widget.canReset,
+              matchCount: count,
+              showShadow: _hasScrollShadow,
+              unitLabel: widget.itemUnitLabel,
+              onReset: () {
+                HapticFeedback.selectionClick();
+                widget.onReset();
+              },
+              onApply: () {
+                HapticFeedback.lightImpact();
+                widget.onApply();
+              },
+            )
+          else
+            Container(
+              decoration: BoxDecoration(
+                color: Colors.white,
+                border: const Border(top: BorderSide(color: KP.line)),
+                boxShadow: _hasScrollShadow
+                    ? [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.06),
+                          blurRadius: 10,
+                          offset: const Offset(0, -4),
+                        ),
+                      ]
+                    : null,
+              ),
+              padding: EdgeInsets.fromLTRB(
+                20,
+                12,
+                20,
+                MediaQuery.of(context).padding.bottom + 14,
+              ),
               child: Row(
                 children: [
-                  Expanded(
-                    flex: 4,
-                    child: _FilterAction(
-                      label: 'Reset',
-                      icon: Icons.refresh,
-                      bg: const Color(0xFFFFE3CA),
-                      fg: const Color(0xFF4A5F83),
-                      onTap: onReset,
+                  TextButton(
+                    onPressed: widget.canReset
+                        ? () {
+                            HapticFeedback.selectionClick();
+                            widget.onReset();
+                          }
+                        : null,
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(64, 48),
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                    ),
+                    child: Text(
+                      'Reset',
+                      style: ks(
+                        14,
+                        w: FontWeight.w700,
+                        c: widget.canReset
+                            ? KP.navy
+                            : KP.inkSoft.withValues(alpha: 0.45),
+                      ),
                     ),
                   ),
-                  const SizedBox(width: 13),
+                  const SizedBox(width: 12),
                   Expanded(
-                    flex: 5,
-                    child: _FilterAction(
-                      label: 'Terapkan Filter',
-                      icon: Icons.check,
-                      bg: KP.orange,
-                      fg: Colors.white,
-                      onTap: onApply,
+                    child: Material(
+                      color: const Color(0xFFC27206),
+                      borderRadius: BorderRadius.circular(14),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(14),
+                        onTap: () {
+                          HapticFeedback.lightImpact();
+                          widget.onApply();
+                        },
+                        child: SizedBox(
+                          height: 48,
+                          child: Center(
+                            child: Text(
+                              'Terapkan filter',
+                              style: ks(14, w: FontWeight.w700, c: Colors.white),
+                            ),
+                          ),
+                        ),
+                      ),
                     ),
                   ),
                 ],
               ),
             ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _FilterAction extends StatelessWidget {
-  final String label;
-  final IconData icon;
-  final Color bg;
-  final Color fg;
-  final VoidCallback onTap;
-  const _FilterAction({
-    required this.label,
-    required this.icon,
-    required this.bg,
-    required this.fg,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      height: 48,
-      child: Material(
-        color: bg,
-        borderRadius: BorderRadius.circular(4),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(4),
-          onTap: onTap,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(icon, size: 18, color: fg),
-              const SizedBox(width: 6),
-              Text(
-                label,
-                style: ks(15, w: FontWeight.w600, c: fg),
-              ),
-            ],
-          ),
-        ),
+        ],
       ),
     );
   }
@@ -702,10 +820,10 @@ class FilterSectionLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(23, 18, 23, 8),
+      padding: const EdgeInsets.fromLTRB(20, 18, 20, 10),
       child: Text(
         text,
-        style: ks(KT.secondary + 1, w: FontWeight.w800, c: KP.brown),
+        style: ks(14, w: FontWeight.w600, c: KP.ink),
       ),
     );
   }
@@ -724,57 +842,47 @@ class FilterRadioTile extends StatelessWidget {
     required this.onTap,
   });
 
+  static const _accent = Color(0xFFC27206);
+
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        margin: const EdgeInsets.fromLTRB(23, 2, 23, 2),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+        margin: const EdgeInsets.fromLTRB(20, 3, 20, 3),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
-          color: selected ? const Color(0xFFFFE6D2) : KColors.creamField,
-          borderRadius: BorderRadius.circular(6),
+          color: selected ? const Color(0xFFFFF4E5) : Colors.white,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: selected ? _accent : KP.line,
+            width: selected ? 1.5 : 1,
+          ),
         ),
         child: Row(
           children: [
-            Container(
-              width: 20,
-              height: 20,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: selected ? KP.orange : const Color(0xFFFADEC3),
-              ),
-              child: selected
-                  ? Center(
-                      child: Container(
-                        width: 8,
-                        height: 8,
-                        decoration: const BoxDecoration(
-                          color: KColors.brownDark,
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                    )
-                  : null,
-            ),
-            const SizedBox(width: 14),
             Expanded(
               child: Text(
                 label,
-                style: ks(16, w: selected ? FontWeight.w700 : FontWeight.w500),
+                style: ks(
+                  14,
+                  w: selected ? FontWeight.w700 : FontWeight.w500,
+                  c: selected ? _accent : KP.ink,
+                ),
               ),
             ),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-              decoration: BoxDecoration(
-                color: selected ? const Color(0xFFFADEC3) : KColors.peach,
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Text(
-                count,
-                style: ks(12, w: FontWeight.w600, c: KColors.inkSoft),
+            Text(
+              count,
+              style: ks(
+                12,
+                w: FontWeight.w600,
+                c: selected ? _accent : KP.inkSoft,
               ),
             ),
+            if (selected) ...[
+              const SizedBox(width: 8),
+              const Icon(Icons.check_rounded, size: 18, color: _accent),
+            ],
           ],
         ),
       ),
@@ -782,7 +890,7 @@ class FilterRadioTile extends StatelessWidget {
   }
 }
 
-/// Chip pilihan. [solid] = kalau terpilih jadi amber penuh (mis. "Semua").
+/// Chip pilihan.
 class FilterChipOption extends StatelessWidget {
   final String label;
   final bool selected;
@@ -797,25 +905,27 @@ class FilterChipOption extends StatelessWidget {
     required this.label,
     required this.selected,
     required this.onTap,
-    this.bg = KColors.creamField,
-    this.fg = KColors.ink,
+    this.bg = Colors.white,
+    this.fg = KP.ink,
     this.solid = false,
     this.dot,
   });
 
+  static const _accent = Color(0xFFC27206);
+
   @override
   Widget build(BuildContext context) {
-    final penuh = selected && solid;
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        constraints: const BoxConstraints(minHeight: 40),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         decoration: BoxDecoration(
-          color: penuh ? KP.orange : bg,
-          borderRadius: BorderRadius.circular(20),
+          color: selected ? const Color(0xFFFFF4E5) : Colors.white,
+          borderRadius: BorderRadius.circular(12),
           border: Border.all(
-            color: selected && !solid ? fg : Colors.transparent,
-            width: 1.5,
+            color: selected ? _accent : KP.line,
+            width: selected ? 1.5 : 1,
           ),
         ),
         child: Row(
@@ -823,8 +933,8 @@ class FilterChipOption extends StatelessWidget {
           children: [
             if (dot != null) ...[
               Container(
-                width: 7,
-                height: 7,
+                width: 8,
+                height: 8,
                 decoration: BoxDecoration(color: dot, shape: BoxShape.circle),
               ),
               const SizedBox(width: 6),
@@ -833,8 +943,16 @@ class FilterChipOption extends StatelessWidget {
               label,
               maxLines: 1,
               softWrap: false,
-              style: ks(13, w: FontWeight.w600, c: penuh ? Colors.white : fg),
+              style: ks(
+                13,
+                w: selected ? FontWeight.w700 : FontWeight.w500,
+                c: selected ? _accent : KP.ink,
+              ),
             ),
+            if (selected) ...[
+              const SizedBox(width: 4),
+              const Icon(Icons.check_rounded, size: 16, color: _accent),
+            ],
           ],
         ),
       ),
@@ -842,24 +960,17 @@ class FilterChipOption extends StatelessWidget {
   }
 }
 
-/// Baris chip sejajar sama lebar (tanpa scroll / tanpa turun baris).
+/// Baris chip wrap agar tidak terpotong di tepi kanan.
 class FilterChipRow extends StatelessWidget {
   final List<Widget> children;
   const FilterChipRow({super.key, required this.children});
 
   @override
   Widget build(BuildContext context) {
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      clipBehavior: Clip.none,
-      child: Row(
-        children: [
-          for (var i = 0; i < children.length; i++) ...[
-            if (i > 0) const SizedBox(width: 6),
-            children[i],
-          ],
-        ],
-      ),
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: children,
     );
   }
 }

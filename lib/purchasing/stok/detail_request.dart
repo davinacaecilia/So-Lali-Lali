@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../kitchen/kitchen_chrome.dart' show KitchenTopBar;
 import '../partials/colors.dart';
 import '../partials/status_badge.dart';
 import '../purchase/buat_po.dart';
@@ -271,53 +272,7 @@ class _TopBar extends StatelessWidget {
   const _TopBar({required this.title});
 
   @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.only(
-        top: MediaQuery.of(context).padding.top + 24,
-        bottom: 24,
-        left: 20,
-        right: 20,
-      ),
-      decoration: BoxDecoration(
-        color: AppColors.headerBg,
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.08),
-            blurRadius: 4,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          Align(
-            alignment: Alignment.centerLeft,
-            child: InkWell(
-              onTap: () => Navigator.maybePop(context),
-              customBorder: const CircleBorder(),
-              child: const Padding(
-                padding: EdgeInsets.all(4),
-                child: Icon(Icons.arrow_back,
-                    color: AppColors.brownDark, size: 24),
-              ),
-            ),
-          ),
-          Text(
-            title,
-            style: const TextStyle(
-              fontFamily: kFont,
-              fontSize: 16,
-              fontWeight: FontWeight.w600,
-              color: AppColors.brownDark,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => KitchenTopBar(title: title);
 }
 
 // ============================ HEADER REQUEST ============================

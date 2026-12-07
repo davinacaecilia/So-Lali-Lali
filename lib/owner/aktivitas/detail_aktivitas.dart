@@ -6,9 +6,9 @@ import '../../kitchen/kitchen_model.dart' show KitchenStore, RestockRequest, fmt
 import '../../models/opname_data.dart';
 import '../../models/purchase_order.dart' show PoStatus, PurchaseOrder;
 import '../../services/po_service.dart';
+import '../../kitchen/review_hasil_opname.dart' show HasilOpnameView;
 import '../../models/transaction_data.dart';
 import '../../services/opname_service.dart';
-import '../../widgets/opname_detail_body.dart';
 import '../../services/transaction_history_service.dart';
 import '../partials/colors.dart';
 import 'aktivitas_common.dart';
@@ -401,7 +401,13 @@ class _DetailOpnamePageState extends State<DetailOpnamePage> {
           body: Column(
             children: [
               const AkTopBar('Detail Hasil Opname'),
-              Expanded(child: OpnameDetailBody(session: session)),
+              Expanded(
+                child: HasilOpnameView(
+                  session: session,
+                  banner: isMenunggu,
+                  showSubmittedInfo: true,
+                ),
+              ),
               if (isMenunggu)
                 AkBottom([
                   AkButton('Setujui Hasil Opname', () async {

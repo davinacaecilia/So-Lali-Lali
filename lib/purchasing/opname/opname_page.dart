@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 
+import '../../kitchen/kitchen_chrome.dart' show KP;
 import '../../models/opname_data.dart';
 import '../../services/opname_service.dart';
 import '../../widgets/opname_session_card.dart';
 import '../partials/colors.dart';
 import '../partials/header.dart';
 import '../partials/navbar.dart';
+import '../purchase/purchase_widgets.dart' show SheetDropdownField;
 import '../terima/terima_common.dart';
 import 'hasil_opname.dart';
 import 'input_opname.dart';
@@ -105,6 +107,7 @@ class _OpnamePageState extends State<OpnamePage> {
                             value: _tahun,
                             items: years,
                             labelOf: (y) => '$y',
+                            sheetTitle: 'Pilih Tahun',
                             onChanged: (y) => setState(() => _tahun = y),
                           ),
                         ),
@@ -114,6 +117,7 @@ class _OpnamePageState extends State<OpnamePage> {
                             value: _bulan,
                             items: [for (var m = 1; m <= 12; m++) m],
                             labelOf: (m) => _namaBulan[m - 1],
+                            sheetTitle: 'Pilih Bulan',
                             onChanged: (m) => setState(() => _bulan = m),
                           ),
                         ),
@@ -178,34 +182,29 @@ class _Drop<T> extends StatelessWidget {
   final T value;
   final List<T> items;
   final String Function(T) labelOf;
+  final String sheetTitle;
   final ValueChanged<T> onChanged;
 
   const _Drop({
     required this.value,
     required this.items,
     required this.labelOf,
+    required this.sheetTitle,
     required this.onChanged,
   });
 
   @override
-  Widget build(BuildContext context) => Container(
-        height: 42,
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        decoration: cardDeco(),
-        child: DropdownButtonHideUnderline(
-          child: DropdownButton<T>(
-            value: value,
-            isExpanded: true,
-            icon: const Icon(Icons.keyboard_arrow_down, color: AppColors.brown),
-            style: ts(13, FontWeight.w500, AppColors.brownDark),
-            items: [
-              for (final o in items)
-                DropdownMenuItem(value: o, child: Text(labelOf(o))),
-            ],
-            onChanged: (x) {
-              if (x != null) onChanged(x);
-            },
-          ),
-        ),
+  Widget build(BuildContext context) => SheetDropdownField<T>(
+        value: value,
+        items: items,
+        labelOf: labelOf,
+        sheetTitle: sheetTitle,
+        height: 48,
+        borderRadius: 14,
+        borderColor: KP.line,
+        iconColor: KP.navy,
+        padding: const EdgeInsets.symmetric(horizontal: 14),
+        textStyle: ts(14, FontWeight.w600, KP.ink),
+        onChanged: onChanged,
       );
 }

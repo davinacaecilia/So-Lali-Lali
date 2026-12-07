@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../partials/bottom_nav.dart';
 import '../partials/colors.dart';
 import '../partials/header.dart';
+import '../../purchasing/purchase/purchase_widgets.dart' show SheetDropdownField;
 import '../../kitchen/kitchen_model.dart' show KitchenStore, RestockRequest, RestockStatus;
 import '../../models/opname_data.dart';
 import '../../models/purchase_order.dart' show PoStatus, PurchaseOrder;
@@ -188,6 +189,7 @@ class _AktivitasPageState extends State<AktivitasPage> {
                   child: _Drop(
                     value: _types[_t],
                     items: _types,
+                    sheetTitle: 'Pilih Jenis Aktivitas',
                     onChanged: (v) => setState(() {
                       _t = _types.indexOf(v);
                       _filter = const AkFilter();
@@ -217,6 +219,7 @@ class _AktivitasPageState extends State<AktivitasPage> {
                     child: _Drop(
                       value: '$_opYear',
                       items: opYears,
+                      sheetTitle: 'Pilih Tahun',
                       onChanged: (v) => setState(() => _opYear = int.parse(v)),
                     ),
                   ),
@@ -225,6 +228,7 @@ class _AktivitasPageState extends State<AktivitasPage> {
                     child: _Drop(
                       value: _bulanNama[_opMonth - 1],
                       items: _bulanNama,
+                      sheetTitle: 'Pilih Bulan',
                       onChanged: (v) => setState(() => _opMonth = _bulanNama.indexOf(v) + 1),
                     ),
                   ),
@@ -318,26 +322,29 @@ String _hariLabel(AkItem it) {
 class _Drop extends StatelessWidget {
   final String value;
   final List<String> items;
+  final String sheetTitle;
   final ValueChanged<String>? onChanged;
-  const _Drop({required this.value, required this.items, this.onChanged});
+  const _Drop({
+    required this.value,
+    required this.items,
+    required this.sheetTitle,
+    this.onChanged,
+  });
 
   @override
-  Widget build(BuildContext context) => Container(
-    height: 52,
-    padding: const EdgeInsets.symmetric(horizontal: 16),
-    decoration: kCardDecoration(),
-    child: DropdownButtonHideUnderline(
-      child: DropdownButton<String>(
+  Widget build(BuildContext context) => SheetDropdownField<String>(
         value: value,
-        isExpanded: true,
-        icon: const Icon(Icons.keyboard_arrow_down, color: KP.brown),
-        style: ak(14.5, FontWeight.w500, KP.ink),
-        dropdownColor: Colors.white,
-        items: [for (final i in items) DropdownMenuItem(value: i, child: Text(i))],
-        onChanged: (v) => onChanged?.call(v ?? value),
-      ),
-    ),
-  );
+        items: items,
+        labelOf: (i) => i,
+        sheetTitle: sheetTitle,
+        height: 52,
+        borderRadius: 14,
+        borderColor: KP.line,
+        iconColor: KP.brown,
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        textStyle: ak(14.5, FontWeight.w500, KP.ink),
+        onChanged: onChanged,
+      );
 }
 
 void _bukaDetail(BuildContext c, int t, AkItem it) {

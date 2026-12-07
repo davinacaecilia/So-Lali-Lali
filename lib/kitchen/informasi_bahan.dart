@@ -6,6 +6,7 @@ import '../kasir/kasir_widgets.dart';
 import '../constants/ingredient_options.dart' show formatQty;
 import '../models/ingredient.dart' show Ingredient, Batch;
 import '../services/ingredient_service.dart' show IngredientService;
+import '../widgets/opname_photo.dart' show showOpnamePhotoPreview;
 import 'kitchen_inventory.dart';
 import 'kitchen_model.dart' show StokStatus, StokStatusX, formatTanggalPanjang;
 import 'request_restock.dart';
@@ -56,17 +57,43 @@ class _InformasiBahanPageState extends State<InformasiBahanPage> {
               children: [
                 Stack(
                   children: [
-                    KImage(
-                      bahan.photoUrl ?? '',
-                      height: 168,
-                      radius: 8,
-                      width: double.infinity,
+                    GestureDetector(
+                      onTap: (bahan.photoUrl != null && bahan.photoUrl!.isNotEmpty)
+                          ? () => showOpnamePhotoPreview(
+                                context,
+                                photoUrl: bahan.photoUrl,
+                                title: bahan.name,
+                              )
+                          : null,
+                      child: KImage(
+                        bahan.photoUrl ?? '',
+                        height: 168,
+                        radius: 8,
+                        width: double.infinity,
+                      ),
                     ),
                     Positioned(
                       top: 6,
                       right: 6,
                       child: _StatusLabel(status: stokStatusOf(bahan)),
                     ),
+                    if (bahan.photoUrl != null && bahan.photoUrl!.isNotEmpty)
+                      Positioned(
+                        right: 8,
+                        bottom: 8,
+                        child: Container(
+                          padding: const EdgeInsets.all(5),
+                          decoration: BoxDecoration(
+                            color: Colors.black54,
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: const Icon(
+                            Icons.zoom_out_map_rounded,
+                            color: Colors.white,
+                            size: 16,
+                          ),
+                        ),
+                      ),
                   ],
                 ),
                 const SizedBox(height: 14),

@@ -1,6 +1,17 @@
 import 'package:flutter/material.dart';
 
+import '../../kasir/kasir_theme.dart' show ks;
+import '../../kitchen/kitchen_chrome.dart' show KP;
+import '../../models/purchase_order.dart' show poWaktu;
 import '../partials/colors.dart';
+import '../purchase/purchase_widgets.dart'
+    show
+        PressScale,
+        PurchaseSheetHeader,
+        PurchaseStatusColors,
+        PurchaseTokens,
+        kPurchaseAccent,
+        slideFromRightRoute;
 import 'detail_nota.dart';
 import 'konfirmasi_terima.dart';
 import 'terima_common.dart';
@@ -43,7 +54,7 @@ class _DetailTerimaPageState extends State<DetailTerimaPage> {
           TerimaTopBar(title: 'Terima ${widget.po.code}'),
           Expanded(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(25, 22, 25, 24),
+              padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
               child: Column(
                 children: [
                   _summaryCard(),
@@ -51,30 +62,41 @@ class _DetailTerimaPageState extends State<DetailTerimaPage> {
                     const SizedBox(height: 12),
                     _detailRow(),
                   ],
-                  const SizedBox(height: 18),
+                  const SizedBox(height: 20),
                   sectionTitle('Daftar Item'),
                   const SizedBox(height: 12),
                   for (final it in _items) ...[
                     _ItemRow(item: it, onTap: () => _tapItem(it)),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 12),
                   ],
-                  const SizedBox(height: 2),
                   const TWarnBox(
                       'Item yang belum dicek dianggap belum diterima, sehingga penerimaan dicatat sebagai sebagian.'),
                 ],
               ),
             ),
           ),
-          Padding(
-            padding: EdgeInsets.fromLTRB(25, 8, 25, MediaQuery.of(context).padding.bottom + 16),
+          Container(
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              border: Border(top: BorderSide(color: KP.line)),
+            ),
+            padding: EdgeInsets.fromLTRB(
+              20,
+              12,
+              20,
+              MediaQuery.of(context).padding.bottom + 14,
+            ),
             child: TButton(
               'Konfirmasi Penerimaan',
               arrow: true,
               onTap: _sesi == 0
                   ? null
                   : () => Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => KonfirmasiTerimaPage(po: widget.po))),
+                        context,
+                        slideFromRightRoute(
+                          KonfirmasiTerimaPage(po: widget.po),
+                        ),
+                      ),
             ),
           ),
         ],
@@ -83,30 +105,42 @@ class _DetailTerimaPageState extends State<DetailTerimaPage> {
   }
 
   Widget _summaryCard() {
-    final p = _checked / _items.length;
+    final p = _items.isEmpty ? 0.0 : _checked / _items.length;
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(16),
       decoration: cardDeco(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(children: [
-            Expanded(child: Text(widget.po.supplier, style: ts(14, FontWeight.w600, AppColors.brown))),
+            Expanded(
+              child: Text(
+                widget.po.supplier,
+                style: ks(16, w: FontWeight.w700, c: KP.ink),
+              ),
+            ),
+            const SizedBox(width: 8),
             TBadge.status(_status),
           ]),
-          Text(widget.po.summary, style: ts(11, FontWeight.w400, AppColors.subText)),
+          const SizedBox(height: 4),
+          Text(
+            'Dipesan ${poWaktu(widget.po.po.createdAt)} · ${widget.po.summary}',
+            style: ks(13, c: KP.inkSoft),
+          ),
           const SizedBox(height: 12),
-          Text('$_checked dari ${_items.length} item sudah dicek',
-              style: ts(12, FontWeight.w500, AppColors.brownDark)),
-          const SizedBox(height: 6),
+          Text(
+            '$_checked dari ${_items.length} item sudah dicek',
+            style: ks(13, w: FontWeight.w600, c: KP.ink),
+          ),
+          const SizedBox(height: 8),
           ClipRRect(
             borderRadius: BorderRadius.circular(4),
             child: LinearProgressIndicator(
               value: p,
-              minHeight: 6,
-              backgroundColor: AppColors.filterItemSelectedBg,
-              valueColor: const AlwaysStoppedAnimation(AppColors.orange),
+              minHeight: 4,
+              backgroundColor: KP.cream,
+              valueColor: const AlwaysStoppedAnimation(kPurchaseAccent),
             ),
           ),
         ],
@@ -114,26 +148,27 @@ class _DetailTerimaPageState extends State<DetailTerimaPage> {
     );
   }
 
-  Widget _detailRow() => Material(
-    color: AppColors.cardWarnBg,
-    borderRadius: BorderRadius.circular(8),
-    child: InkWell(
-      onTap: () => Navigator.push(
-          context, MaterialPageRoute(builder: (_) => DetailNotaPage(poCode: widget.po.code))),
-      borderRadius: BorderRadius.circular(8),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: AppColors.cardWarnBorder),
+  Widget _detailRow() => PressScale(
+        onTap: () => Navigator.push(
+          context,
+          slideFromRightRoute(DetailNotaPage(poCode: widget.po.code)),
         ),
-        child: Row(children: [
-          Expanded(child: Text('Lihat Detail Penerimaan', style: ts(12, FontWeight.w500, AppColors.brown))),
-          const Icon(Icons.chevron_right, size: 18, color: AppColors.brown),
-        ]),
-      ),
-    ),
-  );
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          decoration: PurchaseTokens.card(color: KP.cream),
+          child: Row(children: [
+            const Icon(Icons.receipt_long_rounded, size: 18, color: KP.brown),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                'Lihat Riwayat Penerimaan',
+                style: ks(13, w: FontWeight.w700, c: KP.brown),
+              ),
+            ),
+            const Icon(Icons.chevron_right_rounded, size: 20, color: KP.brown),
+          ]),
+        ),
+      );
 }
 
 class _ItemRow extends StatelessWidget {
@@ -142,71 +177,79 @@ class _ItemRow extends StatelessWidget {
   const _ItemRow({required this.item, required this.onTap});
 
   @override
-  Widget build(BuildContext context) => Material(
-    color: Colors.white,
-    borderRadius: BorderRadius.circular(8),
-    child: InkWell(
+  Widget build(BuildContext context) {
+    const c = PurchaseStatusColors.standard;
+    return PressScale(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(8),
       child: Container(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(14),
         decoration: cardDeco(),
         child: Row(children: [
-          Expanded(child: TItemTile(
+          Expanded(
+            child: TItemTile(
               name: item.name,
               sub: item.already > 0
                   ? 'Dipesan ${item.orderedText} · sudah ${fmtQ(item.already)}'
-                  : 'Dipesan ${item.orderedText}')),
+                  : 'Dipesan ${item.orderedText}',
+            ),
+          ),
+          const SizedBox(width: 8),
           item.received != null
-              ? TBadge('Diterima ${fmtQ(item.received!)} ${item.unit}', AppColors.disetujuiBg, AppColors.disetujuiText)
+              ? TBadge('Diterima ${fmtQ(item.received!)} ${item.unit}',
+                  c.receivedBg, c.receivedFg)
               : item.complete
-              ? const TBadge('Sudah Lengkap', AppColors.disetujuiBg, AppColors.disetujuiText)
-              : const TBadge('Belum Dicek', AppColors.ditolakBg, AppColors.ditolakText),
+                  ? TBadge('Sudah Lengkap', c.receivedBg, c.receivedFg)
+                  : TBadge('Belum Dicek', c.rejectedBg, c.rejectedFg),
           const SizedBox(width: 4),
-          const Icon(Icons.chevron_right, size: 18, color: AppColors.subText),
+          const Icon(Icons.chevron_right_rounded, size: 20, color: KP.inkSoft),
         ]),
       ),
-    ),
-  );
+    );
+  }
 }
 
 // ============================ SHEET DETAIL ITEM ============================
 void showItemDetailSheet(BuildContext context, TerimaItem it) {
   showModalBottomSheet(
     context: context,
-    backgroundColor: Colors.white,
-    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+    backgroundColor: KP.bg,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+    ),
     builder: (_) => Padding(
-      padding: EdgeInsets.fromLTRB(20, 10, 20, MediaQuery.of(context).padding.bottom + 24),
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.of(context).padding.bottom + 24,
+      ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Container(
-              width: 40, height: 4,
-              decoration: BoxDecoration(color: AppColors.sheetHandle, borderRadius: BorderRadius.circular(2))),
-          const SizedBox(height: 14),
-          Row(children: [
-            Expanded(child: Text('Detail Item', style: ts(14, FontWeight.w600, AppColors.brownDark))),
-            InkWell(
-              onTap: () => Navigator.pop(context),
-              customBorder: const CircleBorder(),
-              child: Container(
-                width: 28, height: 28,
-                decoration: const BoxDecoration(color: AppColors.filterItemBg, shape: BoxShape.circle),
-                child: const Icon(Icons.close, size: 16, color: AppColors.brown),
-              ),
+          const PurchaseSheetHeader(title: 'Detail item'),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const SizedBox(height: 4),
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: PurchaseTokens.card(color: KP.cream),
+                  child: Row(
+                    children: [
+                      TItemTile(
+                          name: it.name, sub: 'Dipesan ${it.orderedText}'),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+                _kv('Jumlah Diterima', '${fmtQ(it.received ?? 0)} ${it.unit}',
+                    bold: true),
+                _kv('Tanggal Kadaluwarsa',
+                    it.expiry == null ? '-' : fmtDate(it.expiry!),
+                    bold: true),
+                _kv('Catatan', it.note.isEmpty ? '-' : it.note),
+              ],
             ),
-          ]),
-          const SizedBox(height: 14),
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(color: AppColors.cardWarnBg, borderRadius: BorderRadius.circular(8)),
-            child: Row(children: [TItemTile(name: it.name, sub: 'Dipesan ${it.orderedText}')]),
           ),
-          const SizedBox(height: 12),
-          _kv('Jumlah Diterima', '${fmtQ(it.received ?? 0)} ${it.unit}', bold: true),
-          _kv('Tanggal Kadaluwarsa', it.expiry == null ? '-' : fmtDate(it.expiry!), bold: true),
-          _kv('Catatan', it.note.isEmpty ? '-' : it.note),
         ],
       ),
     ),

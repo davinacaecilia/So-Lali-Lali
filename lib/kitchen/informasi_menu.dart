@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../kasir/kasir_model.dart';
 import '../kasir/kasir_theme.dart';
 import '../kasir/kasir_widgets.dart';
+import '../widgets/opname_photo.dart' show showOpnamePhotoPreview;
 import 'kitchen_widgets.dart';
 
 class InformasiMenuKitchenPage extends StatelessWidget {
@@ -20,7 +21,42 @@ class InformasiMenuKitchenPage extends StatelessWidget {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(25, 19, 25, 30),
               children: [
-                KImage(menu.gambar, height: 168, radius: 8),
+                Stack(
+                  children: [
+                    GestureDetector(
+                      onTap: menu.gambar.isNotEmpty
+                          ? () => showOpnamePhotoPreview(
+                                context,
+                                photoUrl: menu.gambar,
+                                title: menu.nama,
+                              )
+                          : null,
+                      child: KImage(
+                        menu.gambar,
+                        height: 168,
+                        radius: 8,
+                        width: double.infinity,
+                      ),
+                    ),
+                    if (menu.gambar.isNotEmpty)
+                      Positioned(
+                        right: 8,
+                        bottom: 8,
+                        child: Container(
+                          padding: const EdgeInsets.all(5),
+                          decoration: BoxDecoration(
+                            color: Colors.black54,
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: const Icon(
+                            Icons.zoom_out_map_rounded,
+                            color: Colors.white,
+                            size: 16,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
                 const SizedBox(height: 12),
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,

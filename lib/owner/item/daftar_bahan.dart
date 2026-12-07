@@ -1,4 +1,6 @@
-import '../../kitchen/kitchen_chrome.dart' show KP, KT, KitchenTopBar, KitchenFilterButton, kCardDecoration;
+import '../../kitchen/kitchen_chrome.dart' show KP, KT, kCardDecoration;
+import '../../kitchen/kitchen_widgets.dart'
+    show FilterButtonWithBadge, RemovableFilterChip;
 import '../../kasir/kasir_theme.dart' show ks;
 import 'dart:async';
 
@@ -174,8 +176,8 @@ class _DaftarBahanState extends State<DaftarBahan> {
 
     final list = _bahan.where((e) {
       if (q.isNotEmpty && !e.name.toLowerCase().contains(q)) return false;
-      if (_filter.category != FilterBahan.semuaKategori &&
-          e.categoryKey != _filter.category) {
+      if (_filter.categories.isNotEmpty &&
+          !_filter.categories.contains(e.categoryKey)) {
         return false;
       }
       if (_filter.status != null && e.status != _filter.status) return false;
@@ -209,7 +211,7 @@ class _DaftarBahanState extends State<DaftarBahan> {
     final counts = <String, int>{FilterBahan.semuaKategori: _bahan.length};
     for (final c in kCategories) {
       final n = _bahan.where((e) => e.categoryKey == c.key).length;
-      if (n > 0 || _filter.category == c.key) counts[c.key] = n;
+      if (n > 0 || _filter.categories.contains(c.key)) counts[c.key] = n;
     }
     return counts;
   }
@@ -304,29 +306,80 @@ class _DaftarBahanState extends State<DaftarBahan> {
 
   // ---------- Search + filter ----------
   Widget _buildSearchRow() {
-    return Row(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Expanded(
-          child: Container(
-            height: 52,
-            decoration: kCardDecoration(),
-            child: TextField(
-              controller: _searchCtrl,
-              onChanged: (v) => setState(() => _query = v),
-              style: ks(KT.body, c: KP.ink),
-              decoration: InputDecoration(
-                isCollapsed: true,
-                border: InputBorder.none,
-                hintText: 'Cari nama bahan',
-                hintStyle: ks(KT.secondary, c: KP.inkSoft),
-                prefixIcon: const Icon(Icons.search, color: KP.navy, size: 24),
-                contentPadding: const EdgeInsets.symmetric(vertical: 15),
+        Row(
+          children: [
+            Expanded(
+              child: Container(
+                height: 52,
+                decoration: kCardDecoration(),
+                child: TextField(
+                  controller: _searchCtrl,
+                  onChanged: (v) => setState(() => _query = v),
+                  style: ks(KT.body, c: KP.ink),
+                  decoration: InputDecoration(
+                    isCollapsed: true,
+                    border: InputBorder.none,
+                    hintText: 'Cari nama bahan',
+                    hintStyle: ks(KT.secondary, c: KP.inkSoft),
+                    prefixIcon:
+                        const Icon(Icons.search, color: KP.navy, size: 24),
+                    contentPadding: const EdgeInsets.symmetric(vertical: 15),
+                  ),
+                ),
               ),
             ),
-          ),
+            const SizedBox(width: 10),
+            FilterButtonWithBadge(
+              activeCount: _filter.activeCount,
+              onTap: _openFilter,
+            ),
+          ],
         ),
-        const SizedBox(width: 10),
-        KitchenFilterButton(onTap: _openFilter),
+        if (!_filter.isDefault) ...[
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              for (final k in _filter.categories)
+                RemovableFilterChip(
+                  label: categoryByKey(k).label,
+                  onRemove: () =>
+                      setState(() => _filter = _filter.toggleCategory(k)),
+                ),
+              if (_filter.status != null)
+                RemovableFilterChip(
+                  label: 'Status: ${_filter.status!.name}',
+                  onRemove: () => setState(
+                      () => _filter = _filter.copyWith(clearStatus: true)),
+                ),
+              if (_filter.sort != BahanSort.nama)
+                RemovableFilterChip(
+                  label: _filter.sort == BahanSort.stokTersedikit
+                      ? 'Stok paling sedikit'
+                      : 'Segera kedaluwarsa',
+                  onRemove: () => setState(
+                      () => _filter = _filter.copyWith(sort: BahanSort.nama)),
+                ),
+              TextButton(
+                onPressed: () =>
+                    setState(() => _filter = const FilterBahan()),
+                style: TextButton.styleFrom(
+                  minimumSize: const Size(0, 34),
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                ),
+                child: Text(
+                  'Hapus semua',
+                  style: ks(12, w: FontWeight.w700, c: KP.navy),
+                ),
+              ),
+            ],
+          ),
+        ],
       ],
     );
   }
