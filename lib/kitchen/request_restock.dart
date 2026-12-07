@@ -23,9 +23,9 @@ class _RequestRestockPageState extends State<RequestRestockPage> {
 
   Future<void> _pilihTanggal() async {
     final now = DateTime.now();
-    final res = await showDatePicker(
-      context: context,
-      initialDate: _tanggal ?? now.add(const Duration(days: 1)),
+    final res = await showCustomDateDialog(
+      context,
+      initial: _tanggal ?? now.add(const Duration(days: 1)),
       firstDate: DateTime(now.year, now.month, now.day),
       lastDate: DateTime(now.year + 1),
     );

@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import '../auth/auth_widgets.dart';
 import '../kasir/kasir_theme.dart';
 import '../kasir/kasir_widgets.dart';
+import '../widgets/notification_bell.dart';
 
 // ---------------------------------------------------------------------------
 // "Kerangka" tampilan Kitchen: Header, Bottom Nav, dan Top Bar.
@@ -214,30 +215,20 @@ class KitchenHeader extends StatelessWidget {
                     ],
                   ),
                 ),
-                GestureDetector(
-                  onTap: () => ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Belum ada notifikasi')),
-                  ),
-                  child: Container(
-                    width: 42,
-                    height: 42,
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      shape: BoxShape.circle,
-                      boxShadow: [
-                        BoxShadow(
-                          color: KP.navy.withOpacity(0.22),
-                          blurRadius: 8,
-                          offset: const Offset(0, 3),
-                        ),
-                      ],
+                NotificationBellButton(
+                  role: NotificationRole.kitchen,
+                  size: 42,
+                  backgroundColor: Colors.white,
+                  borderColor: Colors.transparent,
+                  iconColor: KP.navy,
+                  iconSize: 24,
+                  boxShadow: [
+                    BoxShadow(
+                      color: KP.navy.withValues(alpha: 0.22),
+                      blurRadius: 8,
+                      offset: const Offset(0, 3),
                     ),
-                    child: const Icon(
-                      Icons.notifications_none,
-                      color: KP.navy,
-                      size: 24,
-                    ),
-                  ),
+                  ],
                 ),
                 const SizedBox(width: 10),
                 GestureDetector(

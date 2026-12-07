@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../kasir/kasir_widgets.dart' show showCustomDateRangeDialog;
 import '../purchasing/purchase/purchase_widgets.dart' show PurchaseStatusColors;
 import 'kitchen_model.dart';
 import 'kitchen_widgets.dart';
@@ -64,11 +65,11 @@ class _SheetState extends State<_Sheet> {
 
   Future<void> _pilihTanggal() async {
     final now = DateTime.now();
-    final res = await showDateRangePicker(
-      context: context,
+    final res = await showCustomDateRangeDialog(
+      context,
       firstDate: DateTime(now.year - 2),
       lastDate: DateTime(now.year + 1),
-      initialDateRange: _draft.periode,
+      initial: _draft.periode,
     );
     if (res != null) setState(() => _draft = _draft.copyWith(periode: res));
   }
