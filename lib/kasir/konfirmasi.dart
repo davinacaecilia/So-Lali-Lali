@@ -19,8 +19,15 @@ class _KonfirmasiPageState extends State<KonfirmasiPage> {
   static const _metode = ['Cash', 'QRIS', 'Transfer Bank'];
 
   final _store = KasirStore.instance;
+  final _namaCtrl = TextEditingController();
   String? _dipilih;
   bool _menyimpan = false;
+
+  @override
+  void dispose() {
+    _namaCtrl.dispose();
+    super.dispose();
+  }
 
   Future<void> _pilihMetode() async {
     final res = await showKasirSheet<String>(
@@ -108,7 +115,11 @@ class _KonfirmasiPageState extends State<KonfirmasiPage> {
     if (_menyimpan) return; // cegah dobel tap
     setState(() => _menyimpan = true);
     try {
-      final trx = await _store.checkout(_dipilih!);
+      final trx = await _store.checkout(
+        _dipilih!,
+        namaPembeli: _namaCtrl.text,
+      );
+      _store.setCustomerName(trx.kode, _namaCtrl.text);
       if (!mounted) return;
       Navigator.pushAndRemoveUntil(
         context,
@@ -165,12 +176,34 @@ class _KonfirmasiPageState extends State<KonfirmasiPage> {
                   ),
                 ),
                 const SizedBox(height: 22),
+                const SectionTitle('Atas Nama Pembeli'),
+                const SizedBox(height: 12),
+                Container(
+                  decoration: kCardDecoration(),
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+                  child: TextField(
+                    controller: _namaCtrl,
+                    textCapitalization: TextCapitalization.words,
+                    style: ks(KT.body, c: KP.ink),
+                    decoration: InputDecoration(
+                      border: InputBorder.none,
+                      icon: const Icon(
+                        Icons.person_outline_rounded,
+                        color: KP.brown,
+                        size: 22,
+                      ),
+                      hintText: 'Masukkan nama pembeli',
+                      hintStyle: ks(KT.secondary, c: KP.inkSoft),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 22),
                 const SectionTitle('Detail Pesanan'),
                 const SizedBox(height: 12),
                 Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 16,
-                    vertical: 6,
+                    vertical: 4,
                   ),
                   decoration: kCardDecoration(),
                   child: OrderLines(items: _store.cart),

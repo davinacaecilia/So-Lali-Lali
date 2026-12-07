@@ -34,6 +34,7 @@ class TransactionData {
   final String code; // TRX-yyMMdd-nnn
   final DateTime createdAt;
   final String cashierName;
+  final String? customerName;
   final String paymentMethod;
   final String status; // TrxStatus.diproses | selesai | dibatalkan
   final String? cancelReason;
@@ -46,6 +47,7 @@ class TransactionData {
     required this.code,
     required this.createdAt,
     required this.cashierName,
+    this.customerName,
     required this.paymentMethod,
     required this.status,
     this.cancelReason,
@@ -65,6 +67,7 @@ class TransactionData {
       // createdAt masih null sesaat setelah disimpan (menunggu server).
       createdAt: (d['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
       cashierName: (d['cashierName'] as String?) ?? '-',
+      customerName: (d['customerName'] as String?)?.trim(),
       paymentMethod: (d['paymentMethod'] as String?) ?? '-',
       status: (d['status'] as String?) ?? 'diproses',
       cancelReason: d['cancelReason'] as String?,

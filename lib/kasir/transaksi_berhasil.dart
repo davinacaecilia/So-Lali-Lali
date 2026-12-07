@@ -12,6 +12,8 @@ class TransaksiBerhasilPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final rawName = trx.namaPembeli ?? KasirStore.instance.customerNameFor(trx.kode);
+    final customerName = (rawName == null || rawName.isEmpty) ? null : rawName;
     return Scaffold(
       backgroundColor: KP.bg,
       body: SafeArea(
@@ -101,6 +103,17 @@ class TransaksiBerhasilPage extends StatelessWidget {
                               formatWaktu(trx.waktu),
                               style: ks(KT.caption, c: KP.inkSoft),
                             ),
+                            if (customerName != null) ...[
+                              const SizedBox(height: 2),
+                              Text(
+                                'a.n. $customerName',
+                                style: ks(
+                                  KT.caption,
+                                  w: FontWeight.w700,
+                                  c: KP.brown,
+                                ),
+                              ),
+                            ],
                           ],
                         ),
                       ],

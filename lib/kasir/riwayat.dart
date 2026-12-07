@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 
 import '../kitchen/kitchen_chrome.dart' show KP, KT, kCardDecoration;
+import '../kitchen/kitchen_widgets.dart' show RemovableFilterChip;
 import 'detail_transaksi.dart';
 import 'kasir_model.dart';
 import 'kasir_theme.dart';
 import 'kasir_widgets.dart';
-import 'riwayat_filter.dart';
 
 class RiwayatPage extends StatefulWidget {
   const RiwayatPage({super.key});
@@ -16,7 +16,26 @@ class RiwayatPage extends StatefulWidget {
 
 class _RiwayatPageState extends State<RiwayatPage> {
   String _query = '';
-  RiwayatFilter _filter = const RiwayatFilter();
+  DateTimeRange? _range;
+
+  Future<void> _pickRange() async {
+    final now = DateTime.now();
+    final res = await showCustomDateRangeDialog(
+      context,
+      initial: _range,
+      firstDate: DateTime(now.year - 2),
+      lastDate: DateTime(now.year + 1),
+    );
+    if (res != null) setState(() => _range = res);
+  }
+
+  bool _cocokTanggal(DateTime t) {
+    if (_range == null) return true;
+    final mulai = DateTime(_range!.start.year, _range!.start.month, _range!.start.day);
+    final akhir = DateTime(_range!.end.year, _range!.end.month, _range!.end.day)
+        .add(const Duration(days: 1));
+    return !t.isBefore(mulai) && t.isBefore(akhir);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -24,9 +43,15 @@ class _RiwayatPageState extends State<RiwayatPage> {
     return ListenableBuilder(
       listenable: store,
       builder: (context, _) {
+        final q = _query.trim().toLowerCase();
         final list = store.riwayat
-            .where((t) => _filter.cocok(t)) // ← tambah
-            .where((t) => t.kode.toLowerCase().contains(_query.toLowerCase()))
+            .where((t) => _cocokTanggal(t.waktu))
+            .where((t) {
+              if (q.isEmpty) return true;
+              final nama = (t.namaPembeli ?? store.customerNameFor(t.kode) ?? '')
+                  .toLowerCase();
+              return t.kode.toLowerCase().contains(q) || nama.contains(q);
+            })
             .toList();
 
         // Susun daftar + judul grup ("Hari Ini", "28 Nov 2026", ...).
@@ -76,24 +101,49 @@ class _RiwayatPageState extends State<RiwayatPage> {
                 children: [
                   Expanded(
                     child: KSearchField(
-                      hint: 'Cari nomor transaksi',
+                      hint: 'Cari nomor transaksi atau nama',
                       onChanged: (v) => setState(() => _query = v),
                     ),
                   ),
                   const SizedBox(width: 10),
-                  KFilterButton(
-                    active: _filter.aktif,
-                    onTap: () async {
-                      final res = await showRiwayatFilterSheet(
-                        context,
-                        _filter,
-                      );
-                      if (res != null) setState(() => _filter = res);
-                    },
+                  Material(
+                    color: _range != null ? KP.cream : Colors.white,
+                    borderRadius: BorderRadius.circular(18),
+                    child: InkWell(
+                      onTap: _pickRange,
+                      borderRadius: BorderRadius.circular(18),
+                      child: Container(
+                        width: 52,
+                        height: 52,
+                        decoration: _range != null
+                            ? BoxDecoration(
+                                borderRadius: BorderRadius.circular(18),
+                                border: Border.all(color: KP.orange),
+                              )
+                            : kCardDecoration(),
+                        child: Icon(
+                          Icons.calendar_month_rounded,
+                          color: _range != null ? KP.orange : KP.brown,
+                          size: 24,
+                        ),
+                      ),
+                    ),
                   ),
                 ],
               ),
             ),
+            if (_range != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: RemovableFilterChip(
+                    label:
+                        '${formatTanggal(_range!.start)} - ${formatTanggal(_range!.end)}',
+                    onRemove: () => setState(() => _range = null),
+                  ),
+                ),
+              ),
             Expanded(
               child: list.isEmpty
                   ? Center(
@@ -123,6 +173,8 @@ class _TrxRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final rawName = trx.namaPembeli ?? KasirStore.instance.customerNameFor(trx.kode);
+    final customerName = (rawName == null || rawName.isEmpty) ? null : rawName;
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
       child: Material(
@@ -163,7 +215,11 @@ class _TrxRow extends StatelessWidget {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        formatWaktu(trx.waktu),
+                        customerName != null
+                            ? '${formatWaktu(trx.waktu)} • a.n. $customerName'
+                            : formatWaktu(trx.waktu),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: ks(KT.caption, c: KP.inkSoft),
                       ),
                     ],

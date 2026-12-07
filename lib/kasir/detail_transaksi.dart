@@ -11,6 +11,8 @@ class DetailTransaksiPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final rawName = trx.namaPembeli ?? KasirStore.instance.customerNameFor(trx.kode);
+    final customerName = (rawName == null || rawName.isEmpty) ? null : rawName;
     return Scaffold(
       backgroundColor: KP.bg,
       body: Column(
@@ -59,6 +61,8 @@ class DetailTransaksiPage extends StatelessWidget {
                       const SizedBox(height: 10),
                       _infoRow('Tanggal & Waktu', formatWaktu(trx.waktu)),
                       _infoRow('Kasir', trx.kasir),
+                      if (customerName != null)
+                        _infoRow('Atas Nama', customerName),
                       _infoRow('Metode Pembayaran', trx.metodeBayar),
                     ],
                   ),
@@ -69,15 +73,35 @@ class DetailTransaksiPage extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 16,
-                    vertical: 6,
+                    vertical: 4,
                   ),
                   decoration: kCardDecoration(),
                   child: OrderLines(items: trx.items),
                 ),
+                const SizedBox(height: 14),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 18,
+                    vertical: 16,
+                  ),
+                  decoration: kCardDecoration(color: KP.cream),
+                  child: Row(
+                    children: [
+                      Text(
+                        'Total (${trx.jumlahItem} Item)',
+                        style: ks(KT.secondary, w: FontWeight.w700, c: KP.navy),
+                      ),
+                      const Spacer(),
+                      Text(
+                        rupiah(trx.total),
+                        style: ks(22, w: FontWeight.w800, c: KP.brown),
+                      ),
+                    ],
+                  ),
+                ),
               ],
             ),
           ),
-          TotalBar(jumlahItem: trx.jumlahItem, total: trx.total),
         ],
       ),
     );

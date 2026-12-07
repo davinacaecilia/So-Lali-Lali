@@ -768,36 +768,44 @@ class OrderLines extends StatelessWidget {
   Widget build(BuildContext context) {
     return Column(
       children: [
-        for (final i in items)
-          Container(
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            decoration: const BoxDecoration(
-              border: Border(bottom: BorderSide(color: KColors.divider)),
-            ),
+        for (var idx = 0; idx < items.length; idx++) ...[
+          if (idx > 0) const Divider(height: 1, color: KP.line),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12),
             child: Row(
               children: [
                 Expanded(
-                  flex: 3,
-                  child: Text(
-                    i.menu.nama,
-                    style: ks(14, w: FontWeight.w500, c: KColors.rust),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        items[idx].menu.nama,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: ks(
+                          KT.secondary,
+                          w: FontWeight.w700,
+                          c: KP.brown,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        '${items[idx].qty} × ${rupiah(items[idx].menu.harga, space: false)}',
+                        style: ks(KT.caption, c: KP.inkSoft),
+                      ),
+                    ],
                   ),
                 ),
+                const SizedBox(width: 12),
                 Text(
-                  '${i.qty} × ${rupiah(i.menu.harga, space: false)}',
-                  style: ks(14, c: KColors.grey),
-                ),
-                SizedBox(
-                  width: 90,
-                  child: Text(
-                    rupiah(i.subtotal),
-                    textAlign: TextAlign.right,
-                    style: ks(14, w: FontWeight.w700),
-                  ),
+                  rupiah(items[idx].subtotal),
+                  textAlign: TextAlign.right,
+                  style: ks(KT.secondary, w: FontWeight.w800, c: KP.ink),
                 ),
               ],
             ),
           ),
+        ],
       ],
     );
   }
@@ -1157,6 +1165,537 @@ class KasirStickyFilterFooter extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Custom Date & DateRange Picker (seragam untuk seluruh aplikasi)
+// ---------------------------------------------------------------------------
+
+Future<DateTime?> showCustomDateDialog(
+  BuildContext context, {
+  DateTime? initial,
+  DateTime? firstDate,
+  DateTime? lastDate,
+  String title = 'Pilih Tanggal',
+}) async {
+  final res = await showDialog<DateTimeRange>(
+    context: context,
+    builder: (_) => _CustomDateDialog(
+      title: title,
+      isRange: false,
+      initialStart: initial,
+      firstDate: firstDate,
+      lastDate: lastDate,
+    ),
+  );
+  return res?.start;
+}
+
+Future<DateTimeRange?> showCustomDateRangeDialog(
+  BuildContext context, {
+  DateTimeRange? initial,
+  DateTime? firstDate,
+  DateTime? lastDate,
+  String title = 'Pilih Tanggal',
+}) {
+  return showDialog<DateTimeRange>(
+    context: context,
+    builder: (_) => _CustomDateDialog(
+      title: title,
+      isRange: true,
+      initialStart: initial?.start,
+      initialEnd: initial?.end,
+      firstDate: firstDate,
+      lastDate: lastDate,
+    ),
+  );
+}
+
+class _CustomDateDialog extends StatefulWidget {
+  final String title;
+  final bool isRange;
+  final DateTime? initialStart;
+  final DateTime? initialEnd;
+  final DateTime? firstDate;
+  final DateTime? lastDate;
+
+  const _CustomDateDialog({
+    required this.title,
+    required this.isRange,
+    this.initialStart,
+    this.initialEnd,
+    this.firstDate,
+    this.lastDate,
+  });
+
+  @override
+  State<_CustomDateDialog> createState() => _CustomDateDialogState();
+}
+
+class _CustomDateDialogState extends State<_CustomDateDialog> {
+  static const _bulan = [
+    'Januari',
+    'Februari',
+    'Maret',
+    'April',
+    'Mei',
+    'Juni',
+    'Juli',
+    'Agustus',
+    'September',
+    'Oktober',
+    'November',
+    'Desember',
+  ];
+  static const _hari = ['MIN', 'SEN', 'SEL', 'RAB', 'KAM', 'JUM', 'SAB'];
+
+  late int _year;
+  late int _month;
+  late DateTime _minDate;
+  late DateTime _maxDate;
+  DateTime? _start;
+  DateTime? _end;
+
+  @override
+  void initState() {
+    super.initState();
+    final now = DateTime.now();
+    _minDate = DateUtils.dateOnly(widget.firstDate ?? DateTime(now.year - 2));
+    _maxDate = DateUtils.dateOnly(widget.lastDate ?? DateTime(now.year + 1));
+    final base = widget.initialStart ?? now;
+    _year = base.year.clamp(_minDate.year, _maxDate.year);
+    _month = base.month;
+    if (widget.initialStart != null) {
+      _start = DateUtils.dateOnly(widget.initialStart!);
+      if (widget.isRange && widget.initialEnd != null) {
+        _end = DateUtils.dateOnly(widget.initialEnd!);
+      }
+    }
+  }
+
+  List<int> get _years => [
+        for (var y = _minDate.year; y <= _maxDate.year; y++) y,
+      ];
+
+  bool _isDisabled(DateTime d) => d.isBefore(_minDate) || d.isAfter(_maxDate);
+
+  List<DateTime> _calendarDays() {
+    final first = DateTime(_year, _month, 1);
+    final leading = first.weekday % 7;
+    final gridStart = first.subtract(Duration(days: leading));
+    final daysInMonth = DateUtils.getDaysInMonth(_year, _month);
+    final totalCells = ((leading + daysInMonth) <= 35) ? 35 : 42;
+    return [
+      for (var i = 0; i < totalCells; i++)
+        DateTime(gridStart.year, gridStart.month, gridStart.day + i),
+    ];
+  }
+
+  void _onTapDay(DateTime day) {
+    final d = DateUtils.dateOnly(day);
+    if (_isDisabled(d)) return;
+    setState(() {
+      if (!widget.isRange) {
+        _start = d;
+        _end = null;
+      } else if (_start == null || _end != null) {
+        _start = d;
+        _end = null;
+      } else {
+        if (d.isBefore(_start!)) {
+          _end = _start;
+          _start = d;
+        } else {
+          _end = d;
+        }
+      }
+      _year = d.year.clamp(_minDate.year, _maxDate.year);
+      _month = d.month;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final today = DateUtils.dateOnly(DateTime.now());
+    final days = _calendarDays();
+    final badgeDay = (_end ?? _start ?? today).day.toString().padLeft(2, '0');
+    final canConfirm = _start != null;
+
+    final String summaryText;
+    if (!widget.isRange) {
+      summaryText = _start == null ? 'Pilih tanggal' : formatTanggal(_start!);
+    } else {
+      summaryText = _start == null
+          ? 'Pilih tanggal mulai & akhir'
+          : _end == null
+              ? '${formatTanggal(_start!)} — Pilih tanggal akhir'
+              : '${formatTanggal(_start!)} — ${formatTanggal(_end!)}';
+    }
+
+    return Dialog(
+      backgroundColor: Colors.white,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 22, 20, 20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        widget.title,
+                        style: ks(22, w: FontWeight.w800, c: KP.ink),
+                      ),
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          _DateDropdownPill<int>(
+                            value: _month,
+                            items: [
+                              for (var m = 1; m <= 12; m++)
+                                DropdownMenuItem(
+                                  value: m,
+                                  child: Text(_bulan[m - 1]),
+                                ),
+                            ],
+                            onChanged: (v) {
+                              if (v != null) setState(() => _month = v);
+                            },
+                          ),
+                          const SizedBox(width: 8),
+                          _DateDropdownPill<int>(
+                            value: _year,
+                            items: [
+                              for (final y in _years)
+                                DropdownMenuItem(value: y, child: Text('$y')),
+                            ],
+                            onChanged: (v) {
+                              if (v != null) setState(() => _year = v);
+                            },
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 10),
+                _DateCalendarBadge(dayText: badgeDay),
+              ],
+            ),
+            const SizedBox(height: 14),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: KP.cream,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Text(
+                summaryText,
+                textAlign: TextAlign.center,
+                style: ks(KT.caption, w: FontWeight.w700, c: KP.brown),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                for (var i = 0; i < _hari.length; i++)
+                  Expanded(
+                    child: Center(
+                      child: Text(
+                        _hari[i],
+                        style: ks(
+                          11,
+                          w: FontWeight.w700,
+                          c: i == 0 ? KP.orange : KP.ink,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            for (var row = 0; row < days.length ~/ 7; row++)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 2),
+                child: Row(
+                  children: [
+                    for (var col = 0; col < 7; col++)
+                      Expanded(
+                        child: _DateDayCell(
+                          day: days[row * 7 + col],
+                          inMonth: days[row * 7 + col].month == _month,
+                          disabled: _isDisabled(days[row * 7 + col]),
+                          isSunday: col == 0,
+                          isToday: days[row * 7 + col] == today,
+                          start: _start,
+                          end: widget.isRange ? _end : null,
+                          onTap: () => _onTapDay(days[row * 7 + col]),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            const SizedBox(height: 18),
+            Row(
+              children: [
+                TextButton(
+                  onPressed: () => Navigator.pop(context),
+                  style: TextButton.styleFrom(
+                    minimumSize: const Size(72, 46),
+                  ),
+                  child: Text(
+                    'Batal',
+                    style: ks(KT.secondary, w: FontWeight.w700, c: KP.inkSoft),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Material(
+                    color: canConfirm
+                        ? KP.orange
+                        : KP.line.withValues(alpha: 0.7),
+                    borderRadius: BorderRadius.circular(14),
+                    elevation: canConfirm ? 2 : 0,
+                    shadowColor: KP.orange.withValues(alpha: 0.4),
+                    child: InkWell(
+                      onTap: !canConfirm
+                          ? null
+                          : () => Navigator.pop(
+                                context,
+                                DateTimeRange(
+                                  start: _start!,
+                                  end: widget.isRange
+                                      ? (_end ?? _start!)
+                                      : _start!,
+                                ),
+                              ),
+                      borderRadius: BorderRadius.circular(14),
+                      child: SizedBox(
+                        height: 46,
+                        child: Center(
+                          child: Text(
+                            'Konfirmasi',
+                            style: ks(
+                              KT.secondary,
+                              w: FontWeight.w700,
+                              c: canConfirm ? Colors.white : KP.inkSoft,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _DateDropdownPill<T> extends StatelessWidget {
+  final T value;
+  final List<DropdownMenuItem<T>> items;
+  final ValueChanged<T?> onChanged;
+
+  const _DateDropdownPill({
+    required this.value,
+    required this.items,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 36,
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      decoration: BoxDecoration(
+        color: KP.bg,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: KP.line),
+      ),
+      child: DropdownButtonHideUnderline(
+        child: DropdownButton<T>(
+          value: value,
+          items: items,
+          onChanged: onChanged,
+          isDense: true,
+          borderRadius: BorderRadius.circular(14),
+          dropdownColor: Colors.white,
+          icon: const Icon(
+            Icons.arrow_drop_down_rounded,
+            color: KP.inkSoft,
+            size: 20,
+          ),
+          style: ks(13, w: FontWeight.w600, c: KP.ink),
+        ),
+      ),
+    );
+  }
+}
+
+class _DateCalendarBadge extends StatelessWidget {
+  final String dayText;
+  const _DateCalendarBadge({required this.dayText});
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 62,
+      height: 66,
+      child: Stack(
+        alignment: Alignment.bottomCenter,
+        children: [
+          Positioned(
+            top: 0,
+            left: 14,
+            child: Container(
+              width: 7,
+              height: 11,
+              decoration: BoxDecoration(
+                color: const Color(0xFFD84315),
+                borderRadius: BorderRadius.circular(4),
+              ),
+            ),
+          ),
+          Positioned(
+            top: 0,
+            right: 14,
+            child: Container(
+              width: 7,
+              height: 11,
+              decoration: BoxDecoration(
+                color: const Color(0xFFD84315),
+                borderRadius: BorderRadius.circular(4),
+              ),
+            ),
+          ),
+          Container(
+            width: 62,
+            height: 58,
+            decoration: BoxDecoration(
+              color: KP.orange,
+              borderRadius: BorderRadius.circular(14),
+              boxShadow: [
+                BoxShadow(
+                  color: KP.orange.withValues(alpha: 0.35),
+                  blurRadius: 10,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+            ),
+            alignment: Alignment.center,
+            child: Text(
+              dayText,
+              style: ks(26, w: FontWeight.w800, c: Colors.white),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DateDayCell extends StatelessWidget {
+  final DateTime day;
+  final bool inMonth;
+  final bool disabled;
+  final bool isSunday;
+  final bool isToday;
+  final DateTime? start;
+  final DateTime? end;
+  final VoidCallback onTap;
+
+  const _DateDayCell({
+    required this.day,
+    required this.inMonth,
+    required this.disabled,
+    required this.isSunday,
+    required this.isToday,
+    required this.start,
+    required this.end,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final isStart = start != null && day == start;
+    final isEnd = end != null && day == end;
+    final isEndpoint = isStart || isEnd;
+    final inRange =
+        start != null && end != null && day.isAfter(start!) && day.isBefore(end!);
+    final showRangeBg =
+        start != null && end != null && start != end && (inRange || isEndpoint);
+
+    Color textColor;
+    if (isEndpoint) {
+      textColor = Colors.white;
+    } else if (disabled || !inMonth) {
+      textColor = KP.inkSoft.withValues(alpha: 0.32);
+    } else if (isSunday || isToday) {
+      textColor = KP.orange;
+    } else {
+      textColor = KP.ink;
+    }
+
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: disabled ? null : onTap,
+      child: Container(
+        height: 38,
+        decoration: BoxDecoration(
+          color: showRangeBg ? KP.cream : Colors.transparent,
+          borderRadius: isStart && end != null
+              ? const BorderRadius.horizontal(left: Radius.circular(12))
+              : isEnd && start != null
+                  ? const BorderRadius.horizontal(right: Radius.circular(12))
+                  : null,
+        ),
+        alignment: Alignment.center,
+        child: Container(
+          width: 34,
+          height: 34,
+          decoration: BoxDecoration(
+            color: isEndpoint ? KP.orange : Colors.transparent,
+            borderRadius: BorderRadius.circular(10),
+          ),
+          alignment: Alignment.center,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                day.day.toString().padLeft(2, '0'),
+                style: ks(
+                  13,
+                  w: (isEndpoint || isToday) ? FontWeight.w700 : FontWeight.w600,
+                  c: textColor,
+                ),
+              ),
+              if (isToday && !isEndpoint)
+                Container(
+                  width: 14,
+                  height: 2,
+                  margin: const EdgeInsets.only(top: 1),
+                  decoration: BoxDecoration(
+                    color: KP.orange,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+            ],
+          ),
+        ),
       ),
     );
   }
