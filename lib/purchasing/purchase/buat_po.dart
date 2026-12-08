@@ -245,28 +245,31 @@ class _BuatPoPageState extends State<BuatPoPage> {
   }
 
   Future<void> _tambahBahan() async {
-    final picked = await showPilihBahan(
+    final pickedList = await showPilihBanyakBahan(
       context,
       alreadyAdded: _state.items.map((e) => e.name).toSet(),
     );
-    if (picked == null || !mounted) return;
-    final lastSup = _lastSupplierFor(picked.id);
-    final lastPrice = _lookupHarga(lastSup, picked.id);
+    if (pickedList == null || pickedList.isEmpty || !mounted) return;
     setState(() {
       _state = _state.copyWith(
         showValidationErrors: false,
         items: [
           ..._state.items,
-          PoDraftItem(
-            uid: 'item_${_uidSeq++}',
-            ingredientId: picked.id,
-            name: picked.name,
-            unit: picked.unit,
-            qty: 1,
-            supplier: lastSup,
-            lastPrice: lastPrice,
-            price: lastPrice ?? 0,
-          ),
+          for (final picked in pickedList)
+            () {
+              final lastSup = _lastSupplierFor(picked.id);
+              final lastPrice = _lookupHarga(lastSup, picked.id);
+              return PoDraftItem(
+                uid: 'item_${_uidSeq++}',
+                ingredientId: picked.id,
+                name: picked.name,
+                unit: picked.unit,
+                qty: 1,
+                supplier: lastSup,
+                lastPrice: lastPrice,
+                price: lastPrice ?? 0,
+              );
+            }(),
         ],
       );
     });

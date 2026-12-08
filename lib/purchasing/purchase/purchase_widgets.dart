@@ -400,12 +400,14 @@ class PoCard extends StatelessWidget {
 class OrderStepper extends StatelessWidget {
   final PoStatus status;
   final String? submittedTime;
+  final String? reviewedTime;
   final String? receivedTime;
 
   const OrderStepper({
     super.key,
     required this.status,
     this.submittedTime,
+    this.reviewedTime,
     this.receivedTime,
   });
 
@@ -439,86 +441,75 @@ class OrderStepper extends StatelessWidget {
 
     final steps = [
       ('Diajukan', submittedTime),
-      ('Review Owner', null),
+      ('Review Owner', reviewedTime),
       ('Dikirim', null),
       ('Diterima', status == PoStatus.diterima ? receivedTime : null),
     ];
 
-    return Column(
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            for (int i = 0; i < steps.length; i++) ...[
-              if (i > 0)
-                Expanded(
-                  child: TweenAnimationBuilder<double>(
-                    tween: Tween<double>(
-                      begin: activeStep >= i ? 1 : 0,
-                      end: activeStep >= i ? 1 : 0,
+        for (int i = 0; i < steps.length; i++)
+          Expanded(
+            child: Column(
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: i == 0
+                          ? const SizedBox.shrink()
+                          : Container(
+                              height: 3,
+                              color: activeStep >= i
+                                  ? colors.receivedFg
+                                  : KP.line,
+                            ),
                     ),
-                    duration: Duration(milliseconds: reduce ? 0 : 400),
-                    curve: PurchaseTokens.ease,
-                    builder: (_, v, __) => Container(
-                      height: 3,
-                      margin: const EdgeInsets.symmetric(horizontal: 4),
-                      decoration: BoxDecoration(
-                        color: KP.line,
-                        borderRadius: BorderRadius.circular(2),
-                      ),
-                      child: FractionallySizedBox(
-                        alignment: Alignment.centerLeft,
-                        widthFactor: activeStep > i - 1 ? 1.0 : 0.0,
-                        child: Container(
-                          decoration: BoxDecoration(
-                            color: colors.receivedFg,
-                            borderRadius: BorderRadius.circular(2),
-                          ),
-                        ),
-                      ),
+                    _StepNode(
+                      done: i < activeStep,
+                      active: i == activeStep,
+                      rejected: i == activeStep && status == PoStatus.ditolak,
+                      doneColor: colors.receivedFg,
+                      activeColor: activeRingColor,
+                      durationMs: reduce ? 0 : 400,
+                    ),
+                    Expanded(
+                      child: i == steps.length - 1
+                          ? const SizedBox.shrink()
+                          : Container(
+                              height: 3,
+                              color: activeStep > i
+                                  ? colors.receivedFg
+                                  : KP.line,
+                            ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 2),
+                  child: Text(
+                    steps[i].$1,
+                    textAlign: TextAlign.center,
+                    style: ks(
+                      11,
+                      w: i <= activeStep ? FontWeight.w700 : FontWeight.w500,
+                      c: i <= activeStep ? KP.ink : KP.inkSoft,
                     ),
                   ),
                 ),
-              _StepNode(
-                done: i < activeStep,
-                active: i == activeStep,
-                rejected: i == activeStep && status == PoStatus.ditolak,
-                doneColor: colors.receivedFg,
-                activeColor: activeRingColor,
-                durationMs: reduce ? 0 : 400,
-              ),
-            ],
-          ],
-        ),
-        const SizedBox(height: 8),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            for (int i = 0; i < steps.length; i++)
-              Expanded(
-                child: Column(
-                  children: [
-                    Text(
-                      steps[i].$1,
-                      textAlign: TextAlign.center,
-                      style: ks(
-                        11,
-                        w: i <= activeStep ? FontWeight.w700 : FontWeight.w500,
-                        c: i <= activeStep ? KP.ink : KP.inkSoft,
-                      ),
-                    ),
-                    if (steps[i].$2 != null && steps[i].$2!.isNotEmpty) ...[
-                      const SizedBox(height: 2),
-                      Text(
-                        steps[i].$2!,
-                        textAlign: TextAlign.center,
-                        style: ks(10, c: KP.inkSoft),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-          ],
-        ),
+                if (steps[i].$2 != null && steps[i].$2!.isNotEmpty) ...[
+                  const SizedBox(height: 3),
+                  Text(
+                    steps[i].$2!,
+                    textAlign: TextAlign.center,
+                    maxLines: 2,
+                    style: ks(10, c: KP.inkSoft, h: 1.25),
+                  ),
+                ],
+              ],
+            ),
+          ),
       ],
     );
   }

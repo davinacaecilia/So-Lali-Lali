@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../kasir/kasir_theme.dart' show ks;
-import '../../kitchen/kitchen_chrome.dart' show KitchenTopBar;
+import '../../kitchen/kitchen_chrome.dart' show KP, KitchenTopBar;
 import '../../kitchen/kitchen_inventory.dart' show KitchenInventory;
 import '../../models/purchase_order.dart' show PoLine, PurchaseOrder;
 import '../../models/receipt_data.dart' show PoReceipt;
@@ -10,7 +10,6 @@ import '../../services/po_service.dart';
 import '../../services/receipt_service.dart';
 import '../purchase/detail_po.dart' show DetailPoPage;
 import '../purchase/purchase_widgets.dart' show PurchaseTokens;
-import '../stok/informasi_bahan.dart' show InformasiBahanPage;
 import 'nota_detail_widgets.dart';
 
 /// Cache sesi lokal agar data terakhir tampil langsung saat halaman dibuka.
@@ -268,10 +267,6 @@ class _DetailNotaPageState extends State<DetailNotaPage> {
         final unitPrice = priceByKey[k] ?? 0;
         notaTotal += (l.received * unitPrice).round();
 
-        final bahan = l.ingredientId.isNotEmpty
-            ? KitchenInventory.instance.bahanById(l.ingredientId)
-            : null;
-
         if (i > 0) {
           itemWidgets.add(
             Divider(height: 1, thickness: 1, color: theme.border),
@@ -287,14 +282,6 @@ class _DetailNotaPageState extends State<DetailNotaPage> {
             unitPrice: unitPrice,
             hasPoComparison: po != null && l.ordered > 0,
             shortage: shortage > 1e-6 ? shortage : 0,
-            onTap: bahan != null
-                ? () => Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => InformasiBahanPage(bahan: bahan),
-                      ),
-                    )
-                : null,
           ),
         );
       }
@@ -380,20 +367,21 @@ class _DetailNotaPageState extends State<DetailNotaPage> {
     if (po != null) {
       widgets.add(const SizedBox(height: 18));
       widgets.add(
-        OutlinedButton.icon(
+        ElevatedButton.icon(
           onPressed: () => _openPo(po),
-          style: OutlinedButton.styleFrom(
+          style: ElevatedButton.styleFrom(
             minimumSize: const Size.fromHeight(48),
-            backgroundColor: theme.surface,
-            side: BorderSide(color: theme.navy),
+            backgroundColor: KP.orange,
+            foregroundColor: Colors.white,
+            elevation: 0,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(PurchaseTokens.buttonRadius),
             ),
           ),
-          icon: Icon(Icons.receipt_long_outlined, size: 18, color: theme.navy),
+          icon: const Icon(Icons.receipt_long_outlined, size: 18),
           label: Text(
             'Buka PO',
-            style: ks(14, w: FontWeight.w700, c: theme.navy),
+            style: ks(14, w: FontWeight.w700, c: Colors.white),
           ),
         ),
       );

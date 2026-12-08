@@ -86,11 +86,42 @@ Future<BahanOption?> showPilihBahan(
   );
 }
 
+/// Tampilkan popup multi-pilih bahan (tidak langsung tutup saat klik 1 bahan).
+Future<List<BahanOption>?> showPilihBanyakBahan(
+    BuildContext context, {
+      Set<String> alreadyAdded = const {},
+    }) {
+  return showModalBottomSheet<List<BahanOption>>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: KP.bg,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+    ),
+    builder: (ctx) => Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.of(ctx).size.height * 0.82,
+        ),
+        child: _PilihBahanSheet(
+          alreadyAdded: alreadyAdded,
+          multiSelect: true,
+        ),
+      ),
+    ),
+  );
+}
+
 // ============================ SHEET ============================
 class _PilihBahanSheet extends StatefulWidget {
   final Set<String> alreadyAdded;
+  final bool multiSelect;
 
-  const _PilihBahanSheet({required this.alreadyAdded});
+  const _PilihBahanSheet({
+    required this.alreadyAdded,
+    this.multiSelect = false,
+  });
 
   @override
   State<_PilihBahanSheet> createState() => _PilihBahanSheetState();
@@ -102,6 +133,7 @@ class _PilihBahanSheetState extends State<_PilihBahanSheet> {
   Set<StokLevel> _status = const {};
   final _stream = IngredientService.instance.watchAll();
   List<BahanOption> _latestAll = const [];
+  final Map<String, BahanOption> _selected = {};
 
   int get _filterCount => _kategori.length + _status.length;
 
@@ -227,16 +259,70 @@ class _PilihBahanSheetState extends State<_PilihBahanSheet> {
                   itemBuilder: (_, i) {
                     final b = items[i];
                     final bool added = widget.alreadyAdded.contains(b.name);
+                    final bool isSelected = _selected.containsKey(b.id);
                     return _BahanRow(
                       bahan: b,
                       disabled: added,
-                      onTap: added ? null : () => Navigator.pop(context, b),
+                      selected: isSelected,
+                      onTap: added
+                          ? null
+                          : () {
+                              if (!widget.multiSelect) {
+                                Navigator.pop(context, b);
+                                return;
+                              }
+                              HapticFeedback.selectionClick();
+                              setState(() {
+                                if (isSelected) {
+                                  _selected.remove(b.id);
+                                } else {
+                                  _selected[b.id] = b;
+                                }
+                              });
+                            },
                     );
                   },
                 );
               },
             ),
           ),
+          if (widget.multiSelect)
+            Container(
+              padding: const EdgeInsets.fromLTRB(20, 10, 20, 14),
+              decoration: const BoxDecoration(
+                color: Colors.white,
+                border: Border(top: BorderSide(color: KP.line)),
+              ),
+              child: SizedBox(
+                width: double.infinity,
+                height: 48,
+                child: ElevatedButton(
+                  onPressed: _selected.isEmpty
+                      ? null
+                      : () => Navigator.pop(context, _selected.values.toList()),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: KP.orange,
+                    foregroundColor: Colors.white,
+                    disabledBackgroundColor: const Color(0xFFE5DFD3),
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  child: Text(
+                    _selected.isEmpty
+                        ? 'Pilih minimal 1 bahan'
+                        : 'Tambahkan (${_selected.length} Bahan)',
+                    style: TextStyle(
+                      fontFamily: kFont,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      color: _selected.isEmpty ? KP.inkSoft : Colors.white,
+                    ),
+                  ),
+                ),
+              ),
+            ),
         ],
       ),
     );
@@ -290,25 +376,33 @@ class _BahanThumb extends StatelessWidget {
 class _BahanRow extends StatelessWidget {
   final BahanOption bahan;
   final bool disabled;
+  final bool selected;
   final VoidCallback? onTap;
 
   const _BahanRow({
     required this.bahan,
     required this.disabled,
+    this.selected = false,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: Colors.white,
+      color: selected ? KP.cream : Colors.white,
       borderRadius: BorderRadius.circular(18),
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(18),
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          decoration: kCardDecoration(),
+          decoration: selected
+              ? BoxDecoration(
+                  color: KP.cream,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: KP.orange, width: 1.5),
+                )
+              : kCardDecoration(),
           child: Opacity(
             opacity: disabled ? 0.55 : 1,
             child: Row(
@@ -572,9 +666,9 @@ class _FilterPilihBahanSheetState extends State<_FilterPilihBahanSheet> {
                 onTap: () {
                   HapticFeedback.selectionClick();
                   setState(() {
-                    if (!_status.add(StokLevel.habis)) {
-                      _status.remove(StokLevel.habis);
-                    }
+                    final had = _status.contains(StokLevel.habis);
+                    _status.clear();
+                    if (!had) _status.add(StokLevel.habis);
                   });
                 },
               ),
@@ -586,9 +680,9 @@ class _FilterPilihBahanSheetState extends State<_FilterPilihBahanSheet> {
                 onTap: () {
                   HapticFeedback.selectionClick();
                   setState(() {
-                    if (!_status.add(StokLevel.menipis)) {
-                      _status.remove(StokLevel.menipis);
-                    }
+                    final had = _status.contains(StokLevel.menipis);
+                    _status.clear();
+                    if (!had) _status.add(StokLevel.menipis);
                   });
                 },
               ),
@@ -600,9 +694,9 @@ class _FilterPilihBahanSheetState extends State<_FilterPilihBahanSheet> {
                 onTap: () {
                   HapticFeedback.selectionClick();
                   setState(() {
-                    if (!_status.add(StokLevel.aman)) {
-                      _status.remove(StokLevel.aman);
-                    }
+                    final had = _status.contains(StokLevel.aman);
+                    _status.clear();
+                    if (!had) _status.add(StokLevel.aman);
                   });
                 },
               ),

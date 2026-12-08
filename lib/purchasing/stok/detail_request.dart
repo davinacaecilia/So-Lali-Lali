@@ -1,13 +1,21 @@
 import 'package:flutter/material.dart';
 
-import '../../kitchen/kitchen_chrome.dart' show KitchenTopBar;
-import '../partials/colors.dart';
+import '../../kasir/kasir_theme.dart' show ks;
+import '../../kitchen/kitchen_chrome.dart' show KP, KitchenTopBar, kCardDecoration;
+import '../../kitchen/kitchen_model.dart'
+    show KitchenStore, RestockItem, RestockRequest, formatTanggalPanjang;
+import '../../kitchen/kitchen_widgets.dart'
+    show
+        HorizontalCheckpointStep,
+        HorizontalCheckpointStepper,
+        KPill,
+        RejectReasonSection;
+import '../../models/purchase_order.dart' show poWaktu;
+import '../../services/po_service.dart' show PoService;
 import '../partials/status_badge.dart';
 import '../purchase/buat_po.dart';
 import '../purchase/detail_po.dart' show DetailPoPage;
-import '../../kitchen/kitchen_model.dart' show KitchenStore, RestockItem, RestockRequest, formatTanggalPanjang;
-import '../../models/purchase_order.dart' show poWaktu;
-import '../../services/po_service.dart' show PoService;
+import '../purchase/purchase_widgets.dart' show PurchaseTokens, kPurchaseAccent;
 
 enum RequestStage {
   menungguOwner,
@@ -18,7 +26,6 @@ enum RequestStage {
   poDitolak,
 }
 
-// ============================ MODEL ============================
 enum _PoTag { belumPo, sudahPo }
 
 class _Product {
@@ -28,25 +35,12 @@ class _Product {
   const _Product(this.name, this.qty, {this.tag});
 }
 
-class _Step {
-  final String title;
-  final String date;
-  final Color color;
-  const _Step(this.title, this.date, this.color);
-}
-
-// ============================ PAGE ============================
 class DetailRequestPage extends StatelessWidget {
   final String code;
   final String date;
   final String requestedBy;
-
-  /// Dipakai untuk menurunkan [stage] jika [stage] tidak diisi.
   final AppStatus status;
-
-  /// Isi untuk memilih tampilan secara spesifik (mis. poMenungguVerifikasi).
   final RequestStage? stage;
-
   final String? rejectReason;
 
   const DetailRequestPage({
@@ -62,7 +56,6 @@ class DetailRequestPage extends StatelessWidget {
   RestockRequest? get _req =>
       KitchenStore.instance.requests.where((r) => r.kode == code).firstOrNull;
 
-  // ---------- turunan dari stage ----------
   RequestStage get _stage {
     if (stage != null) return stage!;
     switch (status) {
@@ -78,90 +71,94 @@ class DetailRequestPage extends StatelessWidget {
     }
   }
 
-  AppStatus get _badge {
+  String get _statusLabel {
     switch (_stage) {
       case RequestStage.menungguOwner:
-        return AppStatus.menunggu;
+        return 'Menunggu';
       case RequestStage.diprosesPurchasing:
       case RequestStage.poMenungguVerifikasi:
-        return AppStatus.diproses;
+        return 'Diproses';
       case RequestStage.poSelesai:
-        return AppStatus.selesai;
+        return 'Selesai';
       case RequestStage.requestDitolak:
       case RequestStage.poDitolak:
-        return AppStatus.ditolak;
+        return 'Ditolak';
     }
   }
 
   bool get _isRejected =>
       _stage == RequestStage.requestDitolak || _stage == RequestStage.poDitolak;
 
-  List<_Step> get _steps {
+  static const _bln = [
+    'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun',
+    'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des',
+  ];
+
+  String? _shortTime(DateTime? d) => d == null
+      ? null
+      : '${d.day} ${_bln[d.month - 1]}\n'
+          '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
+
+  List<HorizontalCheckpointStep> get _steps {
     final r = _req;
-    String f(DateTime? t) => t == null ? '' : poWaktu(t);
-    final dAjukan = f(r?.waktu);
-    final dVerif = f(r?.tglVerifikasi);
-    final dPo = f(r?.poDibuat ?? r?.tglPurchasing);
-    const Color orange = AppColors.orange;
-    const Color pale = Color(0xFFFDE5B0);
-    const Color blue = AppColors.primary;
-    const Color grey = Color(0xFFE3E3E8);
-    const Color green = Color(0xFF2E7D32);
-    const Color red = Color(0xFFD32020);
+    final tAjukan = _shortTime(r?.waktu);
+    final tVerif = _shortTime(r?.tglVerifikasi);
+    final tPo = _shortTime(r?.poDibuat ?? r?.tglPurchasing);
 
     switch (_stage) {
       case RequestStage.menungguOwner:
         return [
-          _Step('Request Restock Diajukan', dAjukan, orange),
-          _Step('Menunggu Verifikasi Owner', '', grey),
+          HorizontalCheckpointStep(label: 'Diajukan', time: tAjukan, done: true),
+          const HorizontalCheckpointStep(label: 'Review Owner', active: true),
+          const HorizontalCheckpointStep(label: 'Proses PO'),
         ];
       case RequestStage.diprosesPurchasing:
         return [
-          _Step('Request Restock Diajukan', dAjukan, orange),
-          _Step('Request Disetujui Owner', dVerif, pale),
-          _Step('Request Sedang Diproses Purchasing', '', grey),
+          HorizontalCheckpointStep(label: 'Diajukan', time: tAjukan, done: true),
+          HorizontalCheckpointStep(label: 'Disetujui', time: tVerif, done: true),
+          HorizontalCheckpointStep(label: 'Proses PO', time: tPo, active: true),
         ];
       case RequestStage.poMenungguVerifikasi:
-        return [
-          _Step('Request Restock Diajukan', dAjukan, orange),
-          _Step('Request Disetujui Owner', dVerif, pale),
-          _Step('PO Dibuat Purchasing', dPo, blue),
-          _Step('Menunggu Verifikasi Owner', '', grey),
-        ];
       case RequestStage.poSelesai:
         return [
-          _Step('Request Restock Diajukan', dAjukan, orange),
-          _Step('Request Disetujui Owner', dVerif, pale),
-          _Step('PO Dibuat Purchasing', dPo, blue),
-          _Step('PO Disetujui Owner', '', green),
+          HorizontalCheckpointStep(label: 'Diajukan', time: tAjukan, done: true),
+          HorizontalCheckpointStep(label: 'Disetujui', time: tVerif, done: true),
+          HorizontalCheckpointStep(label: 'PO Dibuat', time: tPo, done: true),
         ];
       case RequestStage.requestDitolak:
         return [
-          _Step('Request Restock Diajukan', dAjukan, orange),
-          _Step('Request Ditolak Owner', dVerif, red),
+          HorizontalCheckpointStep(label: 'Diajukan', time: tAjukan, done: true),
+          HorizontalCheckpointStep(
+            label: 'Ditolak Owner',
+            time: tVerif,
+            rejected: true,
+          ),
         ];
       case RequestStage.poDitolak:
         return [
-          _Step('Request Restock Diajukan', dAjukan, orange),
-          _Step('Request Disetujui Owner', dVerif, pale),
-          _Step('PO Dibuat Purchasing', dPo, blue),
-          _Step('PO Ditolak Owner', '', red),
+          HorizontalCheckpointStep(label: 'Diajukan', time: tAjukan, done: true),
+          HorizontalCheckpointStep(label: 'Disetujui', time: tVerif, done: true),
+          HorizontalCheckpointStep(
+            label: 'PO Ditolak',
+            time: tPo,
+            rejected: true,
+          ),
         ];
     }
   }
 
   List<_Product> get _products => [
-    for (final it in _req?.items ?? const <RestockItem>[])
-      _Product(
-        it.bahan.nama,
-        it.teks,
-        tag: _stage == RequestStage.diprosesPurchasing
-            ? (PoService.instance.supplierUntuk(code, it.bahan.nama) != null
-            ? _PoTag.sudahPo
-            : _PoTag.belumPo)
-            : null,
-      ),
-  ];
+        for (final it in _req?.items ?? const <RestockItem>[])
+          _Product(
+            it.bahan.nama,
+            it.teks,
+            tag: _stage == RequestStage.diprosesPurchasing
+                ? (PoService.instance.supplierUntuk(code, it.bahan.nama) != null
+                    ? _PoTag.sudahPo
+                    : _PoTag.belumPo)
+                : null,
+          ),
+      ];
 
   String? get _buttonLabel {
     switch (_stage) {
@@ -180,298 +177,216 @@ class DetailRequestPage extends StatelessWidget {
           .where((o) => o.requestCode == code)
           .firstOrNull;
       if (po == null) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('PO untuk request ini belum ditemukan')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('PO untuk request ini belum ditemukan')),
+        );
         return;
       }
       Navigator.push(
-          context, MaterialPageRoute(builder: (_) => DetailPoPage(po: po)));
+        context,
+        MaterialPageRoute(builder: (_) => DetailPoPage(po: po)),
+      );
     }
     if (_stage == RequestStage.diprosesPurchasing) {
       Navigator.push(
         context,
         MaterialPageRoute(
-            builder: (_) => BuatPoPage.dariRequest(
-              requestCode: code,
-              items: [
-                for (final it in _req?.items ?? const <RestockItem>[])
-                  BuatPoItem(
-                    ingredientId: it.bahan.id,
-                    name: it.bahan.nama,
-                    qty: it.jumlah,
-                    unit: it.bahan.satuan,
-                    sudahPo: PoService.instance.supplierUntuk(code, it.bahan.nama) != null,
-                    supplier: PoService.instance.supplierUntuk(code, it.bahan.nama),
-                  ),
-              ],
-            )),
+          builder: (_) => BuatPoPage.dariRequest(
+            requestCode: code,
+            items: [
+              for (final it in _req?.items ?? const <RestockItem>[])
+                BuatPoItem(
+                  ingredientId: it.bahan.id,
+                  name: it.bahan.nama,
+                  qty: it.jumlah,
+                  unit: it.bahan.satuan,
+                  sudahPo:
+                      PoService.instance.supplierUntuk(code, it.bahan.nama) !=
+                          null,
+                  supplier:
+                      PoService.instance.supplierUntuk(code, it.bahan.nama),
+                ),
+            ],
+          ),
+        ),
       );
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final String? buttonLabel = _buttonLabel;
+    final displayDate =
+        date.isNotEmpty ? date : (_req == null ? '-' : poWaktu(_req!.waktu));
+    final displayRequester =
+        requestedBy.isNotEmpty ? requestedBy : (_req?.diajukanOleh ?? '-');
+    final buttonLabel = _buttonLabel;
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: KP.bg,
       body: Column(
         children: [
-          const _TopBar(title: 'Detail Request'),
+          const KitchenTopBar(title: 'Detail Request'),
           Expanded(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(25, 22, 25, 28),
+              padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _RequestHeader(
-                    code: code,
-                    date: date.isNotEmpty ? date : (_req == null ? '' : poWaktu(_req!.waktu)),
-                    requestedBy: requestedBy.isNotEmpty ? requestedBy : (_req?.diajukanOleh ?? ''),
-                    status: _badge,
-                  ),
-                  const SizedBox(height: 22),
-                  const _SectionTitle('Progress Request'),
-                  const SizedBox(height: 18),
-                  _Timeline(steps: _steps),
-                  if (_isRejected) ...[
-                    const SizedBox(height: 14),
-                    _RejectBox(reason: rejectReason ?? _req?.alasanTolak ?? '-'),
-                  ],
-                  const SizedBox(height: 22),
-                  const _SectionTitle('Daftar Produk'),
-                  const SizedBox(height: 12),
-                  _NeededBefore(
-                      date: _req == null ? '-' : formatTanggalPanjang(_req!.dibutuhkanSebelum)),
-                  const SizedBox(height: 10),
-                  for (final p in _products) ...[
-                    _ProductRow(product: p),
-                    const SizedBox(height: 10),
-                  ],
-                  if (buttonLabel != null) ...[
-                    const SizedBox(height: 24),
-                    _PrimaryButton(
-                      label: buttonLabel,
-                      onTap: () => _onButtonTap(context),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(16),
+                    decoration: PurchaseTokens.card(),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Container(
+                              width: 42,
+                              height: 42,
+                              decoration: BoxDecoration(
+                                color: KP.cream,
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: const Icon(
+                                Icons.assignment_outlined,
+                                color: KP.brown,
+                                size: 22,
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Text(
+                                code.isEmpty ? 'Request' : code,
+                                style: ks(20, w: FontWeight.w800, c: KP.brown),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            KPill.status(_statusLabel, size: 12),
+                          ],
+                        ),
+                        const Divider(height: 24, color: KP.line),
+                        _MetaRow(label: 'Tanggal & Waktu', value: displayDate),
+                        const SizedBox(height: 6),
+                        _MetaRow(label: 'Diajukan Oleh', value: displayRequester),
+                        const SizedBox(height: 18),
+                        HorizontalCheckpointStepper(steps: _steps),
+                      ],
                     ),
+                  ),
+                  if (_isRejected) ...[
+                    const SizedBox(height: 12),
+                    RejectReasonSection(
+                      reason: rejectReason ?? _req?.alasanTolak ?? '-',
+                    ),
+                  ],
+                  const SizedBox(height: 20),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Daftar Produk',
+                          style: ks(18, w: FontWeight.w700, c: KP.navy),
+                        ),
+                      ),
+                      Text(
+                        '${_products.length} item',
+                        style: ks(13, w: FontWeight.w600, c: KP.inkSoft),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 11,
+                    ),
+                    decoration: BoxDecoration(
+                      color: KP.cream,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: KP.line),
+                    ),
+                    child: Row(
+                      children: [
+                        Text(
+                          'Dibutuhkan Sebelum',
+                          style: ks(12.5, w: FontWeight.w600, c: KP.brown),
+                        ),
+                        const Spacer(),
+                        Text(
+                          _req == null
+                              ? '-'
+                              : formatTanggalPanjang(_req!.dibutuhkanSebelum),
+                          style: ks(13.5, w: FontWeight.w700, c: KP.ink),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  for (final p in _products) ...[
+                    _ProductCard(product: p),
+                    const SizedBox(height: 10),
                   ],
                 ],
               ),
             ),
           ),
-        ],
-      ),
-    );
-  }
-}
-
-// ============================ TOP BAR ============================
-class _TopBar extends StatelessWidget {
-  final String title;
-
-  const _TopBar({required this.title});
-
-  @override
-  Widget build(BuildContext context) => KitchenTopBar(title: title);
-}
-
-// ============================ HEADER REQUEST ============================
-class _RequestHeader extends StatelessWidget {
-  final String code;
-  final String date;
-  final String requestedBy;
-  final AppStatus status;
-
-  const _RequestHeader({
-    required this.code,
-    required this.date,
-    required this.requestedBy,
-    required this.status,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Row(
-          children: [
+          if (buttonLabel != null)
             Container(
-              width: 38,
-              height: 38,
-              decoration: BoxDecoration(
-                color: AppColors.iconTile,
-                borderRadius: BorderRadius.circular(6),
+              decoration: const BoxDecoration(
+                color: Colors.white,
+                border: Border(top: BorderSide(color: KP.line)),
               ),
-              child: const Icon(Icons.assignment_outlined,
-                  color: AppColors.iconBrown, size: 22),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                code,
-                style: const TextStyle(
-                  fontFamily: kFont,
-                  fontSize: 20,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.iconBrown,
-                ),
+              padding: EdgeInsets.fromLTRB(
+                20,
+                12,
+                20,
+                MediaQuery.of(context).padding.bottom + 14,
               ),
-            ),
-            StatusBadge(status: status),
-          ],
-        ),
-        const SizedBox(height: 8),
-        _InfoLine(label: 'Tanggal & Waktu', value: date),
-        const SizedBox(height: 2),
-        _InfoLine(label: 'Diajukan Oleh', value: requestedBy),
-      ],
-    );
-  }
-}
-
-class _InfoLine extends StatelessWidget {
-  final String label;
-  final String value;
-
-  const _InfoLine({required this.label, required this.value});
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Text(
-          label,
-          style: const TextStyle(
-            fontFamily: kFont,
-            fontSize: 11,
-            fontWeight: FontWeight.w600,
-            color: AppColors.sectionTitle,
-          ),
-        ),
-        Text(
-          value,
-          style: const TextStyle(
-            fontFamily: kFont,
-            fontSize: 11,
-            fontWeight: FontWeight.w400,
-            color: AppColors.brownDark,
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-// ============================ SECTION TITLE ============================
-class _SectionTitle extends StatelessWidget {
-  final String text;
-
-  const _SectionTitle(this.text);
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          text,
-          style: const TextStyle(
-            fontFamily: kFont,
-            fontSize: 16,
-            fontWeight: FontWeight.w700,
-            color: AppColors.primary,
-          ),
-        ),
-        const SizedBox(height: 4),
-        const Divider(height: 1, thickness: 1, color: AppColors.cardBorder),
-      ],
-    );
-  }
-}
-
-// ============================ TIMELINE ============================
-class _Timeline extends StatelessWidget {
-  final List<_Step> steps;
-
-  const _Timeline({required this.steps});
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        for (int i = 0; i < steps.length; i++)
-          _TimelineItem(
-            step: steps[i],
-            nextColor: i < steps.length - 1 ? steps[i + 1].color : null,
-          ),
-      ],
-    );
-  }
-}
-
-class _TimelineItem extends StatelessWidget {
-  final _Step step;
-  final Color? nextColor; // null = langkah terakhir (tanpa garis)
-
-  const _TimelineItem({required this.step, required this.nextColor});
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SizedBox(
-          width: 14,
-          child: Column(
-            children: [
-              Container(
-                width: 14,
-                height: 14,
-                decoration:
-                BoxDecoration(color: step.color, shape: BoxShape.circle),
-              ),
-              if (nextColor != null)
-                Container(
-                  width: 2,
-                  height: 28,
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [step.color, nextColor!],
+              child: SizedBox(
+                width: double.infinity,
+                height: 50,
+                child: ElevatedButton(
+                  onPressed: () => _onButtonTap(context),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: kPurchaseAccent,
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(
+                      borderRadius:
+                          BorderRadius.circular(PurchaseTokens.buttonRadius),
                     ),
                   ),
+                  child: Text(
+                    buttonLabel,
+                    style: ks(15, w: FontWeight.w700, c: Colors.white),
+                  ),
                 ),
-            ],
-          ),
-        ),
-        const SizedBox(width: 14),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MetaRow extends StatelessWidget {
+  final String label;
+  final String value;
+  const _MetaRow({required this.label, required this.value});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Text(label, style: ks(12.5, w: FontWeight.w600, c: KP.brown)),
+        const SizedBox(width: 12),
         Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                step.title,
-                style: const TextStyle(
-                  fontFamily: kFont,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.brownDark,
-                  height: 1.3,
-                ),
-              ),
-              Text(
-                step.date,
-                style: const TextStyle(
-                  fontFamily: kFont,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w400,
-                  color: AppColors.menungguText,
-                  height: 1.3,
-                ),
-              ),
-            ],
+          child: Text(
+            value,
+            textAlign: TextAlign.right,
+            style: ks(12.5, w: FontWeight.w500, c: KP.inkSoft),
           ),
         ),
       ],
@@ -479,236 +394,80 @@ class _TimelineItem extends StatelessWidget {
   }
 }
 
-// ============================ ALASAN PENOLAKAN ============================
-class _RejectBox extends StatelessWidget {
-  final String reason;
-
-  const _RejectBox({required this.reason});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(
-        color: AppColors.ditolakBg,
-        borderRadius: BorderRadius.circular(6),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Row(
-            children: [
-              Icon(Icons.error, color: Color(0xFFD32020), size: 18),
-              SizedBox(width: 6),
-              Text(
-                'Alasan Penolakan',
-                style: TextStyle(
-                  fontFamily: kFont,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: Color(0xFFD32020),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(4),
-            ),
-            child: Text(
-              reason,
-              style: const TextStyle(
-                fontFamily: kFont,
-                fontSize: 11,
-                fontWeight: FontWeight.w400,
-                color: AppColors.brownDark,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// ============================ DAFTAR PRODUK ============================
-class _NeededBefore extends StatelessWidget {
-  final String date;
-
-  const _NeededBefore({required this.date});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-      decoration: BoxDecoration(
-        color: AppColors.cardWarnBg,
-        borderRadius: BorderRadius.circular(4),
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          const Text(
-            'Dibutuhkan Sebelum',
-            style: TextStyle(
-              fontFamily: kFont,
-              fontSize: 10,
-              fontWeight: FontWeight.w400,
-              color: AppColors.sectionTitle,
-            ),
-          ),
-          Text(
-            date,
-            style: const TextStyle(
-              fontFamily: kFont,
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: AppColors.brownDark,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ProductRow extends StatelessWidget {
+class _ProductCard extends StatelessWidget {
   final _Product product;
-
-  const _ProductRow({required this.product});
+  const _ProductCard({required this.product});
 
   @override
   Widget build(BuildContext context) {
+    final isSudah = product.tag == _PoTag.sudahPo;
     return Container(
-      height: 44,
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: AppColors.brown, width: 1),
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(5),
-        child: Row(
-          children: [
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                child: Row(
-                  children: [
-                    Flexible(
-                      child: Text(
-                        product.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontFamily: kFont,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w400,
-                          color: AppColors.brownDark,
-                        ),
-                      ),
-                    ),
-                    if (product.tag != null) ...[
-                      const SizedBox(width: 8),
-                      _PoTagChip(tag: product.tag!),
-                    ],
-                  ],
-                ),
-              ),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: kCardDecoration(),
+      child: Row(
+        children: [
+          Container(
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(
+              color: KP.cream,
+              borderRadius: BorderRadius.circular(10),
             ),
+            child: const Icon(
+              Icons.inventory_2_outlined,
+              color: KP.brown,
+              size: 19,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: product.tag != null
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        product.name,
+                        style: ks(14.5, w: FontWeight.w700, c: KP.ink),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        product.qty,
+                        style: ks(12.5, w: FontWeight.w600, c: KP.inkSoft),
+                      ),
+                    ],
+                  )
+                : Text(
+                    product.name,
+                    style: ks(14.5, w: FontWeight.w700, c: KP.ink),
+                  ),
+          ),
+          if (product.tag != null) ...[
+            const SizedBox(width: 8),
             Container(
-              width: 90,
-              height: double.infinity,
-              alignment: Alignment.center,
-              decoration: const BoxDecoration(
-                color: AppColors.navActiveBg,
-                border: Border(
-                  left: BorderSide(color: AppColors.brown, width: 1),
-                ),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              decoration: BoxDecoration(
+                color: isSudah
+                    ? const Color(0xFFE8F5E9)
+                    : const Color(0xFFFFF4E5),
+                borderRadius: BorderRadius.circular(12),
               ),
               child: Text(
-                product.qty,
-                style: const TextStyle(
-                  fontFamily: kFont,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.brownDark,
+                isSudah ? 'Sudah PO' : 'Belum PO',
+                style: ks(
+                  11.5,
+                  w: FontWeight.w700,
+                  c: isSudah ? const Color(0xFF2E7D32) : KP.orange,
                 ),
               ),
             ),
+          ] else ...[
+            const SizedBox(width: 12),
+            Text(
+              product.qty,
+              style: ks(14, w: FontWeight.w700, c: KP.brown),
+            ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-class _PoTagChip extends StatelessWidget {
-  final _PoTag tag;
-
-  const _PoTagChip({required this.tag});
-
-  @override
-  Widget build(BuildContext context) {
-    final bool belum = tag == _PoTag.belumPo;
-    final Color bg = belum ? AppColors.ditolakBg : AppColors.disetujuiBg;
-    final Color fg = belum ? AppColors.ditolakText : AppColors.disetujuiText;
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(3),
-        border: Border.all(color: fg.withOpacity(0.35), width: 0.8),
-      ),
-      child: Text(
-        belum ? 'Belum PO' : 'Sudah PO',
-        style: TextStyle(
-          fontFamily: kFont,
-          fontSize: 9,
-          fontWeight: FontWeight.w500,
-          color: fg,
-        ),
-      ),
-    );
-  }
-}
-
-// ============================ TOMBOL ============================
-class _PrimaryButton extends StatelessWidget {
-  final String label;
-  final VoidCallback onTap;
-
-  const _PrimaryButton({required this.label, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(6),
-      child: Container(
-        width: double.infinity,
-        height: 48,
-        decoration: BoxDecoration(
-          color: AppColors.orange,
-          borderRadius: BorderRadius.circular(6),
-        ),
-        alignment: Alignment.center,
-        child: Text(
-          label,
-          style: const TextStyle(
-            fontFamily: kFont,
-            fontSize: 14,
-            fontWeight: FontWeight.w600,
-            color: Colors.white,
-          ),
-        ),
+        ],
       ),
     );
   }

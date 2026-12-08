@@ -236,8 +236,10 @@ void showItemDetailSheet(BuildContext context, TerimaItem it) {
                   decoration: PurchaseTokens.card(color: KP.cream),
                   child: Row(
                     children: [
-                      TItemTile(
-                          name: it.name, sub: 'Dipesan ${it.orderedText}'),
+                      Expanded(
+                        child: TItemTile(
+                            name: it.name, sub: 'Dipesan ${it.orderedText}'),
+                      ),
                     ],
                   ),
                 ),

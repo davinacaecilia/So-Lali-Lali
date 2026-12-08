@@ -80,6 +80,7 @@ class PoService extends ChangeNotifier {
       requestedBy: (d['requestedByName'] as String?) ?? 'Purchasing',
       requestCode: d['requestCode'] as String?,
       rejectReason: d['rejectReason'] as String?,
+      decidedAt: t('decidedAt'),
       receivedAt: t('receivedAt'),
       items: [
         for (final e in (d['items'] as List? ?? const []))

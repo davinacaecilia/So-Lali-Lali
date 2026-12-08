@@ -636,9 +636,9 @@ class StickyFilterFooter extends StatelessWidget {
                         duration: Duration(milliseconds: reduce ? 0 : 150),
                         child: Text(
                           hasResults
-                              ? 'Tampilkan $matchCount $unitLabel'
+                              ? 'Terapkan Filter'
                               : 'Tidak ada $unitLabel yang cocok',
-                          key: ValueKey('${matchCount}_$unitLabel'),
+                          key: ValueKey('${hasResults}_$unitLabel'),
                           style: ks(
                             14,
                             w: FontWeight.w700,
