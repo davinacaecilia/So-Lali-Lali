@@ -15,6 +15,8 @@ class AuthPageBackground extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final size = MediaQuery.sizeOf(context);
+    final isWide = size.width >= 700;
     return Scaffold(
       resizeToAvoidBottomInset: true,
       body: Container(
@@ -36,8 +38,9 @@ class AuthPageBackground extends StatelessWidget {
               child: IgnorePointer(
                 child: Image.asset(
                   'assets/images/ornament-top-2.png',
-                  width: MediaQuery.of(context).size.width,
-                  fit: BoxFit.fitWidth,
+                  width: size.width,
+                  height: isWide ? 105 : null,
+                  fit: isWide ? BoxFit.fill : BoxFit.fitWidth,
                   alignment: Alignment.topCenter,
                 ),
               ),
@@ -342,13 +345,16 @@ void showProfileLogoutSheet(
   final hasPasswordProvider =
       user?.providerData.any((p) => p.providerId == 'password') ?? false;
 
+  final isTablet = MediaQuery.sizeOf(context).shortestSide >= 600;
   showModalBottomSheet(
     context: context,
     backgroundColor: Colors.white,
+    isScrollControlled: true,
+    constraints: isTablet ? const BoxConstraints(maxWidth: 520) : null,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
     ),
-    builder: (sheetCtx) => Padding(
+    builder: (sheetCtx) => SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(
         24,
         14,
@@ -441,9 +447,16 @@ void showProfileLogoutSheet(
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(14),
                     ),
-                    child: Padding(
-                      padding: const EdgeInsets.all(20),
-                      child: Column(
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxWidth:
+                            MediaQuery.sizeOf(dialogCtx).shortestSide >= 600
+                                ? 380
+                                : double.infinity,
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.all(20),
+                        child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Container(
@@ -528,6 +541,7 @@ void showProfileLogoutSheet(
                           ),
                         ],
                       ),
+                    ),
                     ),
                   ),
                 );
@@ -667,9 +681,15 @@ class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
       surfaceTintColor: Colors.transparent,
       insetPadding: const EdgeInsets.symmetric(horizontal: 28),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
-        child: Column(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxWidth: MediaQuery.sizeOf(context).shortestSide >= 600
+              ? 420
+              : double.infinity,
+        ),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(20),
+          child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -756,6 +776,7 @@ class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
               ],
             ),
           ],
+        ),
         ),
       ),
     );

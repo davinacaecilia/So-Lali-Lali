@@ -4,6 +4,7 @@ import '../kitchen/kitchen_chrome.dart' show KP;
 import 'daftar_menu.dart';
 import 'dashboard_kasir.dart';
 import 'kasir_model.dart';
+import 'kasir_theme.dart';
 import 'kasir_widgets.dart';
 import 'riwayat.dart';
 
@@ -32,31 +33,77 @@ class _KasirScreenState extends State<KasirScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final layout = KasirAdaptive.of(context);
     return ValueListenableBuilder<int>(
       valueListenable: store.tab,
       builder: (context, index, _) {
+        final content = IndexedStack(
+          index: index,
+          children: const [
+            DashboardPage(),
+            DaftarMenuPage(),
+            RiwayatPage(),
+          ],
+        );
+
+        Widget bodyContent;
+        if (layout.useSideRail) {
+          bodyContent = Center(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: layout.maxContentWidth),
+              child: Row(
+                children: [
+                  AdaptiveNavRail(
+                    index: index,
+                    onTap: (i) => store.tab.value = i,
+                  ),
+                  Expanded(child: content),
+                ],
+              ),
+            ),
+          );
+        } else if (layout.useCenteredBottomNav) {
+          bodyContent = Center(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: layout.maxContentWidth),
+              child: content,
+            ),
+          );
+        } else {
+          bodyContent = content;
+        }
+
+        Widget? bottomNav;
+        if (layout.useSideRail) {
+          bottomNav = null;
+        } else if (layout.useCenteredBottomNav) {
+          bottomNav = Center(
+            heightFactor: 1,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 560),
+              child: KasirBottomNav(
+                index: index,
+                onTap: (i) => store.tab.value = i,
+              ),
+            ),
+          );
+        } else {
+          bottomNav = KasirBottomNav(
+            index: index,
+            onTap: (i) => store.tab.value = i,
+          );
+        }
+
         return Scaffold(
           backgroundColor: KP.bg,
-          extendBody: true,
+          extendBody: !layout.useSideRail,
           body: Column(
             children: [
               const KasirHeader(),
-              Expanded(
-                child: IndexedStack(
-                  index: index,
-                  children: const [
-                    DashboardPage(),
-                    DaftarMenuPage(),
-                    RiwayatPage(),
-                  ],
-                ),
-              ),
+              Expanded(child: bodyContent),
             ],
           ),
-          bottomNavigationBar: KasirBottomNav(
-            index: index,
-            onTap: (i) => store.tab.value = i,
-          ),
+          bottomNavigationBar: bottomNav,
         );
       },
     );

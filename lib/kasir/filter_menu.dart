@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../kitchen/kitchen_chrome.dart' show KP;
 import '../kitchen/kitchen_widgets.dart'
     show FilterChipX, FilterSectionLabel, FilterSheetFrame;
 import '../purchasing/purchase/purchase_widgets.dart' show PurchaseStatusColors;
 import 'kasir_model.dart';
+import 'kasir_widgets.dart' show showKasirSheet;
 
 class MenuFilter {
   final Set<String> kategori; // kosong = semua kategori
@@ -62,14 +62,9 @@ Future<MenuFilter?> showFilterMenuSheet(
   List<MenuProduk>? menus,
   bool ketersediaanTunggal = false,
 }) {
-  return showModalBottomSheet<MenuFilter>(
-    context: context,
-    backgroundColor: KP.bg,
-    isScrollControlled: true,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-    ),
-    builder: (_) => _FilterSheet(
+  return showKasirSheet<MenuFilter>(
+    context,
+    (_) => _FilterSheet(
       initial: current,
       menus: menus,
       ketersediaanTunggal: ketersediaanTunggal,

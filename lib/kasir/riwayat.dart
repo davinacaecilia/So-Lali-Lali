@@ -17,6 +17,7 @@ class RiwayatPage extends StatefulWidget {
 class _RiwayatPageState extends State<RiwayatPage> {
   String _query = '';
   DateTimeRange? _range;
+  String? _selectedKode;
 
   Future<void> _pickRange() async {
     final now = DateTime.now();
@@ -40,6 +41,10 @@ class _RiwayatPageState extends State<RiwayatPage> {
   @override
   Widget build(BuildContext context) {
     final store = KasirStore.instance;
+    final layout = KasirAdaptive.of(context);
+    final tablet = layout.isTablet;
+    final padH = layout.horizontalPadding;
+
     return ListenableBuilder(
       listenable: store,
       builder: (context, _) {
@@ -54,6 +59,13 @@ class _RiwayatPageState extends State<RiwayatPage> {
             })
             .toList();
 
+        final Transaksi? activeTrx = tablet && list.isNotEmpty
+            ? list.firstWhere(
+                (t) => t.kode == _selectedKode,
+                orElse: () => list.first,
+              )
+            : null;
+
         // Susun daftar + judul grup ("Hari Ini", "28 Nov 2026", ...).
         final children = <Widget>[];
         String? lastLabel;
@@ -64,9 +76,9 @@ class _RiwayatPageState extends State<RiwayatPage> {
             children.add(
               Padding(
                 padding: EdgeInsets.fromLTRB(
-                  20,
+                  tablet ? 0 : 20,
                   lastLabel == null ? 6 : 20,
-                  20,
+                  tablet ? 0 : 20,
                   10,
                 ),
                 child: Row(
@@ -90,13 +102,26 @@ class _RiwayatPageState extends State<RiwayatPage> {
             );
             lastLabel = label;
           }
-          children.add(_TrxRow(trx: t));
+          children.add(
+            _TrxRow(
+              trx: t,
+              selected: tablet && activeTrx?.kode == t.kode,
+              onTap: tablet
+                  ? () => setState(() => _selectedKode = t.kode)
+                  : null,
+            ),
+          );
         }
 
-        return Column(
+        final listPane = Column(
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 18, 20, 12),
+              padding: EdgeInsets.fromLTRB(
+                tablet ? padH : 20,
+                tablet ? 16 : 18,
+                tablet ? 16 : 20,
+                12,
+              ),
               child: Row(
                 children: [
                   Expanded(
@@ -134,7 +159,12 @@ class _RiwayatPageState extends State<RiwayatPage> {
             ),
             if (_range != null)
               Padding(
-                padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+                padding: EdgeInsets.fromLTRB(
+                  tablet ? padH : 20,
+                  0,
+                  tablet ? 16 : 20,
+                  10,
+                ),
                 child: Align(
                   alignment: Alignment.centerLeft,
                   child: RemovableFilterChip(
@@ -153,14 +183,61 @@ class _RiwayatPageState extends State<RiwayatPage> {
                       ),
                     )
                   : ListView(
-                      padding: EdgeInsets.only(
-                        top: 4,
-                        bottom: KasirBottomNav.clearance(context) + 12,
+                      padding: EdgeInsets.fromLTRB(
+                        tablet ? padH : 0,
+                        4,
+                        tablet ? 16 : 0,
+                        tablet ? 16 + KasirBottomNav.clearance(context) : KasirBottomNav.clearance(context) + 12,
                       ),
                       children: children,
                     ),
             ),
           ],
+        );
+
+        if (!tablet) return listPane;
+
+        return SafeArea(
+          top: false,
+          child: Row(
+            children: [
+              Expanded(flex: 55, child: listPane),
+              Expanded(
+                flex: 45,
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    0,
+                    16,
+                    padH,
+                    16 + KasirBottomNav.clearance(context),
+                  ),
+                  child: Container(
+                    decoration: kCardDecoration(),
+                    clipBehavior: Clip.antiAlias,
+                    child: AnimatedSwitcher(
+                      duration: MediaQuery.disableAnimationsOf(context)
+                          ? Duration.zero
+                          : const Duration(milliseconds: 220),
+                      switchInCurve: Curves.easeOutCubic,
+                      child: activeTrx == null
+                          ? Center(
+                              child: Text(
+                                'Pilih transaksi untuk melihat detail',
+                                style: ks(KT.secondary, c: KP.inkSoft),
+                              ),
+                            )
+                          : DetailTransaksiBody(
+                              key: ValueKey(activeTrx.kode),
+                              trx: activeTrx,
+                              padding: const EdgeInsets.all(20),
+                              stickyTotal: true,
+                            ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
         );
       },
     );
@@ -169,29 +246,47 @@ class _RiwayatPageState extends State<RiwayatPage> {
 
 class _TrxRow extends StatelessWidget {
   final Transaksi trx;
-  const _TrxRow({required this.trx});
+  final bool selected;
+  final VoidCallback? onTap;
+  const _TrxRow({required this.trx, this.selected = false, this.onTap});
 
   @override
   Widget build(BuildContext context) {
-    final rawName = trx.namaPembeli ?? KasirStore.instance.customerNameFor(trx.kode);
+    final tablet = isKasirTablet(context);
+    final rawName =
+        trx.namaPembeli ?? KasirStore.instance.customerNameFor(trx.kode);
     final customerName = (rawName == null || rawName.isEmpty) ? null : rawName;
+    final subtitleText = customerName != null
+        ? '${formatWaktu(trx.waktu)} • a.n. $customerName'
+        : formatWaktu(trx.waktu);
+
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+      padding: EdgeInsets.fromLTRB(tablet ? 0 : 20, 0, tablet ? 0 : 20, 10),
       child: Material(
-        color: Colors.white,
+        color: selected ? KP.cream : Colors.white,
         borderRadius: BorderRadius.circular(18),
         child: InkWell(
           borderRadius: BorderRadius.circular(18),
-          onTap: () => Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => DetailTransaksiPage(trx: trx)),
-          ),
+          onTap: onTap ??
+              () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                        builder: (_) => DetailTransaksiPage(trx: trx)),
+                  ),
           child: Container(
             padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 14),
-            decoration: kCardDecoration(),
-            child: Row(
-              children: [
-                Container(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(
+                color: selected ? KP.orange : KP.line,
+                width: selected ? 1.5 : 1,
+              ),
+              boxShadow: kCardDecoration().boxShadow,
+            ),
+            child: LayoutBuilder(
+              builder: (context, box) {
+                final narrow = box.maxWidth < 290;
+                final iconBox = Container(
                   width: 42,
                   height: 42,
                   decoration: BoxDecoration(
@@ -203,49 +298,117 @@ class _TrxRow extends StatelessWidget {
                     color: KP.brown,
                     size: 22,
                   ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                );
+
+                if (narrow) {
+                  return Row(
                     children: [
-                      Text(
-                        trx.kode,
-                        style: ks(KT.body, w: FontWeight.w700, c: KP.ink),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        customerName != null
-                            ? '${formatWaktu(trx.waktu)} • a.n. $customerName'
-                            : formatWaktu(trx.waktu),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: ks(KT.caption, c: KP.inkSoft),
+                      iconBox,
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    trx.kode,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: ks(
+                                      KT.body,
+                                      w: FontWeight.w700,
+                                      c: KP.ink,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Text(
+                                  rupiah(trx.total),
+                                  style: ks(
+                                    KT.body,
+                                    w: FontWeight.w800,
+                                    c: KP.brown,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 3),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    subtitleText,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: ks(KT.caption, c: KP.inkSoft),
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Text(
+                                  '${trx.jumlahItem} Item',
+                                  style: ks(KT.caption, c: KP.inkSoft),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
                       ),
                     ],
-                  ),
-                ),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
+                  );
+                }
+
+                return Row(
                   children: [
-                    Text(
-                      rupiah(trx.total),
-                      style: ks(KT.body, w: FontWeight.w800, c: KP.brown),
+                    iconBox,
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            trx.kode,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: ks(KT.body, w: FontWeight.w700, c: KP.ink),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            subtitleText,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: ks(KT.caption, c: KP.inkSoft),
+                          ),
+                        ],
+                      ),
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      '${trx.jumlahItem} Item',
-                      style: ks(KT.caption, c: KP.inkSoft),
+                    const SizedBox(width: 12),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Text(
+                          rupiah(trx.total),
+                          style: ks(KT.body, w: FontWeight.w800, c: KP.brown),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '${trx.jumlahItem} Item',
+                          style: ks(KT.caption, c: KP.inkSoft),
+                        ),
+                      ],
                     ),
+                    if (!tablet) ...[
+                      const SizedBox(width: 6),
+                      const Icon(
+                        Icons.chevron_right_rounded,
+                        size: 20,
+                        color: KP.inkSoft,
+                      ),
+                    ],
                   ],
-                ),
-                const SizedBox(width: 6),
-                const Icon(
-                  Icons.chevron_right_rounded,
-                  size: 20,
-                  color: KP.inkSoft,
-                ),
-              ],
+                );
+              },
             ),
           ),
         ),

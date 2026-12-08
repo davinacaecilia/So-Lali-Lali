@@ -99,6 +99,113 @@ class KasirHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final layout = KasirAdaptive.of(context);
+    if (layout.isTablet) {
+      return _KasirSurface(
+        child: SafeArea(
+          bottom: false,
+          child: Center(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: layout.maxContentWidth),
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(
+                  layout.horizontalPadding,
+                  8,
+                  layout.horizontalPadding,
+                  10,
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Row(
+                        children: [
+                          const KImage(
+                            KImage.logo,
+                            width: 38,
+                            height: 38,
+                            fit: BoxFit.contain,
+                          ),
+                          const SizedBox(width: 10),
+                          Flexible(
+                            child: Text(
+                              'SO LALI LALI',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: ks(
+                                KT.section,
+                                w: FontWeight.w800,
+                                c: KP.brown,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.65),
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: Text(
+                              'Staff Kasir',
+                              style: ks(
+                                KT.caption,
+                                w: FontWeight.w700,
+                                c: KP.navy,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Material(
+                      color: Colors.transparent,
+                      child: InkWell(
+                        customBorder: const CircleBorder(),
+                        onTap: () => showProfileLogoutSheet(
+                          context,
+                          roleLabel: 'Staff Kasir',
+                        ),
+                        child: SizedBox(
+                          width: 48,
+                          height: 48,
+                          child: Center(
+                            child: Container(
+                              width: 40,
+                              height: 40,
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                shape: BoxShape.circle,
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: KP.navy.withValues(alpha: 0.22),
+                                    blurRadius: 8,
+                                    offset: const Offset(0, 3),
+                                  ),
+                                ],
+                              ),
+                              child: const Icon(
+                                Icons.person_rounded,
+                                color: KP.navy,
+                                size: 24,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
     return _KasirSurface(
       child: SafeArea(
         bottom: false,
@@ -202,55 +309,74 @@ class KasirTopBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final layout = KasirAdaptive.of(context);
+    final compactV = layout.isTablet || layout.isCompactHeight;
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.dark,
       child: _KasirSurface(
         child: SafeArea(
           bottom: false,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 10, 20, 16),
-            child: Row(
-              children: [
-                SizedBox(
-                  width: 44,
-                  child: showBack
-                      ? GestureDetector(
-                          behavior: HitTestBehavior.opaque,
-                          onTap: onBack ?? () => Navigator.maybePop(context),
-                          child: Container(
-                            width: 42,
-                            height: 42,
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              shape: BoxShape.circle,
-                              boxShadow: [
-                                BoxShadow(
-                                  color: KP.navy.withValues(alpha: 0.22),
-                                  blurRadius: 8,
-                                  offset: const Offset(0, 3),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth:
+                    layout.isExpanded ? layout.maxContentWidth : double.infinity,
+              ),
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(
+                  layout.isTablet ? layout.horizontalPadding : 20,
+                  compactV ? 8 : 10,
+                  layout.isTablet ? layout.horizontalPadding : 20,
+                  compactV ? 10 : 16,
+                ),
+                child: Row(
+                  children: [
+                    SizedBox(
+                      width: 48,
+                      height: 48,
+                      child: showBack
+                          ? GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onTap:
+                                  onBack ?? () => Navigator.maybePop(context),
+                              child: Center(
+                                child: Container(
+                                  width: 42,
+                                  height: 42,
+                                  decoration: BoxDecoration(
+                                    color: Colors.white,
+                                    shape: BoxShape.circle,
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: KP.navy.withValues(alpha: 0.22),
+                                        blurRadius: 8,
+                                        offset: const Offset(0, 3),
+                                      ),
+                                    ],
+                                  ),
+                                  child: const Icon(
+                                    Icons.arrow_back_rounded,
+                                    color: KP.navy,
+                                    size: 24,
+                                  ),
                                 ),
-                              ],
-                            ),
-                            child: const Icon(
-                              Icons.arrow_back_rounded,
-                              color: KP.navy,
-                              size: 24,
-                            ),
-                          ),
-                        )
-                      : null,
+                              ),
+                            )
+                          : null,
+                    ),
+                    Expanded(
+                      child: Text(
+                        title,
+                        textAlign: TextAlign.center,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: ks(KT.section, w: FontWeight.w800, c: KP.brown),
+                      ),
+                    ),
+                    SizedBox(width: 48, child: trailing),
+                  ],
                 ),
-                Expanded(
-                  child: Text(
-                    title,
-                    textAlign: TextAlign.center,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: ks(KT.section, w: FontWeight.w800, c: KP.brown),
-                  ),
-                ),
-                SizedBox(width: 44, child: trailing),
-              ],
+              ),
             ),
           ),
         ),
@@ -263,20 +389,24 @@ class KasirTopBar extends StatelessWidget {
 // Bottom navigation 3 tab dengan "notch" bergerak (selaras Kitchen & Owner)
 // ---------------------------------------------------------------------------
 
+typedef KasirNavItem = ({IconData icon, IconData activeIcon, String label});
+
 class KasirBottomNav extends StatelessWidget {
   final int index;
   final ValueChanged<int> onTap;
   const KasirBottomNav({super.key, required this.index, required this.onTap});
 
-  static const _items = [
-    (Icons.home_outlined, Icons.home, 'Beranda'),
-    (Icons.rice_bowl_outlined, Icons.rice_bowl, 'Menu'),
-    (Icons.history_rounded, Icons.history_rounded, 'Riwayat'),
+  static const List<KasirNavItem> items = [
+    (icon: Icons.home_outlined, activeIcon: Icons.home, label: 'Beranda'),
+    (icon: Icons.rice_bowl_outlined, activeIcon: Icons.rice_bowl, label: 'Menu'),
+    (icon: Icons.history_rounded, activeIcon: Icons.history_rounded, label: 'Riwayat'),
   ];
 
   /// Tinggi area yang tertutup nav (dipakai tombol melayang & padding daftar).
   static double clearance(BuildContext context) =>
-      _rise + _barH + 8 + MediaQuery.of(context).padding.bottom;
+      KasirAdaptive.of(context).useSideRail
+          ? 0
+          : _rise + _barH + 8 + MediaQuery.of(context).padding.bottom;
 
   // --- ukuran (px), sama dengan nav Kitchen & Owner ---
   static const double _rise = 34;
@@ -297,7 +427,7 @@ class KasirBottomNav extends StatelessWidget {
           child: LayoutBuilder(
             builder: (context, box) {
               final w = box.maxWidth;
-              final span = (w - 2 * _inset) / (_items.length - 1);
+              final span = (w - 2 * _inset) / (items.length - 1);
               double centerOf(double i) => _inset + span * i;
 
               return TweenAnimationBuilder<double>(
@@ -319,7 +449,7 @@ class KasirBottomNav extends StatelessWidget {
                           ),
                         ),
                       ),
-                      for (var i = 0; i < _items.length; i++)
+                      for (var i = 0; i < items.length; i++)
                         Positioned(
                           left: centerOf(i.toDouble()) - span / 2,
                           width: span,
@@ -337,7 +467,7 @@ class KasirBottomNav extends StatelessWidget {
                                     opacity: ((pos - i).abs() * 1.3)
                                         .clamp(0.0, 1.0),
                                     child: Icon(
-                                      _items[i].$1,
+                                      items[i].icon,
                                       size: 24,
                                       color: KP.sand.withValues(alpha: 0.85),
                                     ),
@@ -346,7 +476,7 @@ class KasirBottomNav extends StatelessWidget {
                                 Positioned(
                                   bottom: 9,
                                   child: Text(
-                                    _items[i].$3,
+                                    items[i].label,
                                     style: ks(
                                       KT.caption,
                                       w: i == index
@@ -392,7 +522,7 @@ class KasirBottomNav extends StatelessWidget {
                                 ),
                               ),
                               child: Icon(
-                                _items[index].$2,
+                                items[index].activeIcon,
                                 key: ValueKey(index),
                                 color: Colors.white,
                                 size: 26,
@@ -477,6 +607,229 @@ class _KasirNotchPainter extends CustomPainter {
   @override
   bool shouldRepaint(_KasirNotchPainter old) =>
       old.cx != cx || old.rise != rise || old.barH != barH || old.side != side;
+}
+
+/// Navigasi rail vertikal untuk tablet landscape (versi vertikal dari bottom bar HP).
+/// Tinggi mengikuti isi (pil navy membulat penuh), mendukung jumlah item dinamis (3, 5, dst.).
+class AdaptiveNavRail extends StatelessWidget {
+  final int index;
+  final ValueChanged<int> onTap;
+  final List<KasirNavItem> items;
+
+  const AdaptiveNavRail({
+    super.key,
+    required this.index,
+    required this.onTap,
+    this.items = KasirBottomNav.items,
+  });
+
+  static const double width = 80;
+  static const double _itemHeight = 72;
+  static const double _itemGap = 4;
+
+  @override
+  Widget build(BuildContext context) {
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final slideDuration =
+        reduceMotion ? Duration.zero : const Duration(milliseconds: 340);
+    final iconDuration =
+        reduceMotion ? Duration.zero : const Duration(milliseconds: 220);
+
+    return SafeArea(
+      top: false,
+      right: false,
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 0, 16),
+          child: Container(
+            width: width,
+            decoration: BoxDecoration(
+              color: KP.navy,
+              borderRadius: BorderRadius.circular(width / 2),
+              border: Border.all(color: Colors.white, width: 3),
+              boxShadow: [
+                BoxShadow(
+                  color: KP.navy.withValues(alpha: 0.35),
+                  blurRadius: 14,
+                  offset: const Offset(0, 6),
+                ),
+              ],
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(width / 2),
+              child: SingleChildScrollView(
+                padding:
+                    const EdgeInsets.symmetric(vertical: 14, horizontal: 6),
+                child: TweenAnimationBuilder<double>(
+                  tween: Tween<double>(end: index.toDouble()),
+                  duration: slideDuration,
+                  curve: Curves.easeOutCubic,
+                  builder: (context, pos, _) {
+                    final totalH = items.length * _itemHeight +
+                        (items.length - 1) * _itemGap;
+                    final circleTop = pos * (_itemHeight + _itemGap) + 6;
+
+                    return SizedBox(
+                      height: totalH,
+                      width: double.infinity,
+                      child: Stack(
+                        children: [
+                          Positioned(
+                            top: circleTop,
+                            left: 0,
+                            right: 0,
+                            child: IgnorePointer(
+                              child: Center(
+                                child: Container(
+                                  width: 44,
+                                  height: 44,
+                                  decoration: BoxDecoration(
+                                    color: KP.orange,
+                                    shape: BoxShape.circle,
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: KP.orange.withValues(alpha: 0.50),
+                                        blurRadius: 10,
+                                        offset: const Offset(0, 4),
+                                      ),
+                                    ],
+                                  ),
+                                  child: AnimatedSwitcher(
+                                    duration: iconDuration,
+                                    switchInCurve: Curves.easeOutBack,
+                                    transitionBuilder: (child, anim) =>
+                                        ScaleTransition(
+                                      scale: anim,
+                                      child: FadeTransition(
+                                        opacity: anim,
+                                        child: child,
+                                      ),
+                                    ),
+                                    child: Icon(
+                                      items[index].activeIcon,
+                                      key: ValueKey(index),
+                                      size: 22,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                          Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              for (var i = 0; i < items.length; i++) ...[
+                                if (i > 0) const SizedBox(height: _itemGap),
+                                _AdaptiveRailItem(
+                                  item: items[i],
+                                  selected: i == index,
+                                  iconOpacity: ((pos - i).abs() * 1.4)
+                                      .clamp(0.0, 1.0),
+                                  duration: iconDuration,
+                                  height: _itemHeight,
+                                  onTap: () => onTap(i),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _AdaptiveRailItem extends StatelessWidget {
+  final KasirNavItem item;
+  final bool selected;
+  final double iconOpacity;
+  final Duration duration;
+  final double height;
+  final VoidCallback onTap;
+
+  const _AdaptiveRailItem({
+    required this.item,
+    required this.selected,
+    required this.iconOpacity,
+    required this.duration,
+    required this.height,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: item.label,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(20),
+          focusColor: Colors.white.withValues(alpha: 0.16),
+          hoverColor: Colors.white.withValues(alpha: 0.08),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minWidth: 48, minHeight: height),
+            child: SizedBox(
+              width: double.infinity,
+              height: height,
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  SizedBox(
+                    width: 44,
+                    height: 44,
+                    child: Center(
+                      child: Opacity(
+                        opacity: iconOpacity,
+                        child: Icon(
+                          item.icon,
+                          size: 22,
+                          color: KP.sand.withValues(alpha: 0.9),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 2),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: AnimatedDefaultTextStyle(
+                        duration: duration,
+                        curve: Curves.easeOutCubic,
+                        style: ks(
+                          KT.caption,
+                          w: selected ? FontWeight.w800 : FontWeight.w500,
+                          c: selected ? KP.yellow : KP.cream,
+                        ),
+                        child: Text(
+                          item.label,
+                          textAlign: TextAlign.center,
+                          maxLines: 1,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -581,10 +934,13 @@ class MenuRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tablet = isKasirTablet(context);
     final dim = !menu.tersedia;
     final textColor = dim ? KColors.grey : KP.ink;
+    final thumbSize = tablet ? 56.0 : 64.0;
+
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+      padding: EdgeInsets.fromLTRB(tablet ? 0 : 20, 0, tablet ? 0 : 20, 10),
       child: Material(
         color: selected ? KP.cream : Colors.white,
         borderRadius: BorderRadius.circular(18),
@@ -605,7 +961,12 @@ class MenuRow extends StatelessWidget {
               children: [
                 Opacity(
                   opacity: dim ? 0.55 : 1,
-                  child: KImage(menu.gambar, width: 64, height: 64, radius: 12),
+                  child: KImage(
+                    menu.gambar,
+                    width: thumbSize,
+                    height: thumbSize,
+                    radius: 12,
+                  ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -614,7 +975,7 @@ class MenuRow extends StatelessWidget {
                     children: [
                       Text(
                         menu.nama,
-                        maxLines: 2,
+                        maxLines: tablet ? 1 : 2,
                         overflow: TextOverflow.ellipsis,
                         style: ks(
                           KT.body,
@@ -626,6 +987,8 @@ class MenuRow extends StatelessWidget {
                       const SizedBox(height: 2),
                       Text(
                         menu.kategori,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: ks(
                           KT.caption,
                           w: FontWeight.w500,
@@ -635,7 +998,7 @@ class MenuRow extends StatelessWidget {
                     ],
                   ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: 12),
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
@@ -648,6 +1011,78 @@ class MenuRow extends StatelessWidget {
                   ],
                 ),
               ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Deretan chip kategori horizontal dengan fade di tepi kanan agar jelas bisa digeser.
+class KasirCategoryStrip extends StatelessWidget {
+  final List<String> categories;
+  final bool Function(String? value) isSelected;
+  final ValueChanged<String?> onSelect;
+  final EdgeInsetsGeometry padding;
+
+  const KasirCategoryStrip({
+    super.key,
+    required this.categories,
+    required this.isSelected,
+    required this.onSelect,
+    this.padding = const EdgeInsets.symmetric(horizontal: 20),
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 40,
+      child: ShaderMask(
+        shaderCallback: (bounds) => const LinearGradient(
+          begin: Alignment.centerLeft,
+          end: Alignment.centerRight,
+          colors: [Colors.white, Colors.white, Colors.transparent],
+          stops: [0.0, 0.92, 1.0],
+        ).createShader(bounds),
+        blendMode: BlendMode.dstIn,
+        child: ListView(
+          scrollDirection: Axis.horizontal,
+          padding: padding,
+          children: [
+            _chip('Semua', null),
+            for (final k in categories) _chip(k, k),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _chip(String label, String? value) {
+    final on = isSelected(value);
+    return Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: Material(
+        color: on ? KP.orange : Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(20),
+          onTap: () => onSelect(value),
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 40),
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: on ? KP.orange : KP.line),
+            ),
+            child: Text(
+              label,
+              style: ks(
+                KT.caption + 1,
+                w: FontWeight.w700,
+                c: on ? Colors.white : KP.brown,
+              ),
             ),
           ),
         ),
@@ -746,9 +1181,13 @@ class SectionTitle extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 10),
-            Text(
-              text,
-              style: ks(size, w: FontWeight.w800, c: KP.navy),
+            Flexible(
+              child: Text(
+                text,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: ks(size, w: FontWeight.w800, c: KP.navy),
+              ),
             ),
           ],
         ),
@@ -827,14 +1266,24 @@ class TotalBar extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Text(
-            'Total ($jumlahItem Item)',
-            style: ks(KT.secondary, w: FontWeight.w700, c: KP.navy),
+          Expanded(
+            child: Text(
+              'Total ($jumlahItem Item)',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: ks(KT.secondary, w: FontWeight.w700, c: KP.navy),
+            ),
           ),
-          const Spacer(),
-          Text(
-            rupiah(total),
-            style: ks(24, w: FontWeight.w800, c: KP.brown),
+          const SizedBox(width: 8),
+          Flexible(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerRight,
+              child: Text(
+                rupiah(total),
+                style: ks(24, w: FontWeight.w800, c: KP.brown),
+              ),
+            ),
           ),
         ],
       ),
@@ -877,18 +1326,25 @@ class KButton extends StatelessWidget {
         child: InkWell(
           borderRadius: BorderRadius.circular(16),
           onTap: onPressed,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              if (icon != null) ...[
-                Icon(icon, color: fg, size: 22),
-                const SizedBox(width: 8),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                if (icon != null) ...[
+                  Icon(icon, color: fg, size: 22),
+                  const SizedBox(width: 8),
+                ],
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: ks(KT.body, w: FontWeight.w700, c: fg),
+                  ),
+                ),
               ],
-              Text(
-                label,
-                style: ks(KT.body, w: FontWeight.w700, c: fg),
-              ),
-            ],
+            ),
           ),
         ),
       ),
@@ -905,6 +1361,9 @@ Future<T?> showKasirSheet<T>(BuildContext context, WidgetBuilder builder) {
     context: context,
     isScrollControlled: true,
     backgroundColor: KP.bg,
+    constraints: isKasirTablet(context)
+        ? const BoxConstraints(maxWidth: 540)
+        : null,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
     ),
@@ -1339,9 +1798,13 @@ class _CustomDateDialogState extends State<_CustomDateDialog> {
       backgroundColor: Colors.white,
       insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 22, 20, 20),
-        child: Column(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxWidth: isKasirTablet(context) ? 420 : double.infinity,
+        ),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 22, 20, 20),
+          child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Row(
@@ -1499,6 +1962,7 @@ class _CustomDateDialogState extends State<_CustomDateDialog> {
               ],
             ),
           ],
+        ),
         ),
       ),
     );
@@ -1712,9 +2176,13 @@ Future<bool> showHapusDialog(BuildContext context, String namaItem) async {
       backgroundColor: Colors.white,
       insetPadding: const EdgeInsets.symmetric(horizontal: 40),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(24, 26, 24, 22),
-        child: Column(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxWidth: isKasirTablet(context) ? 380 : double.infinity,
+        ),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(24, 26, 24, 22),
+          child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
@@ -1789,6 +2257,7 @@ Future<bool> showHapusDialog(BuildContext context, String namaItem) async {
               ],
             ),
           ],
+        ),
         ),
       ),
     ),

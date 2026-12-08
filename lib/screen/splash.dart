@@ -139,12 +139,16 @@ class _SplashScreenState extends State<SplashScreen>
     final size = MediaQuery.of(context).size;
     final width = size.width;
     final height = size.height;
+    final isLandscape = width > height;
 
-    // Pertahankan rasio asli PNG. Ornamen hanya digeser, bukan dikecilkan.
-    final ornamentHeight = width * _ornamentAspectRatio;
+    // Pertahankan rasio asli PNG di portrait; di landscape/tablet jaga proporsi terhadap tinggi layar.
+    final ornamentSpan = isLandscape ? math.min(width, height * 0.95) : width;
+    final ornamentHeight = ornamentSpan * _ornamentAspectRatio;
     final visibleOrnamentHeight = height * _visibleOrnamentFactor;
     final ornamentTravel =
         (ornamentHeight - visibleOrnamentHeight).clamp(0.0, ornamentHeight);
+    final logoWidth = math.min(width * 0.72, height * 0.42);
+    final glowSize = math.min(width, height * 0.9);
 
     return Scaffold(
       body: AnimatedBuilder(
@@ -174,8 +178,8 @@ class _SplashScreenState extends State<SplashScreen>
                   child: Opacity(
                     opacity: _glow.value.clamp(0.0, 1.0),
                     child: Container(
-                      width: width * 1.0,
-                      height: width * 1.0,
+                      width: glowSize,
+                      height: glowSize,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
                         gradient: RadialGradient(
@@ -202,7 +206,7 @@ class _SplashScreenState extends State<SplashScreen>
                             scale: _logoScale.value,
                             child: Image.asset(
                               'assets/images/logo.png',
-                              width: width * 0.72,
+                              width: logoWidth,
                               fit: BoxFit.contain,
                             ),
                           ),
@@ -253,7 +257,8 @@ class _SplashScreenState extends State<SplashScreen>
                   child: Image.asset(
                     'assets/images/ornament-top.png',
                     width: width,
-                    fit: BoxFit.fitWidth,
+                    height: isLandscape ? ornamentHeight : null,
+                    fit: isLandscape ? BoxFit.fill : BoxFit.fitWidth,
                   ),
                 ),
 
@@ -266,7 +271,8 @@ class _SplashScreenState extends State<SplashScreen>
                   child: Image.asset(
                     'assets/images/ornament-bottom.png',
                     width: width,
-                    fit: BoxFit.fitWidth,
+                    height: isLandscape ? ornamentHeight : null,
+                    fit: isLandscape ? BoxFit.fill : BoxFit.fitWidth,
                   ),
                 ),
               ],

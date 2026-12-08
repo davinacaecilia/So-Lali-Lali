@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../kitchen/kitchen_chrome.dart' show KP, KT;
+import '../kitchen/kitchen_chrome.dart' show KP, KT, kCardDecoration;
 import 'filter_menu.dart';
 import 'informasi_menu.dart';
 import 'kasir_model.dart';
@@ -17,6 +17,7 @@ class DaftarMenuPage extends StatefulWidget {
 class _DaftarMenuPageState extends State<DaftarMenuPage> {
   String _query = '';
   MenuFilter _filter = const MenuFilter();
+  String? _selectedId;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -26,15 +27,90 @@ class _DaftarMenuPageState extends State<DaftarMenuPage> {
 
   Widget _body(BuildContext context) {
     final store = KasirStore.instance;
+    final layout = KasirAdaptive.of(context);
+    final tablet = layout.isTablet;
+    final padH = layout.horizontalPadding;
     final menus = store.menus
         .where((m) => _filter.cocok(m))
         .where((m) => m.nama.toLowerCase().contains(_query.toLowerCase()))
         .toList();
 
-    return Column(
+    final MenuProduk? activeMenu = tablet && menus.isNotEmpty
+        ? menus.firstWhere(
+            (m) => m.id == _selectedId,
+            orElse: () => menus.first,
+          )
+        : null;
+
+    if (!tablet) {
+      return Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 18, 20, 12),
+            child: Row(
+              children: [
+                Expanded(
+                  child: KSearchField(
+                    hint: 'Cari nama menu',
+                    onChanged: (v) => setState(() => _query = v),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                KFilterButton(
+                  active: _filter.aktif,
+                  onTap: () async {
+                    final res = await showFilterMenuSheet(context, _filter);
+                    if (res != null) setState(() => _filter = res);
+                  },
+                ),
+              ],
+            ),
+          ),
+          SizedBox(
+            height: 36,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              children: [
+                _chip('Semua', null),
+                for (final k in store.kategoriList) _chip(k, k),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          Expanded(
+            child: menus.isEmpty
+                ? Center(
+                    child: Text(
+                      'Menu tidak ditemukan',
+                      style: ks(KT.secondary, c: KP.inkSoft),
+                    ),
+                  )
+                : ListView.builder(
+                    padding: EdgeInsets.only(
+                      top: 4,
+                      bottom: KasirBottomNav.clearance(context) + 12,
+                    ),
+                    itemCount: menus.length,
+                    itemBuilder: (context, i) => MenuRow(
+                      menu: menus[i],
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => InformasiMenuPage(menu: menus[i]),
+                        ),
+                      ),
+                    ),
+                  ),
+          ),
+        ],
+      );
+    }
+
+    final listPane = Column(
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(20, 18, 20, 12),
+          padding: EdgeInsets.fromLTRB(padH, 16, 16, 12),
           child: Row(
             children: [
               Expanded(
@@ -54,15 +130,19 @@ class _DaftarMenuPageState extends State<DaftarMenuPage> {
             ],
           ),
         ),
-        SizedBox(
-          height: 36,
-          child: ListView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            children: [
-              _chip('Semua', null),
-              for (final k in store.kategoriList) _chip(k, k),
-            ],
+        Padding(
+          padding: EdgeInsets.only(left: padH, right: 16),
+          child: KasirCategoryStrip(
+            categories: store.kategoriList,
+            padding: const EdgeInsets.only(right: 24),
+            isSelected: (v) => v == null
+                ? _filter.kategori.isEmpty
+                : _filter.kategori.contains(v),
+            onSelect: (v) => setState(
+              () => _filter = _filter.copyWith(
+                kategori: v == null ? const {} : {v},
+              ),
+            ),
           ),
         ),
         const SizedBox(height: 12),
@@ -75,23 +155,63 @@ class _DaftarMenuPageState extends State<DaftarMenuPage> {
                   ),
                 )
               : ListView.builder(
-                  padding: EdgeInsets.only(
-                    top: 4,
-                    bottom: KasirBottomNav.clearance(context) + 12,
+                  padding: EdgeInsets.fromLTRB(
+                    padH,
+                    4,
+                    16,
+                    16 + KasirBottomNav.clearance(context),
                   ),
                   itemCount: menus.length,
                   itemBuilder: (context, i) => MenuRow(
                     menu: menus[i],
-                    onTap: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => InformasiMenuPage(menu: menus[i]),
-                      ),
-                    ),
+                    selected: activeMenu?.id == menus[i].id,
+                    onTap: () => setState(() => _selectedId = menus[i].id),
                   ),
                 ),
         ),
       ],
+    );
+
+    return SafeArea(
+      top: false,
+      child: Row(
+        children: [
+          Expanded(flex: 55, child: listPane),
+          Expanded(
+            flex: 45,
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(
+                0,
+                16,
+                padH,
+                16 + KasirBottomNav.clearance(context),
+              ),
+              child: Container(
+                decoration: kCardDecoration(),
+                clipBehavior: Clip.antiAlias,
+                child: AnimatedSwitcher(
+                  duration: MediaQuery.disableAnimationsOf(context)
+                      ? Duration.zero
+                      : const Duration(milliseconds: 220),
+                  switchInCurve: Curves.easeOutCubic,
+                  child: activeMenu == null
+                      ? Center(
+                          child: Text(
+                            'Pilih menu untuk melihat detail',
+                            style: ks(KT.secondary, c: KP.inkSoft),
+                          ),
+                        )
+                      : InformasiMenuBody(
+                          key: ValueKey(activeMenu.id),
+                          menu: activeMenu,
+                          padding: const EdgeInsets.all(20),
+                        ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
