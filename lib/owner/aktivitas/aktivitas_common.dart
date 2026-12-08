@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import '../../kitchen/kitchen_model.dart' show RestockRequest, RestockStatus;
 import '../../models/purchase_order.dart' show PoStatus, PurchaseOrder;
 import '../../models/opname_data.dart';
+import '../../models/receipt_data.dart' show PoReceipt;
+import '../../services/receipt_service.dart' show ReceiptService;
 import '../../models/transaction_data.dart';
 import '../../models/waste_data.dart';
 import '../../services/transaction_service.dart' show TrxStatus;
@@ -101,6 +103,35 @@ AkItem akDariPo(PurchaseOrder p) => AkItem(
   r2: p.status == PoStatus.diterima && p.receivedAt != null ? akTanggal(p.receivedAt!) : null,
   ref: p,
 );
+
+// ---- Terima (riwayat penerimaan PO) ----
+/// Jumlah item PO yang sudah lengkap (akumulasi semua penerimaan >= jumlah PO).
+int akTerimaLengkap(PurchaseOrder p, List<PoReceipt> rs) {
+  final got = <String, double>{};
+  for (final r in rs) {
+    for (final l in r.items) {
+      final k = ReceiptService.kunci(l.ingredientId, l.name);
+      got[k] = (got[k] ?? 0) + l.received;
+    }
+  }
+  return p.items
+      .where((i) => (got[ReceiptService.kunci(i.ingredientId, i.name)] ?? 0) + 1e-6 >= i.qty)
+      .length;
+}
+
+AkItem akDariTerima(PurchaseOrder p, List<PoReceipt> rs) {
+  final selesai = p.status == PoStatus.diterima;
+  final tgl = p.receivedAt ?? (rs.isEmpty ? null : rs.last.createdAt);
+  return AkItem(
+    p.code,
+    p.supplier,
+    p.summary,
+    selesai ? AkStatus.selesai : AkStatus.sebagian,
+    r1: selesai ? 'Diterima' : '${akTerimaLengkap(p, rs)} dari ${p.items.length} item',
+    r2: selesai ? (tgl == null ? null : akTanggal(tgl)) : 'sudah diterima lengkap',
+    ref: p,
+  );
+}
 
 AkStatus akDariOpname(OpnameStatus s) => switch (s) {
   OpnameStatus.draft => AkStatus.diproses,
