@@ -2,8 +2,11 @@ import 'package:flutter/material.dart';
 
 import '../kasir/kasir_theme.dart';
 import '../kasir/kasir_widgets.dart';
+import '../constants/ingredient_options.dart'
+    show cloudinaryResize;
 import '../models/ingredient.dart' show Ingredient;
 import '../services/ingredient_service.dart' show IngredientService;
+import 'kitchen_inventory.dart' show ikonKategoriBahan;
 import 'kitchen_model.dart';
 import 'kitchen_widgets.dart';
 
@@ -29,7 +32,8 @@ BahanStok _keBahan(Ingredient i) {
     nama: i.name,
     kategori: i.category.label, // sesuaikan nama field di CategoryOption
     satuan: i.unit.label, // sesuaikan nama field di UnitOption
-    ikon: Icons.inventory_2_outlined,
+    ikon: ikonKategoriBahan(i.categoryKey),
+    gambar: i.photoUrl ?? '',
     minimum: i.minStock / f,
     batasKadaluwarsaHari: 0,
     batches: [Batch('Total', i.totalStock / f, i.nearestExpiry ?? DateTime.now())],
@@ -97,6 +101,16 @@ class _PilihBahanSheetState extends State<_PilihBahanSheet> {
     ],
   );
 
+  /// Foto bahan kalau ada, kalau tidak ikon sesuai kategorinya.
+  Widget _foto(BahanStok b) => b.gambar.startsWith('http')
+      ? KImage(
+          cloudinaryResize(b.gambar, width: 160, height: 160),
+          width: 44,
+          height: 44,
+          radius: 14,
+        )
+      : BahanIcon(b.ikon, size: 44, bg: KColors.sand);
+
   // ---- Langkah 1: daftar bahan ----
   Widget _langkahPilih() {
     return Column(
@@ -148,7 +162,7 @@ class _PilihBahanSheetState extends State<_PilihBahanSheet> {
                         ),
                         child: Row(
                           children: [
-                            BahanIcon(b.ikon, size: 44, bg: KColors.sand),
+                            _foto(b),
                             const SizedBox(width: 12),
                             Expanded(
                               child: Column(
@@ -229,7 +243,7 @@ class _PilihBahanSheetState extends State<_PilihBahanSheet> {
           padding: const EdgeInsets.symmetric(horizontal: 23, vertical: 12),
           child: Row(
             children: [
-              BahanIcon(b.ikon, size: 44, bg: KColors.sand),
+              _foto(b),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(

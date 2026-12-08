@@ -142,7 +142,7 @@ class _InformasiBahanPageState extends State<InformasiBahanPage> {
                     GestureDetector(
                       onTap: () => Navigator.push(
                         context,
-                        MaterialPageRoute(
+                        slideRoute(
                           builder: (_) => RequestRestockPage(bahanAwal: toBahanStok(bahan)),
                         ),
                       ),
@@ -307,6 +307,10 @@ class _BatchCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(14),
+      ),
+      // Garis tepi di atas isi supaya ujung bawah tidak tertutup warna.
+      foregroundDecoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(14),
         border: Border.all(
           color: adaPeringatan ? KColors.brown : KP.orange,
           width: 0.8,
@@ -320,16 +324,19 @@ class _BatchCard extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
             child: Column(
               children: [
-                Row(
-                  children: [
-                    Text(batch.label, style: ks(16, w: FontWeight.w700)),
-                    const SizedBox(width: 10),
-                    if (menipis) ...[
-                      _warnPill('Stok Menipis'),
-                      const SizedBox(width: 6),
+                // Wrap: label turun ke baris baru kalau tidak muat.
+                SizedBox(
+                  width: double.infinity,
+                  child: Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Text(batch.label, style: ks(16, w: FontWeight.w700)),
+                      if (menipis) _warnPill('Stok Menipis'),
+                      if (expired) _warnPill('Akan Kadaluwarsa'),
                     ],
-                    if (expired) _warnPill('Akan Kadaluwarsa'),
-                  ],
+                  ),
                 ),
                 const SizedBox(height: 10),
                 _row('Stok', formatQty(batch.quantity, bahan.unit)),

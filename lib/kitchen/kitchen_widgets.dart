@@ -237,7 +237,11 @@ class NamaQtyRow extends StatelessWidget {
     return Container(
       height: height,
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      // Garis tepi digambar di atas isi supaya ujungnya tidak tertutup.
+      foregroundDecoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(14),
         border: Border.all(color: KColors.brown, width: 0.8),
       ),
       clipBehavior: Clip.antiAlias,
@@ -974,3 +978,15 @@ class FilterChipRow extends StatelessWidget {
     );
   }
 }
+
+/// Pindah halaman dengan geser dari kanan ke kiri.
+Route<T> slideRoute<T>({required WidgetBuilder builder}) => PageRouteBuilder<T>(
+      transitionDuration: const Duration(milliseconds: 300),
+      reverseTransitionDuration: const Duration(milliseconds: 300),
+      pageBuilder: (context, _, __) => builder(context),
+      transitionsBuilder: (_, anim, __, child) => SlideTransition(
+        position: Tween<Offset>(begin: const Offset(1, 0), end: Offset.zero)
+            .animate(CurvedAnimation(parent: anim, curve: Curves.easeOutCubic)),
+        child: child,
+      ),
+    );
