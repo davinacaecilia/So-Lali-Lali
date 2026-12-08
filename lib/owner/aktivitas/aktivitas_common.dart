@@ -380,85 +380,101 @@ class _AkDialogState extends State<_AkDialog> {
     return Dialog(
       backgroundColor: Colors.white,
       surfaceTintColor: Colors.transparent,
-      insetPadding: const EdgeInsets.symmetric(horizontal: 36),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Container(
-            width: 56,
-            height: 56,
-            decoration: BoxDecoration(
-                color: t ? AppColors.deleteIconBg : AppColors.iconBox,
-                borderRadius: BorderRadius.circular(10)),
-            child: Icon(t ? Icons.close : Icons.help_outline_rounded,
-                size: 28, color: t ? AppColors.red : KP.orange),
-          ),
-          const SizedBox(height: 14),
-          Text.rich(
-            TextSpan(style: ak(17, FontWeight.w700, KP.ink, h: 1.35), children: [
-              TextSpan(text: widget.prefix),
-              TextSpan(
-                  text: widget.highlight,
-                  style: ak(17, FontWeight.w700, KP.orange, h: 1.35)),
-              const TextSpan(text: '?'),
-            ]),
-            textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: 8),
-          Text(widget.sub,
-              textAlign: TextAlign.center,
-              style: ak(12.5, FontWeight.w400, AppColors.neutralText, h: 1.4)),
-          if (t) ...[
-            const SizedBox(height: 14),
+      insetPadding: const EdgeInsets.symmetric(horizontal: 24),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 380),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(24, 24, 24, 22),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Container(
+              width: 56,
+              height: 56,
+              decoration: BoxDecoration(
+                  color: t ? AppColors.deleteIconBg : AppColors.iconBox,
+                  borderRadius: BorderRadius.circular(14)),
+              child: Icon(t ? Icons.close_rounded : Icons.help_outline_rounded,
+                  size: 28, color: t ? AppColors.red : KP.orange),
+            ),
+            const SizedBox(height: 16),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Text.rich(
+                TextSpan(
+                    style: ak(17, FontWeight.w700, KP.ink, h: 1.38),
+                    children: [
+                      TextSpan(text: widget.prefix),
+                      TextSpan(
+                          text: widget.highlight,
+                          style: ak(17, FontWeight.w700, KP.orange, h: 1.38)),
+                      const TextSpan(text: '?'),
+                    ]),
+                textAlign: TextAlign.center,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Text(widget.sub,
+                  textAlign: TextAlign.center,
+                  style: ak(13, FontWeight.w400, AppColors.neutralText, h: 1.45)),
+            ),
+            if (t) ...[
+              const SizedBox(height: 18),
+              Row(children: [
+                Expanded(
+                    child: Text('Alasan', style: ak(14, FontWeight.w700, KP.ink))),
+                Text('*Wajib', style: ak(12, FontWeight.w600, AppColors.red)),
+              ]),
+              const SizedBox(height: 8),
+              TextField(
+                controller: _c,
+                maxLines: 3,
+                onChanged: (_) => setState(() => _err = false),
+                style: ak(14, FontWeight.w400, KP.ink),
+                decoration: InputDecoration(
+                  hintText: 'Berikan alasan penolakan',
+                  hintStyle: ak(13.5, FontWeight.w400, AppColors.mutedText),
+                  contentPadding: const EdgeInsets.all(14),
+                  enabledBorder: _b(KP.line),
+                  focusedBorder: _b(KP.brown, 1.5),
+                ),
+              ),
+              if (_err)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text('Alasan wajib diisi',
+                          style: ak(12, FontWeight.w500, AppColors.red))),
+                ),
+            ],
+            const SizedBox(height: 20),
             Row(children: [
-              Expanded(child: Text('Alasan', style: ak(14, FontWeight.w700, KP.ink))),
-              Text('*Wajib', style: ak(12, FontWeight.w600, AppColors.red)),
+              Expanded(
+                  child: _Btn(t ? 'Kembali' : 'Batal', null,
+                      () => Navigator.pop(context))),
+              const SizedBox(width: 12),
+              Expanded(
+                child: _Btn(t ? 'Tolak' : 'Setuju', t ? AppColors.red : KP.orange,
+                    () {
+                  if (t && _c.text.trim().isEmpty) {
+                    setState(() => _err = true);
+                    return;
+                  }
+                  Navigator.pop(context, _c.text.trim());
+                }),
+              ),
             ]),
-            const SizedBox(height: 6),
-            TextField(
-              controller: _c,
-              maxLines: 3,
-              onChanged: (_) => setState(() => _err = false),
-              style: ak(14, FontWeight.w400, KP.ink),
-              decoration: InputDecoration(
-                hintText: 'Berikan alasan penolakan',
-                hintStyle: ak(13.5, FontWeight.w400, AppColors.mutedText),
-                contentPadding: const EdgeInsets.all(12),
-                enabledBorder: _b(KP.brown),
-                focusedBorder: _b(KP.brown, 1.6),
-              ),
-            ),
-            if (_err)
-              Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: Text('Alasan wajib diisi', style: ak(12, FontWeight.w500, AppColors.red))),
-              ),
-          ],
-          const SizedBox(height: 18),
-          Row(children: [
-            Expanded(
-                child: _Btn(t ? 'Kembali' : 'Batal', null, () => Navigator.pop(context))),
-            const SizedBox(width: 10),
-            Expanded(
-              child: _Btn(t ? 'Tolak' : 'Setuju', t ? AppColors.red : KP.orange, () {
-                if (t && _c.text.trim().isEmpty) {
-                  setState(() => _err = true);
-                  return;
-                }
-                Navigator.pop(context, _c.text.trim());
-              }),
-            ),
           ]),
-        ]),
+        ),
       ),
     );
   }
 
   OutlineInputBorder _b(Color c, [double w = 1]) => OutlineInputBorder(
-      borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: c, width: w));
+      borderRadius: BorderRadius.circular(12),
+      borderSide: BorderSide(color: c, width: w));
 }
 
 class _Btn extends StatelessWidget {
@@ -470,13 +486,13 @@ class _Btn extends StatelessWidget {
   @override
   Widget build(BuildContext context) => InkWell(
     onTap: onTap,
-    borderRadius: BorderRadius.circular(8),
+    borderRadius: BorderRadius.circular(12),
     child: Container(
-      height: 44,
+      height: 46,
       alignment: Alignment.center,
       decoration: BoxDecoration(
         color: fill ?? Colors.white,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(12),
         border: fill == null ? Border.all(color: KP.brown) : null,
       ),
       child: Text(label,
