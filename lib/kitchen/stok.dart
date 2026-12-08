@@ -160,7 +160,7 @@ class _StokPageState extends State<StokPage> {
               child: KFab(
                 onTap: () => Navigator.push(
                   context,
-                  MaterialPageRoute(builder: (_) => const RequestRestockPage()),
+                  slideRoute(builder: (_) => const RequestRestockPage()),
                 ),
               ),
             ),
@@ -234,7 +234,7 @@ class _BahanRow extends StatelessWidget {
           borderRadius: BorderRadius.circular(18),
           onTap: () => Navigator.push(
             context,
-            MaterialPageRoute(builder: (_) => InformasiBahanPage(bahan: bahan)),
+            slideRoute(builder: (_) => InformasiBahanPage(bahan: bahan)),
           ),
           child: Container(
             padding: const EdgeInsets.all(12),
