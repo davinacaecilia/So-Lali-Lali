@@ -8,6 +8,7 @@ import '../../services/cloudinary_service.dart';
 import '../../services/ingredient_service.dart' show ServiceException;
 import '../../services/opname_service.dart';
 import '../../widgets/opname_photo.dart';
+import '../../widgets/success_view_widgets.dart';
 import '../dashboard.dart';
 import '../partials/colors.dart';
 import '../terima/terima_common.dart';
@@ -267,75 +268,51 @@ class OpnameBerhasilPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(25, 40, 25, 24),
-          child: Column(children: [
-            Expanded(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Container(
-                    width: 110,
-                    height: 110,
-                    decoration: const BoxDecoration(
-                      color: AppColors.iconTile,
-                      shape: BoxShape.circle,
-                    ),
-                    child: Center(
-                      child: Container(
-                        width: 80,
-                        height: 80,
-                        decoration: const BoxDecoration(
-                          color: AppColors.orange,
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Icon(Icons.check,
-                            color: Colors.white, size: 48),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 18),
-                  Text(
-                    'Hasil Opname\nDikirimkan',
-                    textAlign: TextAlign.center,
-                    style: ts(22, FontWeight.w600, AppColors.sectionTitle,
-                        h: 1.25),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    'Hasil Opname akan ditinjau oleh Owner.\nSelisih, jika ada, akan disesuaikan.',
-                    textAlign: TextAlign.center,
-                    style: ts(11, FontWeight.w400, AppColors.subText),
-                  ),
-                ],
+    return StreamBuilder<OpnameSession?>(
+      stream: OpnameService.instance.watchOne(sessionId),
+      builder: (context, snap) {
+        final s = snap.data;
+        final waktu = s != null && s.submittedTimeLabel.isNotEmpty
+            ? s.submittedTimeLabel
+            : 'Baru saja';
+        final counted =
+            s != null ? '${s.countedCount}/${s.totalCount} bahan' : '-';
+        final selisih = s != null ? '${s.selisihCount} item' : '-';
+
+        return SuccessPageView(
+          title: 'Hasil Opname\nDikirimkan',
+          subtitle:
+              'Hasil Opname sedang menunggu persetujuan Owner.\nOwner dapat menyetujui atau menolak dengan alasan.',
+          statusLabel: 'Menunggu tinjauan Owner',
+          summary: SummaryCard(
+            rows: [
+              SummaryRowData(label: 'Waktu pengiriman', value: waktu),
+              SummaryRowData(label: 'Item dihitung', value: counted),
+              SummaryRowData(
+                label: 'Item selisih',
+                value: selisih,
+                valueColor: (s != null && s.selisihCount > 0)
+                    ? const Color(0xFFC62828)
+                    : const Color(0xFF1E8E4E),
               ),
+            ],
+          ),
+          primaryLabel: 'Lihat Detail Opname',
+          onPrimaryTap: () => Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) =>
+                  HasilOpnamePage(sessionId: sessionId, waiting: true),
             ),
-            TButton(
-              'Lihat Detail Opname',
-              onTap: () => Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) =>
-                      HasilOpnamePage(sessionId: sessionId, waiting: true),
-                ),
-              ),
-            ),
-            const SizedBox(height: 10),
-            TButton(
-              'Kembali Beranda',
-              outlined: true,
-              onTap: () => Navigator.pushAndRemoveUntil(
-                context,
-                MaterialPageRoute(builder: (_) => const DashboardPurchasing()),
-                (r) => false,
-              ),
-            ),
-          ]),
-        ),
-      ),
+          ),
+          secondaryLabel: 'Kembali Beranda',
+          onSecondaryTap: () => Navigator.pushAndRemoveUntil(
+            context,
+            MaterialPageRoute(builder: (_) => const DashboardPurchasing()),
+            (r) => false,
+          ),
+        );
+      },
     );
   }
 }

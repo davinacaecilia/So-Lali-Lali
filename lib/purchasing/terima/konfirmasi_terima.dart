@@ -7,6 +7,7 @@ import '../../kitchen/kitchen_chrome.dart' show KP;
 import '../../models/receipt_data.dart';
 import '../../services/receipt_service.dart';
 import '../../widgets/opname_photo.dart' show showOpnamePhotoPreview;
+import '../../widgets/success_view_widgets.dart';
 import '../partials/colors.dart';
 import '../purchase/purchase_widgets.dart'
     show PurchaseSheetHeader, kPurchaseAccent;
@@ -283,77 +284,42 @@ class _KonfirmasiTerimaPageState extends State<KonfirmasiTerimaPage> {
 class KonfirmasiBerhasilPage extends StatelessWidget {
   final List<TerimaItem> items;
   final String poCode;
-  const KonfirmasiBerhasilPage({super.key, required this.items, required this.poCode});
+  const KonfirmasiBerhasilPage(
+      {super.key, required this.items, required this.poCode});
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(25, 40, 25, 24),
-          child: Column(
-            children: [
-              Expanded(
-                child: SingleChildScrollView(
-                  child: Column(children: [
-                    Container(
-                      width: 110, height: 110,
-                      decoration: const BoxDecoration(color: AppColors.iconTile, shape: BoxShape.circle),
-                      child: Center(
-                        child: Container(
-                          width: 80, height: 80,
-                          decoration: const BoxDecoration(color: AppColors.orange, shape: BoxShape.circle),
-                          child: const Icon(Icons.check, color: Colors.white, size: 48),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 18),
-                    Text('Penerimaan Berhasil\nDicatat',
-                        textAlign: TextAlign.center,
-                        style: ts(22, FontWeight.w600, AppColors.sectionTitle, h: 1.25)),
-                    const SizedBox(height: 4),
-                    Text('Stok Bahan sudah bertambah otomatis.',
-                        style: ts(11, FontWeight.w400, AppColors.subText)),
-                    const SizedBox(height: 18),
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(14),
-                      decoration: cardDeco(),
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text('Stok yang Bertambah', style: ts(12, FontWeight.w600, AppColors.brownDark)),
-                        const SizedBox(height: 8),
-                        for (final it in items.where((e) => (e.received ?? 0) > 0))
-                          Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 4),
-                            child: Row(children: [
-                              Expanded(
-                                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                                  Text(it.name, style: ts(12, FontWeight.w500, AppColors.brownDark)),
-                                  Text('Exp. ${it.expiry == null ? '-' : fmtDate(it.expiry!)}',
-                                      style: ts(10, FontWeight.w400, AppColors.subText)),
-                                ]),
-                              ),
-                              Text('+${fmtQ(it.received ?? 0)} ${it.unit}',
-                                  style: ts(12, FontWeight.w600, AppColors.disetujuiText)),
-                            ]),
-                          ),
-                      ]),
-                    ),
-                  ]),
-                ),
-              ),
-              TButton('Lihat Detail Penerimaan',
-                  onTap: () => Navigator.push(
-                      context, MaterialPageRoute(builder: (_) => DetailNotaPage(poCode: poCode)))),
-              const SizedBox(height: 10),
-              TButton('Kembali ke Daftar Penerimaan',
-                  outlined: true,
-                  onTap: () => Navigator.pushAndRemoveUntil(
-                      context, MaterialPageRoute(builder: (_) => const TerimaPage()), (r) => false)),
-            ],
-          ),
-        ),
+    final received = items.where((e) => (e.received ?? 0) > 0).toList();
+    return SuccessPageView(
+      title: 'Penerimaan Berhasil\nDicatat',
+      subtitle: 'Stok bahan sudah bertambah otomatis ke sistem.',
+      statusLabel: 'Stok otomatis diperbarui',
+      statusBg: const Color(0xFFE6F4EA),
+      statusFg: const Color(0xFF1E8E4E),
+      statusDotColor: const Color(0xFF1E8E4E),
+      summary: SummaryCard(
+        header: 'Stok yang Bertambah (${received.length} item)',
+        rows: [
+          SummaryRowData(label: 'Nomor PO', value: poCode),
+          for (final it in received)
+            SummaryRowData(
+              label:
+                  '${it.name} (Exp. ${it.expiry == null ? '-' : fmtDate(it.expiry!)})',
+              value: '+${fmtQ(it.received ?? 0)} ${it.unit}',
+              valueColor: AppColors.disetujuiText,
+            ),
+        ],
+      ),
+      primaryLabel: 'Lihat Detail Penerimaan',
+      onPrimaryTap: () => Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => DetailNotaPage(poCode: poCode)),
+      ),
+      secondaryLabel: 'Kembali ke Daftar Penerimaan',
+      onSecondaryTap: () => Navigator.pushAndRemoveUntil(
+        context,
+        MaterialPageRoute(builder: (_) => const TerimaPage()),
+        (r) => false,
       ),
     );
   }
