@@ -869,20 +869,21 @@ class KFilterButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: active ? KP.cream : Colors.white,
-      borderRadius: BorderRadius.circular(18),
-      child: InkWell(
-        onTap: onTap,
+    return Container(
+      width: 52,
+      height: 52,
+      decoration: BoxDecoration(
+        color: active ? KP.cream : Colors.white,
         borderRadius: BorderRadius.circular(18),
-        child: Container(
-          width: 52,
-          height: 52,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: active ? KP.orange : KP.line),
-            boxShadow: kCardShadow,
-          ),
+        border: Border.all(color: active ? KP.orange : KP.line),
+        boxShadow: kCardShadow,
+      ),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(18),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(18),
           child: Icon(
             Icons.tune_rounded,
             size: 24,
@@ -941,33 +942,34 @@ class MenuRow extends StatelessWidget {
 
     return Padding(
       padding: EdgeInsets.fromLTRB(tablet ? 0 : 20, 0, tablet ? 0 : 20, 10),
-      child: Material(
-        color: selected ? KP.cream : Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        child: InkWell(
+      child: Container(
+        decoration: BoxDecoration(
+          color: selected ? KP.cream : Colors.white,
           borderRadius: BorderRadius.circular(18),
-          onTap: onTap,
-          child: Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(
-                color: selected ? KP.orange : KP.line,
-                width: selected ? 1.5 : 1,
-              ),
-              boxShadow: kCardShadow,
-            ),
-            child: Row(
-              children: [
-                Opacity(
-                  opacity: dim ? 0.55 : 1,
-                  child: KImage(
+          border: Border.all(
+            color: selected ? KP.orange : KP.line,
+            width: selected ? 1.5 : 1,
+          ),
+          boxShadow: kCardShadow,
+        ),
+        child: Material(
+          color: Colors.transparent,
+          borderRadius: BorderRadius.circular(18),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(18),
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Opacity(
+                opacity: dim ? 0.40 : 1,
+                child: Row(
+                children: [
+                  KImage(
                     menu.gambar,
                     width: thumbSize,
                     height: thumbSize,
                     radius: 12,
                   ),
-                ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
@@ -1011,6 +1013,8 @@ class MenuRow extends StatelessWidget {
                   ],
                 ),
               ],
+            ),
+            ),
             ),
           ),
         ),
@@ -1259,11 +1263,9 @@ class TotalBar extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-      decoration: const BoxDecoration(
-        color: KP.cream,
-        border: Border.symmetric(horizontal: BorderSide(color: KP.line)),
-      ),
+      margin: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+      decoration: kCardDecoration(color: KP.cream),
       child: Row(
         children: [
           Expanded(
@@ -1608,9 +1610,9 @@ class KasirStickyFilterFooter extends StatelessWidget {
                       duration: Duration(milliseconds: reduce ? 0 : 150),
                       child: Text(
                         hasResults
-                            ? 'Tampilkan $matchCount $unitLabel'
+                            ? 'Terapkan Filter'
                             : 'Tidak ada $unitLabel yang cocok',
-                        key: ValueKey('${matchCount}_$unitLabel'),
+                        key: ValueKey('${hasResults}_$unitLabel'),
                         style: ks(
                           14,
                           w: FontWeight.w700,

@@ -129,12 +129,14 @@ class DashboardPage extends StatelessWidget {
                       ),
                     ),
                   )
-                : ListView.separated(
-                    padding: EdgeInsets.zero,
-                    itemCount: terbaru.length,
-                    separatorBuilder: (_, __) =>
-                        const Divider(height: 1, color: KP.line),
-                    itemBuilder: (context, i) => _ActivityRow(trx: terbaru[i]),
+                : Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      for (var i = 0; i < terbaru.length; i++) ...[
+                        if (i > 0) const Divider(height: 1, color: KP.line),
+                        _ActivityRow(trx: terbaru[i]),
+                      ],
+                    ],
                   ),
           );
 
@@ -182,9 +184,9 @@ class DashboardPage extends StatelessWidget {
                                   crossAxisAlignment:
                                       CrossAxisAlignment.stretch,
                                   children: [
-                                    aktivitasHeader,
-                                    const SizedBox(height: 12),
-                                    Expanded(child: aktivitasScrollCard),
+                                      aktivitasHeader,
+                                      const SizedBox(height: 12),
+                                      aktivitasScrollCard,
                                   ],
                                 ),
                               ),
@@ -379,7 +381,7 @@ class _StatCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 16, 14, 16),
-      decoration: kCardDecoration(),
+      decoration: kCardDecoration(color: tint),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -389,8 +391,8 @@ class _StatCard extends StatelessWidget {
                 width: 34,
                 height: 34,
                 decoration: BoxDecoration(
-                  color: tint,
-                  borderRadius: BorderRadius.circular(10),
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(11),
                 ),
                 child: Icon(icon, color: accent, size: 18),
               ),
@@ -400,7 +402,7 @@ class _StatCard extends StatelessWidget {
                   label,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: ks(KT.caption, w: FontWeight.w700, c: KP.inkSoft),
+                  style: ks(KT.caption, w: FontWeight.w700, c: KP.ink),
                 ),
               ),
             ],
@@ -408,7 +410,7 @@ class _StatCard extends StatelessWidget {
           const SizedBox(height: 12),
           Text(
             value,
-            style: ks(28, w: FontWeight.w800, c: KP.ink),
+            style: ks(28, w: FontWeight.w800, c: accent),
           ),
           if (delta != null) ...[
             const SizedBox(height: 4),

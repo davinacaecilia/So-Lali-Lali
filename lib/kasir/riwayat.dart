@@ -253,37 +253,34 @@ class _TrxRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tablet = isKasirTablet(context);
-    final rawName =
-        trx.namaPembeli ?? KasirStore.instance.customerNameFor(trx.kode);
-    final customerName = (rawName == null || rawName.isEmpty) ? null : rawName;
-    final subtitleText = customerName != null
-        ? '${formatWaktu(trx.waktu)} • a.n. $customerName'
-        : formatWaktu(trx.waktu);
+    final subtitleText = formatWaktu(trx.waktu);
 
     return Padding(
       padding: EdgeInsets.fromLTRB(tablet ? 0 : 20, 0, tablet ? 0 : 20, 10),
-      child: Material(
-        color: selected ? KP.cream : Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        child: InkWell(
+      child: Container(
+        decoration: BoxDecoration(
+          color: selected ? KP.cream : Colors.white,
           borderRadius: BorderRadius.circular(18),
-          onTap: onTap ??
-              () => Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                        builder: (_) => DetailTransaksiPage(trx: trx)),
-                  ),
-          child: Container(
-            padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 14),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(
-                color: selected ? KP.orange : KP.line,
-                width: selected ? 1.5 : 1,
-              ),
-              boxShadow: kCardDecoration().boxShadow,
-            ),
-            child: LayoutBuilder(
+          border: Border.all(
+            color: selected ? KP.orange : KP.line,
+            width: selected ? 1.5 : 1,
+          ),
+          boxShadow: kCardDecoration().boxShadow,
+        ),
+        child: Material(
+          color: Colors.transparent,
+          borderRadius: BorderRadius.circular(18),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(18),
+            onTap: onTap ??
+                () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                          builder: (_) => DetailTransaksiPage(trx: trx)),
+                    ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 14),
+              child: LayoutBuilder(
               builder: (context, box) {
                 final narrow = box.maxWidth < 290;
                 final iconBox = Container(
@@ -410,6 +407,7 @@ class _TrxRow extends StatelessWidget {
                 );
               },
             ),
+          ),
           ),
         ),
       ),
