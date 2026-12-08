@@ -93,7 +93,11 @@ class _DetailStockSheetState extends State<_DetailStockSheet> {
                 padding: const EdgeInsets.symmetric(horizontal: 23, vertical: 12),
                 child: Row(
                   children: [
-                    BahanIcon(Icons.inventory_2_outlined, size: 44, bg: KColors.sand),
+                    OpnameIngredientThumb(
+                      ingredientId: item.ingredientId,
+                      categoryKey: item.categoryKey,
+                      size: 44,
+                    ),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(

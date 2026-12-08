@@ -23,6 +23,7 @@ class InputOpnamePage extends StatefulWidget {
 class _InputOpnamePageState extends State<InputOpnamePage> {
   String _query = '';
   String _selectedCatKey = 'all';
+  OpnameItemFilter _filter = const OpnameItemFilter();
 
   Future<void> _isi(OpnameLineItem item) async {
     final baseQty = await showDetailStockSheet(context, item: item);
@@ -84,12 +85,27 @@ class _InputOpnamePageState extends State<InputOpnamePage> {
 
                 final qLower = _query.trim().toLowerCase();
                 final list = items
-                    .where((e) =>
-                        (_selectedCatKey == 'all' ||
-                            e.categoryKey == _selectedCatKey) &&
-                        (qLower.isEmpty ||
-                            e.name.toLowerCase().contains(qLower) ||
-                            e.code.toLowerCase().contains(qLower)))
+                    .where((e) {
+                      if (_selectedCatKey != 'all' &&
+                          e.categoryKey != _selectedCatKey) {
+                        return false;
+                      }
+                      if (_filter.categories.isNotEmpty &&
+                          !_filter.categories.contains(e.categoryKey)) {
+                        return false;
+                      }
+                      if (_filter.status == OpnameCountStatus.belumDihitung &&
+                          e.isCounted) {
+                        return false;
+                      }
+                      if (_filter.status == OpnameCountStatus.sudahDihitung &&
+                          !e.isCounted) {
+                        return false;
+                      }
+                      return qLower.isEmpty ||
+                          e.name.toLowerCase().contains(qLower) ||
+                          e.code.toLowerCase().contains(qLower);
+                    })
                     .toList();
 
                 return Column(
@@ -126,28 +142,7 @@ class _InputOpnamePageState extends State<InputOpnamePage> {
                           const SizedBox(height: 14),
                           if (session.note != null &&
                               session.note!.isNotEmpty) ...[
-                            Container(
-                              width: double.infinity,
-                              padding: const EdgeInsets.all(12),
-                              decoration: BoxDecoration(
-                                color: KColors.redBg,
-                                borderRadius: BorderRadius.circular(14),
-                              ),
-                              child: Row(
-                                children: [
-                                  const Icon(Icons.error_outline,
-                                      color: KColors.red, size: 20),
-                                  const SizedBox(width: 10),
-                                  Expanded(
-                                    child: Text(
-                                      'Ditolak Owner: ${session.note}',
-                                      style: ks(13,
-                                          w: FontWeight.w600, c: KColors.red),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
+                            RejectReasonSection(reason: session.note!),
                             const SizedBox(height: 12),
                           ],
                           SizedBox(
@@ -179,9 +174,48 @@ class _InputOpnamePageState extends State<InputOpnamePage> {
                             ),
                           ),
                           const SizedBox(height: 12),
-                          KitchenSearchField(
-                            hint: 'Cari nama bahan',
-                            onChanged: (v) => setState(() => _query = v),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: KitchenSearchField(
+                                  hint: 'Cari nama bahan',
+                                  onChanged: (v) => setState(() => _query = v),
+                                ),
+                              ),
+                              const SizedBox(width: 9),
+                              FilterButtonWithBadge(
+                                activeCount: _filter.activeCount,
+                                onTap: () async {
+                                  final uniqueCats = {
+                                    for (final e in items) e.categoryKey
+                                  }.toList();
+                                  final res = await showOpnameFilterSheet(
+                                    context,
+                                    initial: _filter,
+                                    categoryKeys: uniqueCats,
+                                    labelOf: (k) => categoryByKey(k).label,
+                                    countOf: (catKey, st) => items.where((e) {
+                                      if (catKey != null &&
+                                          e.categoryKey != catKey) {
+                                        return false;
+                                      }
+                                      if (st == OpnameCountStatus.belumDihitung &&
+                                          e.isCounted) {
+                                        return false;
+                                      }
+                                      if (st == OpnameCountStatus.sudahDihitung &&
+                                          !e.isCounted) {
+                                        return false;
+                                      }
+                                      return true;
+                                    }).length,
+                                  );
+                                  if (res != null) {
+                                    setState(() => _filter = res);
+                                  }
+                                },
+                              ),
+                            ],
                           ),
                           const SizedBox(height: 12),
                         ],
@@ -207,9 +241,11 @@ class _InputOpnamePageState extends State<InputOpnamePage> {
                           ? Center(
                               child: Text('Bahan tidak ditemukan',
                                   style: ks(14, c: KColors.muted)))
-                          : ListView.builder(
-                              padding: const EdgeInsets.only(bottom: 12),
+                          : ListView.separated(
+                              padding: const EdgeInsets.fromLTRB(25, 12, 25, 12),
                               itemCount: list.length,
+                              separatorBuilder: (_, __) =>
+                                  const Divider(height: 1, color: KP.line),
                               itemBuilder: (context, i) => _BahanRow(
                                 item: list[i],
                                 onTap: () => _isi(list[i]),
@@ -282,11 +318,15 @@ class _BahanRow extends StatelessWidget {
     return InkWell(
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 33, vertical: 10),
+        padding: const EdgeInsets.symmetric(vertical: 10),
         child: Row(
           children: [
-            const BahanIcon(Icons.inventory_2_outlined),
-            const SizedBox(width: 14),
+            OpnameIngredientThumb(
+              ingredientId: item.ingredientId,
+              categoryKey: item.categoryKey,
+              size: 44,
+            ),
+            const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -297,16 +337,19 @@ class _BahanRow extends StatelessWidget {
                         child: Text(item.name,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: ks(16, w: FontWeight.w600)),
+                            style: ks(15, w: FontWeight.w700)),
                       ),
                       if (item.isCounted) ...[
-                        const SizedBox(width: 8),
+                        const SizedBox(width: 6),
                         const Icon(Icons.check_circle,
-                            size: 20, color: Color(0xFF1E8E4E)),
+                            size: 16, color: Color(0xFF1E8E4E)),
                       ],
                     ],
                   ),
-                  Text(item.category.label, style: ks(12, c: KColors.rust)),
+                  Text(
+                    '${item.code} · ${item.category.label}',
+                    style: ks(12, c: KColors.inkSoft),
+                  ),
                 ],
               ),
             ),
@@ -315,14 +358,20 @@ class _BahanRow extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 Text(
-                  item.isCounted ? 'Stok Fisik' : 'Stok Sistem',
-                  style: ks(12, c: KColors.inkSoft),
+                  item.isCounted
+                      ? 'Fisik: ${item.formatQty(item.physicalStock!)}'
+                      : 'Stok Sistem',
+                  style: ks(
+                    11.5,
+                    w: FontWeight.w500,
+                    c: item.isCounted
+                        ? const Color(0xFF1E8E4E)
+                        : KColors.inkSoft,
+                  ),
                 ),
                 Text(
-                  item.isCounted
-                      ? item.formatQty(item.physicalStock!)
-                      : item.formatQty(item.systemStock),
-                  style: ks(16, w: FontWeight.w700),
+                  item.formatQty(item.systemStock),
+                  style: ks(14, w: FontWeight.w700),
                 ),
               ],
             ),

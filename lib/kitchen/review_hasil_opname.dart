@@ -222,14 +222,6 @@ class _HasilOpnameViewState extends State<HasilOpnameView> {
                       s.dateRangeLabel,
                       style: ks(KT.secondary, c: KP.inkSoft),
                     ),
-                    if (widget.showSubmittedInfo &&
-                        s.submittedTimeLabel.isNotEmpty) ...[
-                      const SizedBox(height: 3),
-                      Text(
-                        'Diajukan ${s.submittedTimeLabel}',
-                        style: ks(KT.caption, w: FontWeight.w500, c: KP.inkSoft),
-                      ),
-                    ],
                     const SizedBox(height: 6),
                     Container(
                       padding: const EdgeInsets.symmetric(
@@ -251,7 +243,49 @@ class _HasilOpnameViewState extends State<HasilOpnameView> {
             ],
           ),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 12),
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: kCardDecoration(),
+          child: Column(
+            children: [
+              Row(
+                children: [
+                  Text(
+                    'Dicatat oleh',
+                    style: ks(KT.caption, w: FontWeight.w500, c: KP.inkSoft),
+                  ),
+                  const Spacer(),
+                  Text(
+                    s.createdByName,
+                    style: ks(KT.secondary, w: FontWeight.w700, c: KP.ink),
+                  ),
+                ],
+              ),
+              const Divider(height: 20, color: KP.line),
+              Row(
+                children: [
+                  Text(
+                    'Tanggal & waktu',
+                    style: ks(KT.caption, w: FontWeight.w500, c: KP.inkSoft),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      s.submittedTimeLabel.isNotEmpty
+                          ? s.submittedTimeLabel
+                          : '${s.createdAt.day}/${s.createdAt.month}/${s.createdAt.year} '
+                              '${s.createdAt.hour.toString().padLeft(2, '0')}:${s.createdAt.minute.toString().padLeft(2, '0')}',
+                      textAlign: TextAlign.right,
+                      style: ks(KT.secondary, w: FontWeight.w700, c: KP.ink),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
         if (widget.banner)
           Container(
             margin: const EdgeInsets.only(bottom: 16),
@@ -267,28 +301,6 @@ class _HasilOpnameViewState extends State<HasilOpnameView> {
                     'Hasil opname sedang menunggu persetujuan Owner.',
                     style: ks(KT.secondary,
                         w: FontWeight.w600, c: KP.brown, h: 1.4),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        if (s.note != null &&
-            s.note!.isNotEmpty &&
-            s.status != OpnameStatus.selesai)
-          Container(
-            margin: const EdgeInsets.only(bottom: 16),
-            padding: const EdgeInsets.all(14),
-            decoration: kCardDecoration(color: KColors.redBg),
-            child: Row(
-              children: [
-                const Icon(Icons.cancel_outlined,
-                    color: KColors.red, size: 22),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    s.statusNote ?? 'Ditolak Owner',
-                    style: ks(KT.secondary,
-                        w: FontWeight.w600, c: KColors.red, h: 1.4),
                   ),
                 ),
               ],
