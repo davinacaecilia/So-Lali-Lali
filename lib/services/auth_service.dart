@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_sign_in/google_sign_in.dart';
+import 'package:flutter/foundation.dart';
 
 /// Error yang pesannya sudah siap ditampilkan ke user.
 class AuthException implements Exception {
@@ -40,10 +41,12 @@ class AuthService {
   /// null = belum login, atau akun tidak valid / nonaktif.
   Future<String?> currentRoute() async {
     final u = _auth.currentUser;
+    debugPrint('currentRoute: user=${u?.uid}');
     if (u == null) return null;
     try {
       return routeForRole(await _checkRole(u.uid));
-    } catch (_) {
+    } catch (e) {
+      debugPrint('currentRoute error: $e');
       return null;
     }
   }
