@@ -1,3 +1,4 @@
+import '../../purchasing/purchase/purchase_widgets.dart' show slideFromRightRoute;
 import '../../kitchen/kitchen_chrome.dart' show KP, KT, KitchenTopBar, kCardDecoration;
 import '../../kasir/kasir_theme.dart' show ks;
 import 'dart:async';
@@ -80,7 +81,7 @@ class _DaftarStaffPageState extends State<DaftarStaffPage> {
 
   Future<void> _tambah() async {
     final role = await Navigator.push<String>(
-        context, MaterialPageRoute(builder: (_) => const TambahStaffPage()));
+        context, slideFromRightRoute(const TambahStaffPage()));
     if (role == null || !mounted) return;
     final i = kStaffRoles.indexWhere((r) => r.key == role);
     if (i >= 0) setState(() => _role = i);
@@ -111,7 +112,7 @@ class _DaftarStaffPageState extends State<DaftarStaffPage> {
         .toList();
 
     return Scaffold(
-      backgroundColor: KP.bg,
+      backgroundColor: Colors.white,
       body: Column(
         children: [
           const DashboardHeader(),
@@ -219,13 +220,11 @@ class _StaffTile extends StatelessWidget {
       confirmDismiss: (_) => onSwipe(),
       background: const SizedBox.shrink(),
       secondaryBackground: Container(
-        margin: const EdgeInsets.fromLTRB(25, 0, 25, 12),
         decoration: BoxDecoration(
           color: aktif ? const Color(0xFFD32F2F) : const Color(0xFFD8EFD6),
-          borderRadius: BorderRadius.circular(18),
         ),
         alignment: Alignment.centerRight,
-        padding: const EdgeInsets.only(right: 18),
+        padding: const EdgeInsets.only(right: 25),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           Icon(aktif ? Icons.block : Icons.power_settings_new,
               size: 26, color: aktif ? Colors.white : AppColors.green),
@@ -235,9 +234,11 @@ class _StaffTile extends StatelessWidget {
         ]),
       ),
       child: Container(
-        margin: const EdgeInsets.fromLTRB(25, 0, 25, 12),
-        padding: const EdgeInsets.all(12),
-        decoration: kCardDecoration(),
+        padding: const EdgeInsets.symmetric(horizontal: 25, vertical: 12),
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          border: Border(bottom: BorderSide(color: AppColors.sheetDivider)),
+        ),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Container(
             width: 48,

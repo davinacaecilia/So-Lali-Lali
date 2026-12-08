@@ -232,7 +232,7 @@ class _EditSupplierPageState extends State<EditSupplierPage> {
               hintStyle: ks(14.5, w: FontWeight.w400, c: AppColors.mutedText),
               errorText: errorText,
               filled: true,
-              fillColor: KP.bg,
+              fillColor: Colors.white,
               contentPadding:
                   const EdgeInsets.symmetric(horizontal: 16, vertical: 17),
               enabledBorder: _border(),
@@ -258,11 +258,11 @@ class _EditSupplierPageState extends State<EditSupplierPage> {
             height: 56,
             clipBehavior: Clip.antiAlias,
             decoration: BoxDecoration(
-              color: KP.bg,
+              color: Colors.white,
               borderRadius: BorderRadius.circular(10),
-              border: Border.all(
-                  color: err != null ? AppColors.red : KP.brown),
             ),
+        foregroundDecoration: BoxDecoration(borderRadius: BorderRadius.circular(10), border: Border.all(
+                  color: err != null ? AppColors.red : KP.brown)),
             child: Row(
               children: [
                 Container(
