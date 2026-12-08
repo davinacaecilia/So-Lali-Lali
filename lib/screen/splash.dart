@@ -47,6 +47,7 @@ class _SplashScreenState extends State<SplashScreen>
   late final AnimationController _morph; // transisi single-canvas ke login
 
   late final Animation<double> _open;
+  late final Animation<double> _portraitOpen;
   late final Animation<double> _logoFade;
   late final Animation<double> _logoScale;
   late final Animation<double> _logoRise;
@@ -62,6 +63,7 @@ class _SplashScreenState extends State<SplashScreen>
   Rect? _endLogoRect;
   bool _started = false;
   bool _assetsReady = false;
+  bool _loginReady = false;
   bool _morphing = false;
   bool _morphDone = false;
 
@@ -85,8 +87,12 @@ class _SplashScreenState extends State<SplashScreen>
     CurvedAnimation curve(double begin, double end, Curve c) =>
         CurvedAnimation(parent: _controller, curve: Interval(begin, end, curve: c));
 
-    // 5% - 40%: ornamen membuka
+    // 5% - 40% (tablet): ornamen membuka
     _open = curve(0.05, 0.40, Curves.easeInOutCubic);
+
+    // 0% - 36% (HP): satu gerakan kontinu tanpa jeda awal, menyapu dari atas
+    // lalu terbelah mulus di tengah persis seperti mekanisme tablet.
+    _portraitOpen = curve(0.0, 0.36, const Cubic(0.32, 0.0, 0.20, 1.0));
 
     // 35% - 65%: logo + cahaya
     _logoFade = curve(0.35, 0.55, Curves.easeOut);
@@ -130,7 +136,12 @@ class _SplashScreenState extends State<SplashScreen>
     ]);
     if (!mounted) return;
     setState(() => _assetsReady = true);
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted) return;
     await _controller.forward();
+    if (!mounted) return;
+    setState(() => _loginReady = true);
+    await WidgetsBinding.instance.endOfFrame;
     await Future.delayed(const Duration(milliseconds: 220));
     if (!mounted) return;
     _loop.stop();
@@ -185,6 +196,101 @@ class _SplashScreenState extends State<SplashScreen>
     );
   }
 
+  /// Sayap mode HP: ornamen atas & bawah dengan rasio asli + perpanjangan navy
+  /// di sisi luar. Menggunakan RepaintBoundary + Transform.translate supaya
+  /// animasi berjalan mulus di GPU tanpa relayout tiap frame.
+  List<Widget> _portraitWings({
+    required double width,
+    required double height,
+    required double imageHeight,
+    required double topY,
+    required double bottomY,
+    required double topOpacity,
+    required double bottomOpacity,
+  }) {
+    const seam = 2.0;
+    return [
+      // Ornamen atas + perpanjangan navy ke atas (di bawah ornamen bawah)
+      Positioned(
+        top: -height,
+        left: 0,
+        right: 0,
+        height: height + imageHeight,
+        child: Transform.translate(
+          offset: Offset(0, topY),
+          child: Opacity(
+            opacity: topOpacity,
+            child: RepaintBoundary(
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  Positioned(
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    height: height + seam,
+                    child: const ColoredBox(color: _navy),
+                  ),
+                  Positioned(
+                    top: height,
+                    left: 0,
+                    right: 0,
+                    height: imageHeight,
+                    child: Image.asset(
+                      'assets/images/ornament-top.png',
+                      width: width,
+                      height: imageHeight,
+                      fit: BoxFit.fill,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+      // Ornamen bawah + perpanjangan navy ke bawah (digambar di atas ornamen atas)
+      Positioned(
+        top: 0,
+        left: 0,
+        right: 0,
+        height: imageHeight + height,
+        child: Transform.translate(
+          offset: Offset(0, bottomY),
+          child: Opacity(
+            opacity: bottomOpacity,
+            child: RepaintBoundary(
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  Positioned(
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    height: imageHeight,
+                    child: Image.asset(
+                      'assets/images/ornament-bottom.png',
+                      width: width,
+                      height: imageHeight,
+                      fit: BoxFit.fill,
+                    ),
+                  ),
+                  Positioned(
+                    top: imageHeight - seam,
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    child: const ColoredBox(color: _navy),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     final size = MediaQuery.of(context).size;
@@ -192,12 +298,26 @@ class _SplashScreenState extends State<SplashScreen>
     final height = size.height;
     final isLandscape = width > height;
 
-    // Pertahankan rasio asli PNG di portrait; di landscape/tablet jaga proporsi terhadap tinggi layar.
+    // Pastikan tinggi ornamen >= 108% tinggi layar di semua ukuran (mobile & tablet)
+    // agar saat awal layar tertutup navy penuh (ujung sayap di luar layar) lalu
+    // tersapu mulus membuka dari tengah seperti di tablet.
     final ornamentSpan = isLandscape ? math.min(width, height * 0.95) : width;
-    final ornamentHeight = ornamentSpan * _ornamentAspectRatio;
+    final ornamentHeight =
+        math.max(ornamentSpan * _ornamentAspectRatio, height * 1.08);
     final visibleOrnamentHeight = height * _visibleOrnamentFactor;
     final ornamentTravel =
         (ornamentHeight - visibleOrnamentHeight).clamp(0.0, ornamentHeight);
+    // ── Mode HP (portrait): satu kurva kontinu persis mekanisme tablet ──
+    // Awal: pita emas ornamen bawah tepat di tepi atas layar, sedangkan
+    // ornamen atas di tepi bawah (tersembunyi di balik navy ornamen bawah).
+    // Keduanya bergerak berlawanan arah dalam SATU kurva mulus sehingga
+    // berpapasan tepat di tengah layar pada kecepatan puncak lalu terbelah dua.
+    final naturalHeight = width * _ornamentAspectRatio;
+    final bottomStartTop = -naturalHeight * 0.22;
+    final topStartTop = height - naturalHeight * 0.78;
+    final topEndTop = visibleOrnamentHeight - naturalHeight;
+    final bottomEndTop = height - visibleOrnamentHeight;
+
     final logoWidth = math.min(width * 0.72, height * 0.42);
     final glowSize = math.min(width, height * 0.9);
 
@@ -206,7 +326,7 @@ class _SplashScreenState extends State<SplashScreen>
         key: _rootKey,
         fit: StackFit.expand,
         children: [
-          if (_assetsReady)
+          if (_loginReady)
             IgnorePointer(
               ignoring: !_morphDone,
               child: LoginScreen(
@@ -233,6 +353,11 @@ class _SplashScreenState extends State<SplashScreen>
                                   .transform((_morph.value / 0.25).clamp(0.0, 1.0)))
                           .clamp(0.0, 1.0)
                       : 1.0;
+                  // Posisi sayap HP: satu kurva kontinu (tanpa jeda/patah di tengah)
+                  final pOpen = _portraitOpen.value;
+                  final wingTopY = topStartTop + (topEndTop - topStartTop) * pOpen;
+                  final wingBottomY =
+                      bottomStartTop + (bottomEndTop - bottomStartTop) * pOpen;
                   // Logo melayang pelan setelah muncul
                   final float = _morphing
                       ? 0.0
@@ -338,18 +463,39 @@ class _SplashScreenState extends State<SplashScreen>
                         ),
                       ),
 
-                      // Penutup navy: memudar saat ornamen membuka
-                      if (!_morphing)
+                      if (!isLandscape)
+                        ..._portraitWings(
+                          width: width,
+                          height: height,
+                          imageHeight: naturalHeight,
+                          topY: wingTopY,
+                          bottomY: wingBottomY,
+                          topOpacity: bgFade,
+                          bottomOpacity: extrasFade,
+                        ),
+                      // Sebelum gambar ornamen siap, tutup layar navy penuh
+                      // supaya frame pertama tidak "bolong" putih.
+                      if (!isLandscape && !_assetsReady)
+                        const Positioned.fill(
+                          child: ColoredBox(color: _navy),
+                        ),
+
+                      // Penutup navy: memudar cepat saat ornamen mulai terbelah dari tengah
+                      if (isLandscape && !_morphing)
                         Positioned.fill(
                           child: IgnorePointer(
                             child: Opacity(
-                              opacity: (1 - _open.value).clamp(0.0, 1.0),
+                              opacity: (1 -
+                                      Curves.easeOut.transform(
+                                          (_open.value * 2.2).clamp(0.0, 1.0)))
+                                  .clamp(0.0, 1.0),
                               child: const ColoredBox(color: _navy),
                             ),
                           ),
                         ),
 
                       // Ornamen atas (opacity langsung di Image, tanpa saveLayer)
+                      if (isLandscape)
                       Positioned(
                         top: -ornamentTravel * _open.value,
                         left: 2,
@@ -357,13 +503,14 @@ class _SplashScreenState extends State<SplashScreen>
                         child: Image.asset(
                           'assets/images/ornament-top.png',
                           width: width,
-                          height: isLandscape ? ornamentHeight : null,
-                          fit: isLandscape ? BoxFit.fill : BoxFit.fitWidth,
+                          height: ornamentHeight,
+                          fit: BoxFit.fill,
                           opacity: AlwaysStoppedAnimation(bgFade),
                         ),
                       ),
 
                       // Ornamen bawah (opacity langsung di Image, tanpa saveLayer)
+                      if (isLandscape)
                       Positioned(
                         bottom: -ornamentTravel * _open.value,
                         left: -2,
@@ -371,8 +518,8 @@ class _SplashScreenState extends State<SplashScreen>
                         child: Image.asset(
                           'assets/images/ornament-bottom.png',
                           width: width,
-                          height: isLandscape ? ornamentHeight : null,
-                          fit: isLandscape ? BoxFit.fill : BoxFit.fitWidth,
+                          height: ornamentHeight,
+                          fit: BoxFit.fill,
                           opacity: AlwaysStoppedAnimation(extrasFade),
                         ),
                       ),
