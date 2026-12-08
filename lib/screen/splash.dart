@@ -1,7 +1,10 @@
 import 'dart:math' as math;
 
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+
+import '../services/auth_service.dart';
 
 /// Splash screen SO LALI-LALI
 ///
@@ -14,7 +17,7 @@ import 'package:google_fonts/google_fonts.dart';
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
 
-  /// Nama route tujuan setelah splash selesai (didaftarkan di main.dart).
+  /// Route tujuan kalau belum login (didaftarkan di main.dart).
   static const String nextRoute = '/login';
 
   @override
@@ -105,7 +108,12 @@ class _SplashScreenState extends State<SplashScreen>
     await _controller.forward();
     await Future.delayed(const Duration(milliseconds: 400));
     if (!mounted) return;
-    Navigator.of(context).pushReplacementNamed(SplashScreen.nextRoute);
+    // Sudah login -> langsung ke dashboard sesuai role; belum -> halaman login.
+    await FirebaseAuth.instance.authStateChanges().first; // tunggu sesi dipulihkan
+    final route = await AuthService.instance.currentRoute();
+    if (!mounted) return;
+    debugPrint('SPLASH route=$route');
+    Navigator.of(context).pushReplacementNamed(route ?? SplashScreen.nextRoute);
   }
 
   @override
@@ -146,7 +154,7 @@ class _SplashScreenState extends State<SplashScreen>
     final ornamentHeight = ornamentSpan * _ornamentAspectRatio;
     final visibleOrnamentHeight = height * _visibleOrnamentFactor;
     final ornamentTravel =
-        (ornamentHeight - visibleOrnamentHeight).clamp(0.0, ornamentHeight);
+    (ornamentHeight - visibleOrnamentHeight).clamp(0.0, ornamentHeight);
     final logoWidth = math.min(width * 0.72, height * 0.42);
     final glowSize = math.min(width, height * 0.9);
 
