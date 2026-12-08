@@ -1,3 +1,4 @@
+import '../../purchasing/purchase/purchase_widgets.dart' show slideFromRightRoute;
 import '../../kitchen/kitchen_chrome.dart' show KP, KT, kCardDecoration;
 import '../../kitchen/kitchen_widgets.dart'
     show FilterButtonWithBadge, RemovableFilterChip;
@@ -228,7 +229,7 @@ class _DaftarBahanState extends State<DaftarBahan> {
   void _goTambah() {
     Navigator.push(
       context,
-      MaterialPageRoute(builder: (_) => const TambahBahanBaruPage()),
+      slideFromRightRoute(const TambahBahanBaruPage()),
     );
   }
 
@@ -250,7 +251,7 @@ class _DaftarBahanState extends State<DaftarBahan> {
         ),
         // Tombol tambah (hanya muncul jika ada data)
         if (_bahan.isNotEmpty)
-          Positioned(right: 24, bottom: 20, child: _buildAddFab()),
+          Positioned(right: 16, bottom: 16, child: _buildAddFab()),
       ],
     );
   }
@@ -389,11 +390,10 @@ class _DaftarBahanState extends State<DaftarBahan> {
   Widget _buildAddFab() {
     return Material(
       color: _orange,
-      elevation: 4,
-      shadowColor: AppColors.strongShadow,
-      borderRadius: BorderRadius.circular(10),
+      elevation: 3,
+            borderRadius: BorderRadius.circular(14),
       child: InkWell(
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(14),
         onTap: _goTambah,
         child: const SizedBox(
           width: 54,
@@ -501,9 +501,7 @@ class _BahanTile extends StatelessWidget {
         onTap: () {
           Navigator.push(
             context,
-            MaterialPageRoute(
-              builder: (_) => InformasiBahanPage(ingredientId: item.id),
-            ),
+            slideFromRightRoute(InformasiBahanPage(ingredientId: item.id)),
           );
         },
         child: Container(

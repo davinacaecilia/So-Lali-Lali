@@ -13,6 +13,7 @@ import '../../services/cloudinary_service.dart';
 import '../../services/ingredient_service.dart';
 import '../../services/menu_service.dart';
 import '../partials/colors.dart';
+import '../partials/owner_stepper.dart';
 import 'popup_pilihbahan.dart';
 import 'tambah_menu.dart'; // MenuDasar
 
@@ -261,10 +262,10 @@ class _TambahMenuResepPageState extends State<TambahMenuResepPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: KP.bg,
       appBar: PreferredSize(
-        preferredSize: Size.fromHeight(68 + MediaQuery.of(context).padding.top),
-        child: KitchenTopBar(title: 'Tambahkan Menu Baru', onBack: _saving ? null : () => Navigator.pop(context)),
+        preferredSize: Size.fromHeight(OwnerStepperHeader.height + MediaQuery.of(context).padding.top),
+        child: OwnerStepperHeader(title: 'Tambahkan Menu Baru', activeStep: 1, label1: 'Info dasar', label2: 'Resep', onBack: _saving ? () {} : () => Navigator.pop(context)),
       ),
       body: SafeArea(
         child: Column(
@@ -319,42 +320,7 @@ class _TambahMenuResepPageState extends State<TambahMenuResepPage> {
   // =====================================================
   // KOMPONEN
   // =====================================================
-  Widget _buildStepper() {
-    Widget bar() => Expanded(
-      child: Container(
-        height: 5,
-        decoration: BoxDecoration(
-          color: _stepActive,
-          borderRadius: BorderRadius.circular(10),
-        ),
-      ),
-    );
-
-    return Column(
-      children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(
-              'Langkah 2 dari 2',
-              style: ks(13.5, c: KP.brown),
-            ),
-            Text(
-              'RINCIAN RESEP',
-              style: TextStyle(
-                fontSize: 11.5,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 0.4,
-                color: KP.brown,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        Row(children: [bar(), const SizedBox(width: 8), bar()]),
-      ],
-    );
-  }
+  Widget _buildStepper() => const SizedBox.shrink();
 
   Widget _buildSummaryCard() {
     final fallback = Container(
@@ -432,9 +398,10 @@ class _TambahMenuResepPageState extends State<TambahMenuResepPage> {
           child: Container(
             height: 54,
             decoration: BoxDecoration(
+              color: Colors.white,
               borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: _border),
             ),
+        foregroundDecoration: BoxDecoration(borderRadius: BorderRadius.circular(10), border: Border.all(color: _border)),
             clipBehavior: Clip.antiAlias,
             child: Row(
               children: [
@@ -477,6 +444,8 @@ class _TambahMenuResepPageState extends State<TambahMenuResepPage> {
                           onChanged: (_) => setState(() {}),
                           style: ks(15, w: FontWeight.w700, c: KP.brown),
                           decoration: InputDecoration(
+                            filled: true,
+                            fillColor: Colors.white,
                             hintText: '0',
                             hintStyle: ks(15, c: AppColors.fieldHint),
                             isDense: true,
@@ -512,6 +481,7 @@ class _TambahMenuResepPageState extends State<TambahMenuResepPage> {
               width: 60,
               height: 54,
               decoration: BoxDecoration(
+                color: Colors.white,
                 borderRadius: BorderRadius.circular(10),
                 border: Border.all(color: _border),
               ),
@@ -560,7 +530,7 @@ class _TambahMenuResepPageState extends State<TambahMenuResepPage> {
     return Container(
       padding: const EdgeInsets.fromLTRB(25, 14, 25, 20),
       decoration: const BoxDecoration(
-        color: Colors.white,
+        color: KP.bg,
         border: Border(top: BorderSide(color: AppColors.cardBorder)),
       ),
       child: Column(

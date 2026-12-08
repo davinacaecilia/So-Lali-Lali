@@ -10,6 +10,7 @@ import '../../purchasing/purchase/purchase_widgets.dart' show SheetDropdownField
 import '../../services/ingredient_service.dart';
 import '../../services/supplier_service.dart';
 import '../partials/colors.dart';
+import '../partials/owner_stepper.dart';
 import 'detail_supplier.dart';
 import 'popup_pilihbahan.dart';
 
@@ -245,6 +246,11 @@ class _TambahSupplier2PageState extends State<TambahSupplier2Page> {
 
   // ===== Indikator langkah =====
   Widget _buildProgress() {
+    return const SizedBox.shrink();
+  }
+
+  // ignore: unused_element
+  Widget _oldProgress() {
     Widget bar() => Container(
       height: 5,
       decoration: BoxDecoration(
@@ -300,7 +306,7 @@ class _TambahSupplier2PageState extends State<TambahSupplier2Page> {
           hint: 'Pilih termin pembayaran',
           height: 54,
           borderRadius: 10,
-          fillColor: KP.bg,
+          fillColor: Colors.white,
           borderColor: KP.brown,
           iconColor: KP.brown,
           iconSize: 24,
@@ -340,7 +346,7 @@ class _TambahSupplier2PageState extends State<TambahSupplier2Page> {
             Expanded(
               child: Container(
                 decoration: BoxDecoration(
-                  color: KP.bg,
+                  color: Colors.white,
                   borderRadius: BorderRadius.circular(8),
                   border: Border.all(color: KP.brown, width: 1),
                 ),
@@ -409,7 +415,7 @@ class _TambahSupplier2PageState extends State<TambahSupplier2Page> {
                 width: 60,
                 height: 56,
                 decoration: BoxDecoration(
-                  color: KP.bg,
+                  color: Colors.white,
                   borderRadius: BorderRadius.circular(8),
                   border: Border.all(color: KP.brown, width: 1),
                 ),
@@ -522,5 +528,10 @@ class _Header extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) =>
-      KitchenTopBar(title: 'Tambah Supplier Baru', onBack: onBack);
+      OwnerStepperHeader(
+          title: 'Tambah Supplier Baru',
+          activeStep: 1,
+          label1: 'Identitas',
+          label2: 'Lanjutan',
+          onBack: onBack);
 }

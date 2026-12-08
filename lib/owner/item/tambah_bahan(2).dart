@@ -10,6 +10,7 @@ import '../../constants/ingredient_options.dart';
 import '../../purchasing/purchase/purchase_widgets.dart' show SheetDropdownField;
 import '../../services/ingredient_service.dart';
 import '../partials/colors.dart';
+import '../partials/owner_stepper.dart';
 
 /// Langkah 2 dari 2: Pengaturan Stok.
 /// Data langkah 1 (nama, kategori, satuan) dikirim lewat constructor.
@@ -253,8 +254,11 @@ class _TambahBahanLangkah2PageState extends State<TambahBahanLangkah2Page> {
   // HEADER
   // ======================================================
   Widget _buildHeader(BuildContext context) {
-    return KitchenTopBar(
+    return OwnerStepperHeader(
       title: 'Tambahkan Bahan Baru',
+      activeStep: 1,
+      label1: 'Info dasar',
+      label2: 'Stok',
       onBack: () => Navigator.pop(context),
     );
   }
@@ -263,6 +267,11 @@ class _TambahBahanLangkah2PageState extends State<TambahBahanLangkah2Page> {
   // STEP INDICATOR (kedua bar terisi)
   // ======================================================
   Widget _buildStepIndicator() {
+    return const SizedBox.shrink();
+  }
+
+  // ignore: unused_element
+  Widget _oldStepIndicator() {
     Widget bar() => Expanded(
       child: Container(
         height: 5,
@@ -347,6 +356,8 @@ class _TambahBahanLangkah2PageState extends State<TambahBahanLangkah2Page> {
         inputFormatters: formatters,
         style: ks(16, w: FontWeight.w500, c: KP.ink),
         decoration: InputDecoration(
+          filled: true,
+          fillColor: Colors.white,
           hintText: hint,
           hintStyle: ks(16, c: _hintColor),
           prefixIcon: prefix == null
@@ -416,7 +427,7 @@ class _TambahBahanLangkah2PageState extends State<TambahBahanLangkah2Page> {
         sheetTitle: 'Pilih Satuan Durasi',
         height: 56,
         borderRadius: 10,
-        fillColor: KP.bg,
+        fillColor: Colors.white,
         borderColor: KP.brown,
         iconColor: KP.brown,
         iconSize: 20,
