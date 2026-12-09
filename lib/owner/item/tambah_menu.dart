@@ -7,8 +7,9 @@ import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../constants/menu_options.dart';
-import '../../purchasing/purchase/purchase_widgets.dart' show SheetDropdownField;
+import '../../purchasing/purchase/purchase_widgets.dart' show SheetDropdownField, slideFromRightRoute;
 import '../partials/colors.dart';
+import '../partials/owner_stepper.dart';
 import 'tambah_menu(2).dart';
 
 /// Data dari langkah 1 (Informasi Dasar), dikirim ke langkah 2.
@@ -180,7 +181,7 @@ class _TambahMenuBaruPageState extends State<TambahMenuBaruPage> {
     // Langkah 2 menyimpan menu ke Firestore, lalu mengembalikan true.
     final hasil = await Navigator.push<bool>(
       context,
-      MaterialPageRoute(builder: (_) => TambahMenuResepPage(dasar: data)),
+      slideFromRightRoute(TambahMenuResepPage(dasar: data)),
     );
 
     // Menu tersimpan -> tutup langkah 1, kembali ke daftar menu.
@@ -193,10 +194,10 @@ class _TambahMenuBaruPageState extends State<TambahMenuBaruPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: KP.bg,
       appBar: PreferredSize(
-        preferredSize: Size.fromHeight(68 + MediaQuery.of(context).padding.top),
-        child: KitchenTopBar(title: 'Tambahkan Menu Baru', onBack: () => Navigator.pop(context)),
+        preferredSize: Size.fromHeight(OwnerStepperHeader.height + MediaQuery.of(context).padding.top),
+        child: OwnerStepperHeader(title: 'Tambahkan Menu Baru', activeStep: 0, label1: 'Info dasar', label2: 'Resep', onBack: () => Navigator.pop(context)),
       ),
       body: SafeArea(
         child: Column(
@@ -210,7 +211,6 @@ class _TambahMenuBaruPageState extends State<TambahMenuBaruPage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     _buildStepper(),
-                    const SizedBox(height: 28),
 
                     // ----- Nama Menu -----
                     _buildLabel('Nama Menu', required: true),
@@ -294,42 +294,7 @@ class _TambahMenuBaruPageState extends State<TambahMenuBaruPage> {
   // =====================================================
   // KOMPONEN
   // =====================================================
-  Widget _buildStepper() {
-    Widget bar(Color c) => Expanded(
-      child: Container(
-        height: 5,
-        decoration: BoxDecoration(
-          color: c,
-          borderRadius: BorderRadius.circular(10),
-        ),
-      ),
-    );
-
-    return Column(
-      children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(
-              'Langkah 1 dari 2',
-              style: ks(13.5, c: KP.brown),
-            ),
-            Text(
-              'INFORMASI DASAR',
-              style: TextStyle(
-                fontSize: 11.5,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 0.4,
-                color: KP.brown,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        Row(children: [bar(_stepActive), const SizedBox(width: 8), bar(_stepIdle)]),
-      ],
-    );
-  }
+  Widget _buildStepper() => const SizedBox.shrink();
 
   Widget _buildLabel(
       String text, {
@@ -375,6 +340,8 @@ class _TambahMenuBaruPageState extends State<TambahMenuBaruPage> {
         onChanged: (_) => setState(() {}),
         style: ks(15, c: KP.ink),
         decoration: InputDecoration(
+          filled: true,
+          fillColor: Colors.white,
           hintText: hint,
           hintStyle: ks(15, c: AppColors.fieldHint),
           contentPadding: const EdgeInsets.symmetric(horizontal: 16),
@@ -396,7 +363,7 @@ class _TambahMenuBaruPageState extends State<TambahMenuBaruPage> {
       hint: 'Pilih kategori',
       height: 54,
       borderRadius: 10,
-      fillColor: Colors.transparent,
+      fillColor: Colors.white,
       borderColor: _border,
       iconColor: _border,
       textStyle: ks(15, c: KP.ink),
@@ -409,9 +376,10 @@ class _TambahMenuBaruPageState extends State<TambahMenuBaruPage> {
     return Container(
       height: 54,
       decoration: BoxDecoration(
+        color: Colors.white,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: _border),
       ),
+        foregroundDecoration: BoxDecoration(borderRadius: BorderRadius.circular(10), border: Border.all(color: _border)),
       clipBehavior: Clip.antiAlias,
       child: Row(
         children: [
@@ -432,6 +400,8 @@ class _TambahMenuBaruPageState extends State<TambahMenuBaruPage> {
               onChanged: (_) => setState(() {}),
               style: ks(15, c: KP.ink),
               decoration: InputDecoration(
+                filled: true,
+                fillColor: Colors.white,
                 hintText: '0',
                 hintStyle: ks(15, c: AppColors.fieldHint),
                 contentPadding: EdgeInsets.symmetric(horizontal: 16),
@@ -451,9 +421,10 @@ class _TambahMenuBaruPageState extends State<TambahMenuBaruPage> {
         height: 155,
         width: double.infinity,
         decoration: BoxDecoration(
+          color: Colors.white,
           borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: _border),
         ),
+        foregroundDecoration: BoxDecoration(borderRadius: BorderRadius.circular(10), border: Border.all(color: _border)),
         clipBehavior: Clip.antiAlias,
         child: _foto != null
             ? Stack(

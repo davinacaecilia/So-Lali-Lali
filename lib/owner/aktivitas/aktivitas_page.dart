@@ -14,10 +14,12 @@ import '../../models/transaction_data.dart';
 import '../../models/waste_data.dart';
 import '../../services/opname_service.dart';
 import '../../services/po_service.dart';
+import '../../services/receipt_service.dart';
 import '../../services/transaction_history_service.dart';
 import '../../services/waste_service.dart';
 import 'aktivitas_common.dart';
 import 'detail_aktivitas.dart';
+import 'detail_riwayat_terima.dart';
 import 'detail_terima_waste.dart';
 import 'riwayat_persetujuan.dart';
 
@@ -62,12 +64,6 @@ List<AkItem> _data(int t) {
         AkItem('TRX-241129-002', '29 Nov 2026, 19:41', '', AkStatus.dibatalkan, r1: 'Rp 90.000', r2: '10 Item'),
         AkItem('TRX-241129-002', '29 Nov 2026, 19:41', '', AkStatus.diproses, r1: 'Rp 90.000', r2: '10 Item'),
       ];
-    case 4:
-      return const [
-        AkItem('PO-0016', 'PT Abdi Jaya', '1 item · Rp 90.000', AkStatus.selesai, r1: 'Diterima', r2: '14 November 2026'),
-        AkItem('PO-0016', 'PT Abdi Jaya', '1 item · Rp 90.000', AkStatus.sebagian,
-            r1: '1 dari 2 item', r2: 'sudah diterima lengkap'),
-      ];
     default:
       return const [
         AkItem('Tepung Terigu', '29 Nov 2026, 19:41', '', AkStatus.tumpah, r2: '16 kg'),
@@ -107,7 +103,7 @@ class _AktivitasPageState extends State<AktivitasPage> {
       builder: (context, wasteSnap) => StreamBuilder<List<TransactionData>>(
         stream: TransactionHistoryService.instance.watchAll(),
         builder: (context, trxSnap) => ListenableBuilder(
-          listenable: Listenable.merge([KitchenStore.instance, PoService.instance]),
+          listenable: Listenable.merge([KitchenStore.instance, PoService.instance, ReceiptService.instance]),
           builder: (context, _) => _body(
             context,
             opSnap.data ?? const <OpnameSession>[],
@@ -135,14 +131,27 @@ class _AktivitasPageState extends State<AktivitasPage> {
     final pendingPo = semuaPo.where((o) => o.status == PoStatus.menunggu).toList();
     final riwayatPo = semuaPo.where((o) => o.status != PoStatus.menunggu).toList();
 
+    // Terima: PO yang sudah ada penerimaan (sebagian) atau sudah ditutup (selesai), terbaru di atas.
+    final rc = ReceiptService.instance;
+    DateTime terakhir(PurchaseOrder o) {
+      final r = rc.of(o.code);
+      return r.isEmpty ? o.createdAt : r.last.createdAt;
+    }
+    final riwayatTerima = semuaPo
+        .where((o) =>
+    o.status == PoStatus.diterima ||
+        (o.status == PoStatus.diproses && rc.of(o.code).isNotEmpty))
+        .toList()
+      ..sort((a, b) => terakhir(b).compareTo(terakhir(a)));
+
     final pendingOp = opnames.where((s) => s.status == OpnameStatus.menunggu).toList();
     final riwayatOp = opnames
         .where((s) =>
-            s.status != OpnameStatus.menunggu &&
-            !(s.status == OpnameStatus.draft &&
-                (s.note == null || s.note!.isEmpty)) &&
-            ((s.startDate.year == _opYear && s.startDate.month == _opMonth) ||
-                (s.endDate.year == _opYear && s.endDate.month == _opMonth)))
+    s.status != OpnameStatus.menunggu &&
+        !(s.status == OpnameStatus.draft &&
+            (s.note == null || s.note!.isEmpty)) &&
+        ((s.startDate.year == _opYear && s.startDate.month == _opMonth) ||
+            (s.endDate.year == _opYear && s.endDate.month == _opMonth)))
         .toList();
 
     var list = _t == 0
@@ -153,6 +162,8 @@ class _AktivitasPageState extends State<AktivitasPage> {
         ? riwayatOp.map(akDariOpnameSession).toList()
         : _t == 3
         ? trxs.map(akDariTransaksi).toList()
+        : _t == 4
+        ? riwayatTerima.map((o) => akDariTerima(o, rc.of(o.code))).toList()
         : _t == 5
         ? wastes.map(akDariWaste).toList()
         : _data(_t);
@@ -334,18 +345,18 @@ class _Drop extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SheetDropdownField<String>(
-        value: value,
-        items: items,
-        labelOf: (i) => i,
-        sheetTitle: sheetTitle,
-        height: 52,
-        borderRadius: 14,
-        borderColor: KP.line,
-        iconColor: KP.brown,
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        textStyle: ak(14.5, FontWeight.w500, KP.ink),
-        onChanged: onChanged,
-      );
+    value: value,
+    items: items,
+    labelOf: (i) => i,
+    sheetTitle: sheetTitle,
+    height: 52,
+    borderRadius: 14,
+    borderColor: KP.line,
+    iconColor: KP.brown,
+    padding: const EdgeInsets.symmetric(horizontal: 16),
+    textStyle: ak(14.5, FontWeight.w500, KP.ink),
+    onChanged: onChanged,
+  );
 }
 
 void _bukaDetail(BuildContext c, int t, AkItem it) {
@@ -367,7 +378,7 @@ void _bukaDetail(BuildContext c, int t, AkItem it) {
       p = DetailTransaksiPage(trx: it.ref as TransactionData);
       break;
     case 4:
-      p = DetailTerimaOwnerPage(sebagian: it.status == AkStatus.sebagian);
+      p = DetailRiwayatTerimaPage(poCode: (it.ref as PurchaseOrder).code);
       break;
     default:
       p = InformasiWastePage(

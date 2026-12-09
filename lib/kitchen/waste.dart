@@ -155,7 +155,7 @@ class _WastePageState extends State<WastePage> {
               child: KFab(
                 onTap: () => Navigator.push(
                   context,
-                  MaterialPageRoute(builder: (_) => const TambahWastePage()),
+                  slideRoute(builder: (_) => const TambahWastePage()),
                 ),
               ),
             ),
@@ -181,7 +181,7 @@ class _WasteRow extends StatelessWidget {
           borderRadius: BorderRadius.circular(18),
           onTap: () => Navigator.push(
             context,
-            MaterialPageRoute(builder: (_) => InformasiWastePage(waste: waste)),
+            slideRoute(builder: (_) => InformasiWastePage(waste: waste)),
           ),
           child: Container(
             padding: const EdgeInsets.all(12),

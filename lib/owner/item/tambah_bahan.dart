@@ -8,6 +8,7 @@ import 'package:image_picker/image_picker.dart';
 import '../../constants/ingredient_options.dart';
 import '../../purchasing/purchase/purchase_widgets.dart' show SheetDropdownField;
 import '../partials/colors.dart';
+import '../partials/owner_stepper.dart';
 import 'pilih_satuan.dart';
 import 'tambah_bahan(2).dart';
 
@@ -243,8 +244,11 @@ class _TambahBahanBaruPageState extends State<TambahBahanBaruPage> {
   // HEADER
   // ======================================================
   Widget _buildHeader(BuildContext context) {
-    return KitchenTopBar(
+    return OwnerStepperHeader(
       title: 'Tambahkan Bahan Baru',
+      activeStep: 0,
+      label1: 'Info dasar',
+      label2: 'Stok',
       onBack: () => Navigator.pop(context),
     );
   }
@@ -253,6 +257,11 @@ class _TambahBahanBaruPageState extends State<TambahBahanBaruPage> {
   // STEP INDICATOR
   // ======================================================
   Widget _buildStepIndicator() {
+    return const SizedBox.shrink();
+  }
+
+  // ignore: unused_element
+  Widget _oldStepIndicator() {
     return Column(
       children: [
         Row(
@@ -334,6 +343,8 @@ class _TambahBahanBaruPageState extends State<TambahBahanBaruPage> {
         controller: controller,
         style: ks(14, c: KP.ink),
         decoration: InputDecoration(
+          filled: true,
+          fillColor: Colors.white,
           hintText: hint,
           hintStyle: ks(14, c: _hintColor),
           contentPadding: const EdgeInsets.symmetric(
@@ -372,7 +383,7 @@ class _TambahBahanBaruPageState extends State<TambahBahanBaruPage> {
       hint: hint,
       height: 56,
       borderRadius: 10,
-      fillColor: KP.bg,
+      fillColor: Colors.white,
       borderColor: KP.brown,
       iconColor: KP.brown,
       iconSize: 24,
@@ -392,7 +403,7 @@ class _TambahBahanBaruPageState extends State<TambahBahanBaruPage> {
         height: 56,
         padding: const EdgeInsets.symmetric(horizontal: 16),
         decoration: BoxDecoration(
-          color: KP.bg,
+          color: Colors.white,
           borderRadius: BorderRadius.circular(10),
           border: Border.all(color: KP.brown, width: 1),
         ),
@@ -426,10 +437,10 @@ class _TambahBahanBaruPageState extends State<TambahBahanBaruPage> {
         height: 156,
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
-          color: KP.bg,
+          color: Colors.white,
           borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: KP.brown, width: 1),
         ),
+        foregroundDecoration: BoxDecoration(borderRadius: BorderRadius.circular(10), border: Border.all(color: KP.brown, width: 1)),
         child: _foto == null ? _buildFotoKosong() : _buildFotoPratinjau(),
       ),
     );

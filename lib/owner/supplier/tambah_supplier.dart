@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../partials/colors.dart';
+import '../partials/owner_stepper.dart';
 import 'tambah_supplier(2).dart';
 
 /// Langkah 1 dari 2: Identitas Perusahaan.
@@ -145,7 +146,7 @@ class _TambahSupplierPageState extends State<TambahSupplierPage> {
                   ks(14.5, c: AppColors.mutedText),
               errorText: errorText,
               filled: true,
-              fillColor: KP.bg,
+              fillColor: Colors.white,
               contentPadding:
                   const EdgeInsets.symmetric(horizontal: 16, vertical: 17),
               enabledBorder: _border(),
@@ -160,6 +161,11 @@ class _TambahSupplierPageState extends State<TambahSupplierPage> {
   }
 
   Widget _buildProgress() {
+    return const SizedBox.shrink();
+  }
+
+  // ignore: unused_element
+  Widget _oldProgress() {
     Widget bar(bool aktif) => Container(
           height: 5,
           decoration: BoxDecoration(
@@ -210,11 +216,11 @@ class _TambahSupplierPageState extends State<TambahSupplierPage> {
             height: 56,
             clipBehavior: Clip.antiAlias,
             decoration: BoxDecoration(
-              color: KP.bg,
+              color: Colors.white,
               borderRadius: BorderRadius.circular(10),
-              border: Border.all(
-                  color: err != null ? AppColors.red : KP.brown),
             ),
+        foregroundDecoration: BoxDecoration(borderRadius: BorderRadius.circular(10), border: Border.all(
+                  color: err != null ? AppColors.red : KP.brown)),
             child: Row(
               children: [
                 Container(
@@ -382,5 +388,10 @@ class _Header extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) =>
-      KitchenTopBar(title: 'Tambah Supplier Baru', onBack: onBack);
+      OwnerStepperHeader(
+          title: 'Tambah Supplier Baru',
+          activeStep: 0,
+          label1: 'Identitas',
+          label2: 'Lanjutan',
+          onBack: onBack);
 }

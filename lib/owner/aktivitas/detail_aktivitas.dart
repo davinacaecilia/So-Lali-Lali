@@ -12,6 +12,7 @@ import '../../services/opname_service.dart';
 import '../../services/transaction_history_service.dart';
 import '../partials/colors.dart';
 import 'aktivitas_common.dart';
+import 'detail_riwayat_terima.dart';
 import 'detail_terima_waste.dart';
 
 // ============================ KOMPONEN BERSAMA ============================
@@ -184,7 +185,7 @@ class DetailPoPage extends StatelessWidget {
       bottom: [
         if (diterima)
           AkButton('Lihat Detail Terima', () => Navigator.push(context,
-              MaterialPageRoute(builder: (_) => const DetailTerimaOwnerPage(sebagian: false)))),
+              MaterialPageRoute(builder: (_) => DetailRiwayatTerimaPage(poCode: kode)))),
         if (s == AkStatus.menunggu) ...[
           AkButton('Setujui Purchase Order', () async {
             final ok = await akSetuju(context,
@@ -427,7 +428,7 @@ class _DetailOpnamePageState extends State<DetailOpnamePage> {
                       prefix: 'Tolak Hasil ',
                       highlight: nama,
                       sub:
-                          'Stok bahan tidak akan diubah dan hasil opname ditandai ditolak',
+                      'Stok bahan tidak akan diubah dan hasil opname ditandai ditolak',
                       done: 'Hasil opname ditolak',
                       kirim: (alasan) => OpnameService.instance
                           .rejectOpname(session.id, note: alasan),

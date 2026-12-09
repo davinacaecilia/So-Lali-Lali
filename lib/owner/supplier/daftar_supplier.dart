@@ -1,10 +1,10 @@
+import '../../purchasing/purchase/purchase_widgets.dart' show slideFromRightRoute;
 import '../../kitchen/kitchen_chrome.dart' show KP, KT, KitchenTopBar, KitchenFilterButton, kCardDecoration;
 import '../../kasir/kasir_theme.dart' show ks;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import '../../constants/ingredient_options.dart' show categoryByKey;
 import '../../constants/supplier_options.dart';
 import '../../models/supplier_data.dart';
 import 'tambah_supplier.dart';
@@ -67,7 +67,7 @@ class _DaftarSupplierPageState extends State<DaftarSupplierPage> {
   Future<void> _tambahSupplier() async {
     await Navigator.push(
       context,
-      MaterialPageRoute(builder: (_) => const TambahSupplierPage()),
+      slideFromRightRoute(const TambahSupplierPage()),
     );
     // Daftar diperbarui otomatis oleh stream Firestore.
   }
@@ -75,9 +75,7 @@ class _DaftarSupplierPageState extends State<DaftarSupplierPage> {
   void _bukaDetail(SupplierData s) {
     Navigator.push(
       context,
-      MaterialPageRoute(
-        builder: (_) => DetailSupplierPage(supplierId: s.id),
-      ),
+      slideFromRightRoute(DetailSupplierPage(supplierId: s.id)),
     );
   }
 
@@ -202,9 +200,6 @@ class _SupplierTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final kategori =
-    supplier.categoryKeys.map((k) => categoryByKey(k).label).toList();
-
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(18),
@@ -236,25 +231,6 @@ class _SupplierTile extends StatelessWidget {
                   const SizedBox(height: 2),
                   Text('PIC: ${supplier.pic} · ${supplier.phone}',
                       style: ks(13.5, c: AppColors.neutralText)),
-                  if (kategori.isNotEmpty) ...[
-                    const SizedBox(height: 6),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 4,
-                      children: kategori
-                          .map((k) => Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 10, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: AppColors.chipBg,
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Text(k,
-                            style: ks(11.5, w: FontWeight.w600, c: AppColors.deepBrown)),
-                      ))
-                          .toList(),
-                    ),
-                  ],
                 ],
               ),
             ),

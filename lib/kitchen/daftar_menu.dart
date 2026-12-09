@@ -133,7 +133,7 @@ class _DaftarMenuKitchenPageState extends State<DaftarMenuKitchenPage> {
         menu: menus[i],
         onTap: () => Navigator.push(
           context,
-          MaterialPageRoute(
+          slideRoute(
               builder: (_) => InformasiMenuKitchenPage(menu: menus[i])),
         ),
       ),

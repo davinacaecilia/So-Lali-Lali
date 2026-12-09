@@ -62,6 +62,7 @@ class DetailRequestPage extends StatelessWidget {
 
   Widget _body(BuildContext context) {
     final r = request;
+
     return Scaffold(
       backgroundColor: KP.bg,
       body: Column(

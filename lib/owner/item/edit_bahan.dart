@@ -522,8 +522,8 @@ class _EditInformasiBahanPageState extends State<EditInformasiBahanPage> {
         width: double.infinity,
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: _C.uploadBorder, width: 1),
         ),
+        foregroundDecoration: BoxDecoration(borderRadius: BorderRadius.circular(8), border: Border.all(color: _C.uploadBorder, width: 1)),
         clipBehavior: Clip.antiAlias,
         child: Stack(
           fit: StackFit.expand,
@@ -588,6 +588,8 @@ class _EditInformasiBahanPageState extends State<EditInformasiBahanPage> {
 
   InputDecoration _dec({String? hint}) {
     return InputDecoration(
+      filled: true,
+      fillColor: Colors.white,
       hintText: hint,
       hintStyle: ks(14, c: _C.hint),
       errorStyle: ks(11),
