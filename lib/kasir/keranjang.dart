@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../kitchen/kitchen_chrome.dart' show KP, KT, kCardDecoration;
+import '../kitchen/kitchen_chrome.dart' show KP, KT;
 import 'konfirmasi.dart';
 import 'kasir_model.dart';
 import 'kasir_theme.dart';
@@ -190,43 +190,38 @@ class _CartRow extends StatelessWidget {
     }
 
     return Padding(
-      padding: EdgeInsets.fromLTRB(
-        compact ? 12 : 20,
-        0,
-        compact ? 12 : 20,
-        compact ? 8 : 10,
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(18),
-        child: Dismissible(
-          key: ObjectKey(item),
-          direction: DismissDirection.endToStart,
-          confirmDismiss: (_) => showHapusDialog(context, menu.nama),
-          onDismissed: (_) => store.removeFromCart(item),
-          background: Container(
-            color: KColors.danger,
-            alignment: Alignment.centerRight,
-            padding: const EdgeInsets.only(right: 24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(
-                  Icons.delete_outline_rounded,
-                  color: Colors.white,
-                  size: 26,
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  'Hapus',
-                  style: ks(KT.caption, w: FontWeight.w700, c: Colors.white),
-                ),
-              ],
-            ),
+      padding: EdgeInsets.symmetric(horizontal: compact ? 12 : 20),
+      child: Dismissible(
+        key: ObjectKey(item),
+        direction: DismissDirection.endToStart,
+        confirmDismiss: (_) => showHapusDialog(context, menu.nama),
+        onDismissed: (_) => store.removeFromCart(item),
+        background: Container(
+          color: KColors.danger,
+          alignment: Alignment.centerRight,
+          padding: const EdgeInsets.only(right: 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(
+                Icons.delete_outline_rounded,
+                color: Colors.white,
+                size: 26,
+              ),
+              const SizedBox(height: 2),
+              Text(
+                'Hapus',
+                style: ks(KT.caption, w: FontWeight.w700, c: Colors.white),
+              ),
+            ],
           ),
-          child: Container(
-            padding: EdgeInsets.all(compact ? 10 : 14),
-            decoration: kCardDecoration(),
-            child: Row(
+        ),
+        child: Container(
+          padding: EdgeInsets.symmetric(vertical: compact ? 10 : 14),
+          decoration: const BoxDecoration(
+            border: Border(bottom: BorderSide(color: KP.line)),
+          ),
+          child: Row(
               children: [
                 KImage(
                   menu.gambar,
@@ -284,7 +279,6 @@ class _CartRow extends StatelessWidget {
             ),
           ),
         ),
-      ),
-    );
+      );
   }
 }

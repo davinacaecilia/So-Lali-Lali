@@ -7,6 +7,7 @@ import '../../kasir/kasir_widgets.dart' show KImage;
 import '../../kitchen/kitchen_chrome.dart'
     show KP, KT, KitchenFilterButton, KitchenSearchField, kCardDecoration;
 import '../../kitchen/kitchen_inventory.dart';
+import '../../kitchen/kitchen_widgets.dart' show BahanIcon;
 import '../../models/ingredient.dart' show Ingredient;
 import '../../widgets/opname_photo.dart' show showOpnamePhotoPreview;
 import '../partials/colors.dart';
@@ -243,17 +244,12 @@ class _StokRow extends StatelessWidget {
                           height: 56,
                           radius: 14,
                         )
-                      : Container(
+                      : SizedBox(
                           width: 56,
                           height: 56,
-                          decoration: BoxDecoration(
-                            color: KP.cream,
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                          child: const Icon(
-                            Icons.inventory_2_outlined,
-                            color: KP.brown,
-                            size: 26,
+                          child: BahanIcon(
+                            ikonKategoriBahan(bahan.categoryKey),
+                            size: 28,
                           ),
                         ),
                 ),

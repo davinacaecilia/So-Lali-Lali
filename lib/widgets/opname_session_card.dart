@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../kitchen/kitchen_chrome.dart' show KP, kCardDecoration;
 import '../models/opname_data.dart';
 
 /// Kartu sesi opname mingguan yang seragam untuk Kitchen dan Purchasing.
@@ -29,28 +30,32 @@ class OpnameSessionCard extends StatelessWidget {
     final IconData statusIcon = done
         ? Icons.check_rounded
         : (rejected ? Icons.close_rounded : Icons.access_time_rounded);
+    final String statusLabel = done
+        ? 'Selesai'
+        : (rejected
+            ? 'Ditolak'
+            : (draft
+                ? (session.countedCount == 0
+                    ? 'Belum Diisi'
+                    : '${session.countedCount}/${session.totalCount}')
+                : 'Menunggu'));
+
+    final double progress = session.totalCount <= 0
+        ? 0.0
+        : (session.countedCount / session.totalCount).clamp(0.0, 1.0);
 
     return Material(
       color: Colors.white,
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(18),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(18),
         child: Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: const Color(0xFFEAE2D6)),
-            boxShadow: const [
-              BoxShadow(
-                color: Color(0x08000000),
-                blurRadius: 8,
-                offset: Offset(0, 2),
-              ),
-            ],
-          ),
+          padding: const EdgeInsets.all(16),
+          decoration: kCardDecoration(),
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
                 children: [
@@ -58,12 +63,14 @@ class OpnameSessionCard extends StatelessWidget {
                     width: 44,
                     height: 44,
                     decoration: BoxDecoration(
-                      color: draft ? const Color(0xFFFCEFD9) : bg,
-                      shape: BoxShape.circle,
+                      color: draft && !rejected ? KP.cream : bg,
+                      borderRadius: BorderRadius.circular(12),
                     ),
                     child: Icon(
-                      draft ? Icons.assignment_outlined : statusIcon,
-                      color: draft ? const Color(0xFF7A4B1E) : fg,
+                      draft && !rejected
+                          ? Icons.assignment_outlined
+                          : statusIcon,
+                      color: draft && !rejected ? KP.brown : fg,
                       size: 22,
                     ),
                   ),
@@ -77,10 +84,10 @@ class OpnameSessionCard extends StatelessWidget {
                           style: const TextStyle(
                             fontSize: 15.5,
                             fontWeight: FontWeight.w700,
-                            color: Color(0xFF3E2723),
+                            color: KP.ink,
                           ),
                         ),
-                        const SizedBox(height: 2),
+                        const SizedBox(height: 3),
                         Text(
                           draft
                               ? '${session.countedCount}/${session.totalCount} bahan terisi'
@@ -88,69 +95,82 @@ class OpnameSessionCard extends StatelessWidget {
                                   '${session.sesuaiCount} sesuai, ${session.selisihCount} selisih',
                           style: const TextStyle(
                             fontSize: 12.5,
-                            color: Color(0xFF7A6855),
+                            color: KP.inkSoft,
                           ),
                         ),
-                        if (!draft) ...[
-                          const SizedBox(height: 2),
-                          Text(
-                            'Dicatat oleh ${session.createdByName}'
-                            '${session.submittedTimeLabel.isNotEmpty ? ' · ${session.submittedTimeLabel}' : ''}',
-                            style: const TextStyle(
-                              fontSize: 11.5,
-                              color: Color(0xFF9C8B7A),
-                            ),
-                          ),
-                        ],
                       ],
                     ),
                   ),
-                  if (draft) ...[
-                    const SizedBox(width: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 9, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFFEF3C7),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text(
-                        session.countedCount == 0
-                            ? 'Belum Diisi'
-                            : '${session.countedCount}/${session.totalCount}',
-                        style: const TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                          color: Color(0xFFB45309),
-                        ),
+                  const SizedBox(width: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: bg,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      statusLabel,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        color: fg,
                       ),
                     ),
-                  ],
+                  ),
                   const SizedBox(width: 4),
                   const Icon(
                     Icons.chevron_right_rounded,
                     size: 20,
-                    color: Color(0xFFA69888),
+                    color: KP.inkSoft,
                   ),
                 ],
               ),
+              if (draft) ...[
+                const SizedBox(height: 12),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(4),
+                  child: LinearProgressIndicator(
+                    value: progress,
+                    minHeight: 5,
+                    backgroundColor: KP.cream,
+                    valueColor: AlwaysStoppedAnimation(
+                      rejected ? const Color(0xFFC62828) : KP.orange,
+                    ),
+                  ),
+                ),
+              ],
               if (session.statusNote != null) ...[
                 const SizedBox(height: 10),
                 Container(
                   width: double.infinity,
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
                   decoration: BoxDecoration(
                     color: bg,
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(10),
                   ),
-                  child: Text(
-                    session.statusNote!,
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w600,
-                      color: fg,
-                    ),
+                  child: Row(
+                    children: [
+                      if (rejected) ...[
+                        Icon(Icons.close_rounded, size: 16, color: fg),
+                        const SizedBox(width: 6),
+                      ],
+                      Expanded(
+                        child: Text(
+                          session.statusNote!,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: fg,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],

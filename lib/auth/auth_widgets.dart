@@ -57,25 +57,36 @@ class AuthLogoHeader extends StatelessWidget {
   final String title;
   final String subtitle;
   final double logoWidth;
+  final Key? logoKey;
+  final bool hideLogo;
+  final Animation<double>? textAnimation;
 
   const AuthLogoHeader({
     super.key,
     required this.title,
     required this.subtitle,
     this.logoWidth = 142,
+    this.logoKey,
+    this.hideLogo = false,
+    this.textAnimation,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Column(
+    final logo = Opacity(
+      key: logoKey,
+      opacity: hideLogo ? 0.0 : 1.0,
+      child: Image.asset(
+        'assets/images/logo.png',
+        width: logoWidth,
+        height: logoWidth * 0.72,
+        fit: BoxFit.contain,
+      ),
+    );
+
+    final textBlock = Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Image.asset(
-          'assets/images/logo.png',
-          width: logoWidth,
-          height: logoWidth * 0.72,
-          fit: BoxFit.contain,
-        ),
         const SizedBox(height: 4),
         Text(
           title,
@@ -99,6 +110,27 @@ class AuthLogoHeader extends StatelessWidget {
             ),
           ),
         ),
+      ],
+    );
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        logo,
+        if (textAnimation != null)
+          AnimatedBuilder(
+            animation: textAnimation!,
+            builder: (context, child) => Opacity(
+              opacity: textAnimation!.value.clamp(0.0, 1.0),
+              child: Transform.translate(
+                offset: Offset(0, 14 * (1 - textAnimation!.value)),
+                child: child,
+              ),
+            ),
+            child: textBlock,
+          )
+        else
+          textBlock,
       ],
     );
   }

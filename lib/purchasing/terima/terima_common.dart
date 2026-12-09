@@ -228,12 +228,24 @@ class TItemTile extends StatelessWidget {
         child: const Icon(Icons.inventory_2, color: AppColors.iconBrown, size: 22),
       ),
       const SizedBox(width: 12),
-      Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(name, style: ts(14, FontWeight.w600, AppColors.brownDark, h: 1.3)),
-          Text(sub, style: ts(11, FontWeight.w400, AppColors.subText)),
-        ],
+      Expanded(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              name,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: ts(14, FontWeight.w600, AppColors.brownDark, h: 1.3),
+            ),
+            Text(
+              sub,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: ts(11, FontWeight.w400, AppColors.subText),
+            ),
+          ],
+        ),
       ),
     ],
   );

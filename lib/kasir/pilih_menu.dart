@@ -235,9 +235,23 @@ class _PilihMenuPageState extends State<PilihMenuPage> {
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 18, 20, 12),
-            child: KSearchField(
-              hint: 'Cari nama menu',
-              onChanged: (v) => setState(() => _query = v),
+            child: Row(
+              children: [
+                Expanded(
+                  child: KSearchField(
+                    hint: 'Cari nama menu',
+                    onChanged: (v) => setState(() => _query = v),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                KFilterButton(
+                  active: _filter.aktif,
+                  onTap: () async {
+                    final res = await showFilterMenuSheet(context, _filter);
+                    if (res != null) setState(() => _filter = res);
+                  },
+                ),
+              ],
             ),
           ),
           SizedBox(
@@ -401,36 +415,37 @@ class _PosMenuCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final dim = !menu.tersedia;
-    return Material(
-      color: inCartQty > 0 ? KP.cream : Colors.white,
-      borderRadius: BorderRadius.circular(18),
-      child: InkWell(
+    return Container(
+      decoration: BoxDecoration(
+        color: inCartQty > 0 ? KP.cream : Colors.white,
         borderRadius: BorderRadius.circular(18),
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.all(8),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-              color: inCartQty > 0 ? KP.orange : KP.line,
-              width: inCartQty > 0 ? 1.5 : 1,
-            ),
-            boxShadow: kCardDecoration().boxShadow,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Stack(
-                children: [
-                  Opacity(
-                    opacity: dim ? 0.45 : 1,
-                    child: KImage(
+        border: Border.all(
+          color: inCartQty > 0 ? KP.orange : KP.line,
+          width: inCartQty > 0 ? 1.5 : 1,
+        ),
+        boxShadow: kCardDecoration().boxShadow,
+      ),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(18),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(18),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(8),
+            child: Opacity(
+              opacity: dim ? 0.40 : 1,
+              child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Stack(
+                  children: [
+                    KImage(
                       menu.gambar,
                       width: double.infinity,
                       height: 76,
                       radius: 10,
                     ),
-                  ),
                   if (inCartQty > 0)
                     Positioned(
                       right: 5,
@@ -523,6 +538,8 @@ class _PosMenuCard extends StatelessWidget {
                 ],
               ),
             ],
+            ),
+            ),
           ),
         ),
       ),

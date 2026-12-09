@@ -27,27 +27,6 @@ class _OpnamePageState extends State<OpnamePage> {
     OpnameService.instance.ensureCurrentWeekSession().catchError((_) => null);
   }
 
-  Future<void> _pilihTahun() async {
-    final now = DateTime.now();
-    final res = await pilihDariList<int>(
-      context,
-      judul: 'Pilih Tahun',
-      items: [for (var y = now.year; y >= now.year - 2; y--) y],
-      labelOf: (y) => '$y',
-    );
-    if (res != null) setState(() => _tahun = res);
-  }
-
-  Future<void> _pilihBulan() async {
-    final res = await pilihDariList<int>(
-      context,
-      judul: 'Pilih Bulan',
-      items: [for (var m = 1; m <= 12; m++) m],
-      labelOf: (m) => namaBulan[m - 1],
-    );
-    if (res != null) setState(() => _bulan = res);
-  }
-
   void _bukaSesi(model.OpnameSession session) {
     final Widget page = session.status == model.OpnameStatus.draft
         ? InputOpnamePage(sessionId: session.id)
@@ -58,6 +37,8 @@ class _OpnamePageState extends State<OpnamePage> {
   @override
   Widget build(BuildContext context) {
     final bawah = KitchenBottomNav.clearance(context);
+    final nowYear = DateTime.now().year;
+    final years = [for (var y = nowYear; y >= nowYear - 2; y--) y];
     return Column(
       children: [
         Padding(
@@ -65,18 +46,34 @@ class _OpnamePageState extends State<OpnamePage> {
           child: Row(
             children: [
               Expanded(
-                child: KDropdownField(
-                  text: '$_tahun',
+                child: SheetDropdownField<int>(
+                  value: _tahun,
+                  items: years,
+                  labelOf: (y) => '$y',
+                  sheetTitle: 'Pilih Tahun',
                   height: 48,
-                  onTap: _pilihTahun,
+                  borderRadius: 14,
+                  borderColor: KP.line,
+                  iconColor: KP.navy,
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  textStyle: ks(14, w: FontWeight.w600, c: KP.ink),
+                  onChanged: (y) => setState(() => _tahun = y),
                 ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: 10),
               Expanded(
-                child: KDropdownField(
-                  text: namaBulan[_bulan - 1],
+                child: SheetDropdownField<int>(
+                  value: _bulan,
+                  items: [for (var m = 1; m <= 12; m++) m],
+                  labelOf: (m) => namaBulan[m - 1],
+                  sheetTitle: 'Pilih Bulan',
                   height: 48,
-                  onTap: _pilihBulan,
+                  borderRadius: 14,
+                  borderColor: KP.line,
+                  iconColor: KP.navy,
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  textStyle: ks(14, w: FontWeight.w600, c: KP.ink),
+                  onChanged: (m) => setState(() => _bulan = m),
                 ),
               ),
             ],
@@ -115,10 +112,32 @@ class _OpnamePageState extends State<OpnamePage> {
                   .toList();
 
               if (list.isEmpty) {
-                return Center(
-                  child: Text(
-                    'Belum ada sesi opname di ${namaBulan[_bulan - 1]} $_tahun',
-                    style: ks(14, c: KColors.muted),
+                return Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
+                  child: Align(
+                    alignment: Alignment.topCenter,
+                    child: Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(
+                          vertical: 32, horizontal: 16),
+                      decoration: kCardDecoration(),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.assignment_outlined,
+                            size: 36,
+                            color: KP.inkSoft,
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            'Belum ada sesi opname di ${namaBulan[_bulan - 1]} $_tahun',
+                            textAlign: TextAlign.center,
+                            style: ks(13, w: FontWeight.w500, c: KP.inkSoft),
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
                 );
               }

@@ -1,10 +1,9 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../kasir/kasir_theme.dart' show ks;
 import '../../kitchen/kitchen_chrome.dart' show KP, KT;
+import '../../widgets/success_view_widgets.dart';
 import 'po_draft_state.dart';
 import 'purchase_widgets.dart'
     show PressScale, PurchaseSheetHeader, PurchaseTokens, kPurchaseAccent;
@@ -414,9 +413,26 @@ class _ItemSupplierCardState extends State<ItemSupplierCard> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            'Supplier',
-                            style: ks(12, w: FontWeight.w600, c: KP.inkSoft),
+                          Row(
+                            children: [
+                              Text(
+                                'Supplier',
+                                style: ks(12.5, w: FontWeight.w600, c: KP.inkSoft),
+                              ),
+                              const Spacer(),
+                              if (hasSupplier &&
+                                  item.lastPrice != null &&
+                                  item.lastPrice! > 0)
+                                Text(
+                                  '${formatPoRupiah(item.lastPrice!)}/${item.unit}',
+                                  style: ks(14, w: FontWeight.w700, c: KP.brown)
+                                      .copyWith(
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                  ),
+                                ),
+                            ],
                           ),
                           const SizedBox(height: 6),
                           Semantics(
@@ -493,19 +509,6 @@ class _ItemSupplierCardState extends State<ItemSupplierCard> {
                               ),
                             ),
                           ),
-                          if (hasSupplier &&
-                              item.lastPrice != null &&
-                              item.lastPrice! > 0) ...[
-                            const SizedBox(height: 6),
-                            Text(
-                              'Harga terakhir ${formatPoRupiah(item.lastPrice!)}/${item.unit}',
-                              style: ks(12, c: KP.inkSoft).copyWith(
-                                fontFeatures: const [
-                                  FontFeature.tabularFigures(),
-                                ],
-                              ),
-                            ),
-                          ],
                           if (widget.hasError && !hasSupplier) ...[
                             const SizedBox(height: 6),
                             Text(
@@ -1003,6 +1006,7 @@ class MoneyField extends StatefulWidget {
   final ValueChanged<int> onChanged;
   final bool hasError;
   final String semanticLabel;
+  final bool readOnly;
 
   const MoneyField({
     super.key,
@@ -1010,6 +1014,7 @@ class MoneyField extends StatefulWidget {
     required this.onChanged,
     this.hasError = false,
     required this.semanticLabel,
+    this.readOnly = false,
   });
 
   @override
@@ -1076,13 +1081,13 @@ class _MoneyFieldState extends State<MoneyField> {
         curve: PurchaseTokens.ease,
         height: 48,
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: widget.readOnly ? KP.bg : Colors.white,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
             color: borderColor,
-            width: _focused ? 1.5 : 1,
+            width: _focused && !widget.readOnly ? 1.5 : 1,
           ),
-          boxShadow: _focused
+          boxShadow: _focused && !widget.readOnly
               ? [
                   BoxShadow(
                     color: theme.accent.withValues(alpha: 0.14),
@@ -1105,10 +1110,16 @@ class _MoneyFieldState extends State<MoneyField> {
               child: TextField(
                 controller: _ctrl,
                 focusNode: _focus,
+                readOnly: widget.readOnly,
+                enabled: !widget.readOnly,
                 keyboardType: TextInputType.number,
                 textAlign: TextAlign.right,
                 inputFormatters: [_ThousandsFormatter()],
-                style: ks(14.5, w: FontWeight.w700, c: KP.ink).copyWith(
+                style: ks(
+                  14.5,
+                  w: FontWeight.w700,
+                  c: widget.readOnly ? KP.inkSoft : KP.ink,
+                ).copyWith(
                   fontFeatures: const [FontFeature.tabularFigures()],
                 ),
                 decoration: InputDecoration(
@@ -1472,6 +1483,7 @@ class _ReviewItemRow extends StatelessWidget {
                   MoneyField(
                     value: item.price,
                     hasError: priceInvalid,
+                    readOnly: true,
                     semanticLabel: 'Harga per ${item.unit} untuk ${item.name}',
                     onChanged: onPriceChanged,
                   ),
@@ -1699,8 +1711,8 @@ Future<bool?> showConfirmSubmitSheet({
   );
 }
 
-/// Layar sukses dengan animasi centang menggambar diri (~500ms).
-class SuccessView extends StatefulWidget {
+/// Layar sukses pengajuan PO dengan animasi seragam.
+class SuccessView extends StatelessWidget {
   final int poCount;
   final VoidCallback onViewPo;
   final VoidCallback onBackToPurchase;
@@ -1713,168 +1725,25 @@ class SuccessView extends StatefulWidget {
   });
 
   @override
-  State<SuccessView> createState() => _SuccessViewState();
-}
-
-class _SuccessViewState extends State<SuccessView>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _ctrl;
-
-  @override
-  void initState() {
-    super.initState();
-    _ctrl = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 500),
-    );
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      if (MediaQuery.disableAnimationsOf(context)) {
-        _ctrl.value = 1.0;
-      } else {
-        _ctrl.forward();
-      }
-    });
-  }
-
-  @override
-  void dispose() {
-    _ctrl.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context).extension<PoFlowTheme>() ?? PoFlowTheme.standard;
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(24, 24, 24, 24),
-        child: Column(
-          children: [
-            const Spacer(),
-            AnimatedBuilder(
-              animation: _ctrl,
-              builder: (context, _) {
-                final t = PurchaseTokens.ease.transform(_ctrl.value);
-                return SizedBox(
-                  width: 88,
-                  height: 88,
-                  child: CustomPaint(
-                    painter: _CheckDrawPainter(
-                      progress: t,
-                      color: theme.accent,
-                    ),
-                  ),
-                );
-              },
-            ),
-            const SizedBox(height: 24),
-            Text(
-              '${widget.poCount} PO diajukan ke Owner',
-              textAlign: TextAlign.center,
-              style: ks(20, w: FontWeight.w700, c: KP.ink),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Status PO sekarang menunggu persetujuan Owner.',
-              textAlign: TextAlign.center,
-              style: ks(14, c: KP.inkSoft),
-            ),
-            const Spacer(),
-            PressScale(
-              onTap: widget.onViewPo,
-              child: Container(
-                height: 52,
-                width: double.infinity,
-                decoration: BoxDecoration(
-                  color: theme.accent,
-                  borderRadius:
-                      BorderRadius.circular(PurchaseTokens.buttonRadius),
-                ),
-                alignment: Alignment.center,
-                child: Text(
-                  'Lihat PO',
-                  style: ks(15, w: FontWeight.w700, c: Colors.white),
-                ),
-              ),
-            ),
-            const SizedBox(height: 10),
-            OutlinedButton(
-              onPressed: widget.onBackToPurchase,
-              style: OutlinedButton.styleFrom(
-                minimumSize: const Size.fromHeight(50),
-                side: BorderSide(color: theme.navy),
-                shape: RoundedRectangleBorder(
-                  borderRadius:
-                      BorderRadius.circular(PurchaseTokens.buttonRadius),
-                ),
-              ),
-              child: Text(
-                'Kembali ke Purchase',
-                style: ks(14.5, w: FontWeight.w700, c: theme.navy),
-              ),
-            ),
-          ],
-        ),
+    final now = DateTime.now();
+    final hh = now.hour.toString().padLeft(2, '0');
+    final mm = now.minute.toString().padLeft(2, '0');
+    return SuccessPageView(
+      title: '$poCount PO Diajukan\nke Owner',
+      subtitle:
+          'Purchase Order telah dikirimkan.\nMenunggu persetujuan Owner sebelum diproses.',
+      statusLabel: 'Menunggu persetujuan Owner',
+      summary: SummaryCard(
+        rows: [
+          SummaryRowData(label: 'Jumlah PO', value: '$poCount PO'),
+          SummaryRowData(label: 'Waktu pengajuan', value: 'Hari ini, $hh:$mm WIB'),
+        ],
       ),
+      primaryLabel: 'Lihat PO',
+      onPrimaryTap: onViewPo,
+      secondaryLabel: 'Kembali ke Purchase',
+      onSecondaryTap: onBackToPurchase,
     );
   }
-}
-
-class _CheckDrawPainter extends CustomPainter {
-  final double progress;
-  final Color color;
-
-  const _CheckDrawPainter({required this.progress, required this.color});
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final center = Offset(size.width / 2, size.height / 2);
-    final radius = size.width / 2 - 3;
-
-    final circlePaint = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 3.5
-      ..strokeCap = StrokeCap.round;
-
-    final ringProgress = (progress / 0.55).clamp(0.0, 1.0);
-    canvas.drawArc(
-      Rect.fromCircle(center: center, radius: radius),
-      -math.pi / 2,
-      2 * math.pi * ringProgress,
-      false,
-      circlePaint,
-    );
-
-    final checkProgress = ((progress - 0.45) / 0.55).clamp(0.0, 1.0);
-    if (checkProgress > 0) {
-      final p1 = Offset(size.width * 0.28, size.height * 0.52);
-      final p2 = Offset(size.width * 0.44, size.height * 0.67);
-      final p3 = Offset(size.width * 0.72, size.height * 0.36);
-
-      final checkPath = Path()..moveTo(p1.dx, p1.dy);
-      if (checkProgress <= 0.45) {
-        final t = checkProgress / 0.45;
-        checkPath.lineTo(
-          p1.dx + (p2.dx - p1.dx) * t,
-          p1.dy + (p2.dy - p1.dy) * t,
-        );
-      } else {
-        final t = (checkProgress - 0.45) / 0.55;
-        checkPath
-          ..lineTo(p2.dx, p2.dy)
-          ..lineTo(
-            p2.dx + (p3.dx - p2.dx) * t,
-            p2.dy + (p3.dy - p2.dy) * t,
-          );
-      }
-
-      canvas.drawPath(checkPath, circlePaint);
-    }
-  }
-
-  @override
-  bool shouldRepaint(_CheckDrawPainter old) =>
-      old.progress != progress || old.color != color;
 }

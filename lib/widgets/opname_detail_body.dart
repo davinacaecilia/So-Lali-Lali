@@ -42,6 +42,19 @@ class _OpnameDetailBodyState extends State<OpnameDetailBody> {
     super.dispose();
   }
 
+  String _formatDateTime(DateTime dt) {
+    const hari = [
+      'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'
+    ];
+    const bln = [
+      'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun',
+      'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des',
+    ];
+    final hh = dt.hour.toString().padLeft(2, '0');
+    final mm = dt.minute.toString().padLeft(2, '0');
+    return '${hari[dt.weekday - 1]}, ${dt.day} ${bln[dt.month - 1]} · $hh:$mm WIB';
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = widget.session;
@@ -51,6 +64,9 @@ class _OpnameDetailBodyState extends State<OpnameDetailBody> {
     final selisihList = _kurang ? kurang : berlebih;
     final hasPhoto = widget.localPhotoFile != null ||
         (s.photoUrl != null && s.photoUrl!.isNotEmpty);
+    final waktuText = s.submittedTimeLabel.isNotEmpty
+        ? s.submittedTimeLabel
+        : _formatDateTime(s.createdAt);
 
     return Stack(
       children: [
@@ -73,55 +89,94 @@ class _OpnameDetailBodyState extends State<OpnameDetailBody> {
                   ),
                 ],
               ),
-              child: Row(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  OpnameThumbnailBox(
-                    size: 56,
-                    borderRadius: 10,
-                    localFile: widget.localPhotoFile,
-                    photoUrl: s.photoUrl,
-                    editable: widget.editablePhoto,
-                    onPick: widget.onPickPhoto,
-                    onReplace: widget.onPickPhoto,
-                    onRemove: widget.onRemovePhoto,
-                    fallbackBg: const Color(0xFFFCEFD9),
-                    fallbackIconColor: const Color(0xFF7A4B1E),
+                  Row(
+                    children: [
+                      OpnameThumbnailBox(
+                        size: 56,
+                        borderRadius: 10,
+                        localFile: widget.localPhotoFile,
+                        photoUrl: s.photoUrl,
+                        editable: widget.editablePhoto,
+                        onPick: widget.onPickPhoto,
+                        onReplace: widget.onPickPhoto,
+                        onRemove: widget.onRemovePhoto,
+                        fallbackBg: const Color(0xFFFCEFD9),
+                        fallbackIconColor: const Color(0xFF7A4B1E),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              s.dateRangeLabel,
+                              style: const TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w700,
+                                color: Color(0xFF3E2723),
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              '${s.title} · ${s.countedCount}/${s.totalCount} Bahan',
+                              style: const TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w500,
+                                color: Color(0xFF7A6855),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          s.dateRangeLabel,
+                  const Divider(height: 20, color: Color(0xFFEAE2D6)),
+                  Row(
+                    children: [
+                      const Text(
+                        'Dicatat oleh',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Color(0xFF9C8B7A),
+                        ),
+                      ),
+                      const Spacer(),
+                      Text(
+                        s.createdByName,
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFF3E2723),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Row(
+                    children: [
+                      const Text(
+                        'Tanggal & waktu',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Color(0xFF9C8B7A),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          waktuText,
+                          textAlign: TextAlign.right,
                           style: const TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
                             color: Color(0xFF3E2723),
                           ),
                         ),
-                        const SizedBox(height: 2),
-                        Text(
-                          '${s.title} · ${s.countedCount}/${s.totalCount} Bahan',
-                          style: const TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w500,
-                            color: Color(0xFF7A6855),
-                          ),
-                        ),
-                        if (widget.showCreator) ...[
-                          const SizedBox(height: 2),
-                          Text(
-                            'Oleh ${s.createdByName}'
-                            '${s.submittedTimeLabel.isNotEmpty ? ' · ${s.submittedTimeLabel}' : ''}',
-                            style: const TextStyle(
-                              fontSize: 11.5,
-                              color: Color(0xFF9C8B7A),
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
                 ],
               ),

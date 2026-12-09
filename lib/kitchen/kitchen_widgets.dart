@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../constants/ingredient_options.dart' show cloudinaryResize;
 import '../kasir/kasir_theme.dart';
+import '../kasir/kasir_widgets.dart' show KImage;
 import '../purchasing/purchase/purchase_widgets.dart'
     show PurchaseSheetHeader, kPurchaseAccent;
 import '../purchasing/stok/filter_bahan.dart' show StickyFilterFooter;
 import 'kitchen_chrome.dart';
+import 'kitchen_inventory.dart' show KitchenInventory, ikonKategoriBahan;
 import 'kitchen_model.dart';
 
 // Header, bottom nav, dan top bar sekarang ada di kitchen_chrome.dart.
@@ -800,7 +803,7 @@ class _FilterSheetFrameState extends State<FilterSheetFrame> {
                           height: 48,
                           child: Center(
                             child: Text(
-                              'Terapkan filter',
+                              'Terapkan Filter',
                               style: ks(14, w: FontWeight.w700, c: Colors.white),
                             ),
                           ),
@@ -975,6 +978,399 @@ class FilterChipRow extends StatelessWidget {
       spacing: 8,
       runSpacing: 8,
       children: children,
+    );
+  }
+}
+
+/// Data satu langkah pada checkpoint horizontal.
+class HorizontalCheckpointStep {
+  final String label;
+  final String? time;
+  final bool done;
+  final bool active;
+  final bool rejected;
+
+  const HorizontalCheckpointStep({
+    required this.label,
+    this.time,
+    this.done = false,
+    this.active = false,
+    this.rejected = false,
+  });
+}
+
+/// Checkpoint progress horizontal (seragam dengan OrderStepper PO).
+class HorizontalCheckpointStepper extends StatelessWidget {
+  final List<HorizontalCheckpointStep> steps;
+  const HorizontalCheckpointStepper({super.key, required this.steps});
+
+  @override
+  Widget build(BuildContext context) {
+    const doneColor = Color(0xFF2E7D32);
+    const activeColor = KP.orange;
+    const rejectColor = Color(0xFFD32020);
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (int i = 0; i < steps.length; i++)
+          Expanded(
+            child: Column(
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: i == 0
+                          ? const SizedBox.shrink()
+                          : Container(
+                              height: 3,
+                              color: steps[i].done || steps[i].active
+                                  ? (steps[i].rejected
+                                      ? rejectColor
+                                      : doneColor)
+                                  : KP.line,
+                            ),
+                    ),
+                    _CheckpointDot(
+                      done: steps[i].done,
+                      active: steps[i].active,
+                      rejected: steps[i].rejected,
+                      doneColor: doneColor,
+                      activeColor: activeColor,
+                      rejectColor: rejectColor,
+                    ),
+                    Expanded(
+                      child: i == steps.length - 1
+                          ? const SizedBox.shrink()
+                          : Container(
+                              height: 3,
+                              color: (steps[i + 1].done || steps[i + 1].active)
+                                  ? (steps[i + 1].rejected
+                                      ? rejectColor
+                                      : doneColor)
+                                  : KP.line,
+                            ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 2),
+                  child: Text(
+                    steps[i].label,
+                    textAlign: TextAlign.center,
+                    style: ks(
+                      11,
+                      w: steps[i].done || steps[i].active
+                          ? FontWeight.w700
+                          : FontWeight.w500,
+                      c: steps[i].rejected
+                          ? rejectColor
+                          : (steps[i].done || steps[i].active
+                              ? KP.ink
+                              : KP.inkSoft),
+                    ),
+                  ),
+                ),
+                if (steps[i].time != null && steps[i].time!.isNotEmpty) ...[
+                  const SizedBox(height: 3),
+                  Text(
+                    steps[i].time!,
+                    textAlign: TextAlign.center,
+                    maxLines: 2,
+                    style: ks(10, c: KP.inkSoft, h: 1.25),
+                  ),
+                ],
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _CheckpointDot extends StatelessWidget {
+  final bool done;
+  final bool active;
+  final bool rejected;
+  final Color doneColor;
+  final Color activeColor;
+  final Color rejectColor;
+
+  const _CheckpointDot({
+    required this.done,
+    required this.active,
+    required this.rejected,
+    required this.doneColor,
+    required this.activeColor,
+    required this.rejectColor,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    if (done) {
+      return Container(
+        width: 24,
+        height: 24,
+        decoration: BoxDecoration(color: doneColor, shape: BoxShape.circle),
+        child: const Icon(Icons.check_rounded, size: 15, color: Colors.white),
+      );
+    }
+    if (rejected) {
+      return Container(
+        width: 24,
+        height: 24,
+        decoration: BoxDecoration(color: rejectColor, shape: BoxShape.circle),
+        child: const Icon(Icons.close_rounded, size: 15, color: Colors.white),
+      );
+    }
+    if (active) {
+      return Container(
+        width: 24,
+        height: 24,
+        decoration: BoxDecoration(
+          color: Colors.white,
+          shape: BoxShape.circle,
+          border: Border.all(color: activeColor, width: 2.5),
+        ),
+        child: Center(
+          child: Container(
+            width: 8,
+            height: 8,
+            decoration: BoxDecoration(
+              color: activeColor,
+              shape: BoxShape.circle,
+            ),
+          ),
+        ),
+      );
+    }
+    return Container(
+      width: 24,
+      height: 24,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        shape: BoxShape.circle,
+        border: Border.all(color: KP.line, width: 2),
+      ),
+    );
+  }
+}
+
+/// Banner ringkas untuk menampilkan alasan penolakan (tanpa judul "Alasan Penolakan").
+class RejectReasonSection extends StatelessWidget {
+  final String reason;
+  const RejectReasonSection({super.key, required this.reason});
+
+  @override
+  Widget build(BuildContext context) {
+    const red = Color(0xFFC62828);
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFEE2E2),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Padding(
+            padding: EdgeInsets.only(top: 1),
+            child: Icon(Icons.close_rounded, size: 18, color: red),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              reason.trim().isEmpty ? '-' : reason,
+              style: ks(13, w: FontWeight.w600, c: red, h: 1.35),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Thumbnail bahan untuk list opname: foto bahan jika ada, atau ikon kategori dari stok.
+class OpnameIngredientThumb extends StatelessWidget {
+  final String ingredientId;
+  final String categoryKey;
+  final double size;
+
+  const OpnameIngredientThumb({
+    super.key,
+    required this.ingredientId,
+    required this.categoryKey,
+    this.size = 44,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final url =
+        KitchenInventory.instance.bahanById(ingredientId)?.photoUrl?.trim() ??
+            '';
+    if (url.isNotEmpty) {
+      return KImage(
+        cloudinaryResize(url, width: 160),
+        width: size,
+        height: size,
+        radius: 12,
+      );
+    }
+    return BahanIcon(
+      ikonKategoriBahan(categoryKey),
+      size: size,
+    );
+  }
+}
+
+/// Filter status hitung bahan pada halaman cek/input opname (single-select).
+enum OpnameCountStatus { semua, belumDihitung, sudahDihitung }
+
+class OpnameItemFilter {
+  final Set<String> categories;
+  final OpnameCountStatus status;
+
+  const OpnameItemFilter({
+    this.categories = const {},
+    this.status = OpnameCountStatus.semua,
+  });
+
+  bool get isDefault =>
+      categories.isEmpty && status == OpnameCountStatus.semua;
+
+  int get activeCount =>
+      categories.length + (status != OpnameCountStatus.semua ? 1 : 0);
+
+  OpnameItemFilter copyWith({
+    Set<String>? categories,
+    OpnameCountStatus? status,
+  }) =>
+      OpnameItemFilter(
+        categories: categories ?? this.categories,
+        status: status ?? this.status,
+      );
+
+  OpnameItemFilter toggleCategory(String key) {
+    final next = Set<String>.from(categories);
+    next.contains(key) ? next.remove(key) : next.add(key);
+    return copyWith(categories: next);
+  }
+}
+
+Future<OpnameItemFilter?> showOpnameFilterSheet(
+  BuildContext context, {
+  required OpnameItemFilter initial,
+  required List<String> categoryKeys,
+  required String Function(String key) labelOf,
+  required int Function(String? catKey, OpnameCountStatus status) countOf,
+}) {
+  return showModalBottomSheet<OpnameItemFilter>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: KP.bg,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+    ),
+    builder: (_) => _OpnameFilterSheet(
+      initial: initial,
+      categoryKeys: categoryKeys,
+      labelOf: labelOf,
+      countOf: countOf,
+    ),
+  );
+}
+
+class _OpnameFilterSheet extends StatefulWidget {
+  final OpnameItemFilter initial;
+  final List<String> categoryKeys;
+  final String Function(String key) labelOf;
+  final int Function(String? catKey, OpnameCountStatus status) countOf;
+
+  const _OpnameFilterSheet({
+    required this.initial,
+    required this.categoryKeys,
+    required this.labelOf,
+    required this.countOf,
+  });
+
+  @override
+  State<_OpnameFilterSheet> createState() => _OpnameFilterSheetState();
+}
+
+class _OpnameFilterSheetState extends State<_OpnameFilterSheet> {
+  late OpnameItemFilter _draft = widget.initial;
+
+  @override
+  Widget build(BuildContext context) {
+    return FilterSheetFrame(
+      title: 'Filter bahan opname',
+      subtitle: 'Pilih kategori dan 1 status hitung',
+      canReset: !_draft.isDefault,
+      onReset: () => setState(() => _draft = const OpnameItemFilter()),
+      onApply: () => Navigator.pop(context, _draft),
+      children: [
+        const FilterSectionLabel('Kategori'),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          child: FilterChipRow(
+            children: [
+              FilterChipOption(
+                label: 'Semua (${widget.countOf(null, _draft.status)})',
+                selected: _draft.categories.isEmpty,
+                onTap: () => setState(
+                  () => _draft = _draft.copyWith(categories: const {}),
+                ),
+              ),
+              for (final k in widget.categoryKeys)
+                FilterChipOption(
+                  label: '${widget.labelOf(k)} (${widget.countOf(k, _draft.status)})',
+                  selected: _draft.categories.contains(k),
+                  onTap: () => setState(() => _draft = _draft.toggleCategory(k)),
+                ),
+            ],
+          ),
+        ),
+        const FilterSectionLabel('Status Hitung'),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          child: FilterChipRow(
+            children: [
+              FilterChipOption(
+                label: 'Semua (${widget.countOf(null, OpnameCountStatus.semua)})',
+                selected: _draft.status == OpnameCountStatus.semua,
+                onTap: () => setState(
+                  () => _draft =
+                      _draft.copyWith(status: OpnameCountStatus.semua),
+                ),
+              ),
+              FilterChipOption(
+                label: 'Belum Dihitung (${widget.countOf(null, OpnameCountStatus.belumDihitung)})',
+                selected: _draft.status == OpnameCountStatus.belumDihitung,
+                onTap: () => setState(
+                  () => _draft = _draft.copyWith(
+                    status: _draft.status == OpnameCountStatus.belumDihitung
+                        ? OpnameCountStatus.semua
+                        : OpnameCountStatus.belumDihitung,
+                  ),
+                ),
+              ),
+              FilterChipOption(
+                label: 'Sudah Dihitung (${widget.countOf(null, OpnameCountStatus.sudahDihitung)})',
+                selected: _draft.status == OpnameCountStatus.sudahDihitung,
+                onTap: () => setState(
+                  () => _draft = _draft.copyWith(
+                    status: _draft.status == OpnameCountStatus.sudahDihitung
+                        ? OpnameCountStatus.semua
+                        : OpnameCountStatus.sudahDihitung,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

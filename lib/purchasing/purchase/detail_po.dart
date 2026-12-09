@@ -71,12 +71,17 @@ class DetailPoPage extends StatelessWidget {
       case PoStatus.diterima:
         return 'Barang sudah diterima dan stok diperbarui.';
       case PoStatus.ditolak:
-        final r = po?.rejectReason ?? rejectReason ?? 'Ditolak oleh Owner';
-        return 'PO ditolak: $r';
+        return 'PO ini ditolak oleh Owner.';
     }
   }
 
-  String _shortTime(DateTime d) =>
+  static const _bln = [
+    'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun',
+    'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des',
+  ];
+
+  String _shortDateTime(DateTime d) =>
+      '${d.day} ${_bln[d.month - 1]}\n'
       '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
 
   @override
@@ -133,14 +138,23 @@ class DetailPoPage extends StatelessWidget {
                         OrderStepper(
                           status: _status,
                           submittedTime:
-                              po != null ? _shortTime(po!.createdAt) : null,
+                              po != null ? _shortDateTime(po!.createdAt) : null,
+                          reviewedTime: po?.decidedAt != null
+                              ? _shortDateTime(po!.decidedAt!)
+                              : null,
                           receivedTime: po?.receivedAt != null
-                              ? _shortTime(po!.receivedAt!)
+                              ? _shortDateTime(po!.receivedAt!)
                               : null,
                         ),
                       ],
                     ),
                   ),
+                  if (_status == PoStatus.ditolak) ...[
+                    const SizedBox(height: 12),
+                    _RejectReasonSection(
+                      reason: po?.rejectReason ?? rejectReason ?? '-',
+                    ),
+                  ],
                   const SizedBox(height: 12),
 
                   // ---------- INFO META ----------
@@ -246,6 +260,41 @@ class PoBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) =>
       StatusPill(status: status, short: short);
+}
+
+class _RejectReasonSection extends StatelessWidget {
+  final String reason;
+  const _RejectReasonSection({required this.reason});
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).extension<PurchaseStatusColors>() ??
+        PurchaseStatusColors.standard;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+      decoration: BoxDecoration(
+        color: colors.rejectedBg,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: 1),
+            child: Icon(Icons.close_rounded, size: 18, color: colors.rejectedFg),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              reason.trim().isEmpty ? '-' : reason,
+              style: ks(13, w: FontWeight.w600, c: colors.rejectedFg, h: 1.35),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _MetaRow extends StatelessWidget {

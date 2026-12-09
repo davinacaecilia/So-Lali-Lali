@@ -38,6 +38,7 @@ class PurchaseOrder {
   final String requestedBy;
   final String? requestCode; // request restock asal (kalau ada)
   final String? rejectReason;
+  final DateTime? decidedAt;
   final DateTime? receivedAt;
   final List<PoLine> items;
 
@@ -51,6 +52,7 @@ class PurchaseOrder {
     this.supplierId = '',
     this.requestCode,
     this.rejectReason,
+    this.decidedAt,
     this.receivedAt,
   });
 

@@ -16,6 +16,7 @@ import 'opname/hasil_opname.dart' show HasilOpnamePage;
 import 'opname/opname_page.dart';
 import 'purchase/detail_po.dart' show DetailPoPage;
 import 'purchase/purchase_page.dart';
+import 'stok/riwayat_restock.dart';
 import 'terima/terima_page.dart';
 import 'purchase/buat_po.dart';
 
@@ -250,7 +251,7 @@ class _QuickActions extends StatelessWidget {
           label: 'Riwayat\nRestock',
           color: KP.navy,
           onTap: () => Navigator.push(context,
-              MaterialPageRoute(builder: (_) => const PurchasePage())),
+              MaterialPageRoute(builder: (_) => const RiwayatRestockPage())),
         ),
         const SizedBox(width: 12),
         _ActionButton(
@@ -415,7 +416,7 @@ class _SummaryCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   label,
-                  maxLines: 1,
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: ks(KT.secondary, w: FontWeight.w700, c: KP.ink),
                 ),

@@ -60,7 +60,7 @@ Future<MenuFilter?> showFilterMenuSheet(
   BuildContext context,
   MenuFilter current, {
   List<MenuProduk>? menus,
-  bool ketersediaanTunggal = false,
+  bool ketersediaanTunggal = true,
 }) {
   return showKasirSheet<MenuFilter>(
     context,
@@ -80,7 +80,7 @@ class _FilterSheet extends StatefulWidget {
   const _FilterSheet({
     required this.initial,
     this.menus,
-    this.ketersediaanTunggal = false,
+    this.ketersediaanTunggal = true,
   });
 
   @override

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -49,6 +50,31 @@ class _NotificationReadStore extends ChangeNotifier {
   }
 }
 
+String _formatNotifTime(DateTime? time) {
+  if (time == null) return '';
+  final now = DateTime.now();
+  final diff = now.difference(time);
+  final hhmm =
+      '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}';
+  if (diff.isNegative || diff.inMinutes < 1) {
+    return 'Baru saja · $hhmm';
+  }
+  if (diff.inMinutes < 60) {
+    return '${diff.inMinutes} mnt lalu · $hhmm';
+  }
+  if (diff.inHours < 24) {
+    return '${diff.inHours} jam lalu · $hhmm';
+  }
+  if (diff.inDays < 7) {
+    return '${diff.inDays} hr lalu · $hhmm';
+  }
+  const bln = [
+    'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun',
+    'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des',
+  ];
+  return '${time.day} ${bln[time.month - 1]} · $hhmm';
+}
+
 class _NotifEntry {
   final String id;
   final String title;
@@ -56,6 +82,7 @@ class _NotifEntry {
   final IconData icon;
   final Color bg;
   final Color fg;
+  final DateTime? time;
   final VoidCallback? onTap;
 
   const _NotifEntry({
@@ -65,6 +92,7 @@ class _NotifEntry {
     required this.icon,
     required this.bg,
     required this.fg,
+    this.time,
     this.onTap,
   });
 }
@@ -119,6 +147,7 @@ class _NotificationBellButtonState extends State<NotificationBellButton> {
           icon: Icons.assignment_outlined,
           bg: const Color(0xFFFEF3C7),
           fg: const Color(0xFFB45309),
+          time: s.submittedAt ?? s.createdAt,
           onTap: () => Navigator.push(
             context,
             MaterialPageRoute(
@@ -142,6 +171,7 @@ class _NotificationBellButtonState extends State<NotificationBellButton> {
               : Icons.assignment_late_outlined,
           bg: rejected ? const Color(0xFFFEE2E2) : const Color(0xFFFEF3C7),
           fg: rejected ? const Color(0xFFC62828) : const Color(0xFFB45309),
+          time: s.reviewedAt ?? s.submittedAt ?? s.createdAt,
           onTap: () => Navigator.push(
             context,
             MaterialPageRoute(
@@ -168,6 +198,7 @@ class _NotificationBellButtonState extends State<NotificationBellButton> {
           icon: Icons.inventory_2_outlined,
           bg: const Color(0xFFDBEAFE),
           fg: const Color(0xFF1D4ED8),
+          time: r.createdAt,
           onTap: storeReq == null
               ? null
               : () => Navigator.push(
@@ -189,6 +220,7 @@ class _NotificationBellButtonState extends State<NotificationBellButton> {
           icon: Icons.check_circle_outline,
           bg: const Color(0xFFE6F4EA),
           fg: const Color(0xFF1E8E4E),
+          time: r.createdAt,
           onTap: () => Navigator.push(
             context,
             MaterialPageRoute(
@@ -210,6 +242,7 @@ class _NotificationBellButtonState extends State<NotificationBellButton> {
           icon: Icons.cancel_outlined,
           bg: const Color(0xFFFEE2E2),
           fg: const Color(0xFFC62828),
+          time: r.createdAt,
           onTap: () => Navigator.push(
             context,
             MaterialPageRoute(
@@ -296,6 +329,15 @@ class _NotificationBellButtonState extends State<NotificationBellButton> {
         }
       }
     }
+
+    entries.sort((a, b) {
+      final ta = a.time;
+      final tb = b.time;
+      if (ta == null && tb == null) return 0;
+      if (ta == null) return 1;
+      if (tb == null) return -1;
+      return tb.compareTo(ta);
+    });
 
     return entries;
   }
@@ -539,7 +581,7 @@ class _NotificationBellButtonState extends State<NotificationBellButton> {
                                                     ),
                                                   ],
                                                 ),
-                                                const SizedBox(height: 2),
+                                                  const SizedBox(height: 2),
                                                 Text(
                                                   item.subtitle,
                                                   maxLines: 2,
@@ -550,6 +592,23 @@ class _NotificationBellButtonState extends State<NotificationBellButton> {
                                                     color: Color(0xFF7A6855),
                                                   ),
                                                 ),
+                                                if (item.time != null) ...[
+                                                  const SizedBox(height: 3),
+                                                  StreamBuilder<int>(
+                                                    stream: Stream.periodic(
+                                                      const Duration(seconds: 30),
+                                                      (i) => i,
+                                                    ),
+                                                    builder: (_, __) => Text(
+                                                      _formatNotifTime(item.time),
+                                                      style: const TextStyle(
+                                                        fontSize: 10.5,
+                                                        fontWeight: FontWeight.w600,
+                                                        color: Color(0xFF9E8D7A),
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ],
                                               ],
                                             ),
                                           ),
@@ -867,6 +926,23 @@ class _NotifikasiFullPage extends StatelessWidget {
                                                             c: KP.inkSoft,
                                                           ),
                                                         ),
+                                                        if (item.time != null) ...[
+                                                          const SizedBox(height: 4),
+                                                          StreamBuilder<int>(
+                                                            stream: Stream.periodic(
+                                                              const Duration(seconds: 30),
+                                                              (i) => i,
+                                                            ),
+                                                            builder: (_, __) => Text(
+                                                              _formatNotifTime(item.time),
+                                                              style: ks(
+                                                                11,
+                                                                w: FontWeight.w600,
+                                                                c: const Color(0xFF9E8D7A),
+                                                              ),
+                                                            ),
+                                                          ),
+                                                        ],
                                                       ],
                                                     ),
                                                   ),

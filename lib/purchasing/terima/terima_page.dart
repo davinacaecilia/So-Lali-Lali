@@ -6,7 +6,7 @@ import '../../kasir/kasir_widgets.dart' show showCustomDateRangeDialog;
 import '../../kitchen/kitchen_chrome.dart'
     show KP, KitchenSearchField, kCardDecoration;
 import '../../kitchen/kitchen_widgets.dart' show RemovableFilterChip;
-import '../../models/purchase_order.dart' show PoStatus, poWaktu;
+import '../../models/purchase_order.dart' show PoStatus;
 import '../../services/po_service.dart';
 import '../../services/receipt_service.dart';
 import '../partials/colors.dart';
@@ -295,95 +295,50 @@ class _PoCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 4),
+            Text(
+              supplierName,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: ks(14, w: FontWeight.w600, c: KP.inkSoft),
+            ),
+            const Divider(height: 18, color: KP.line),
             Row(
               children: [
                 Expanded(
                   child: Text(
-                    supplierName,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: ks(14, w: FontWeight.w600, c: KP.inkSoft),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  '$totalItems item',
-                  style: ks(13, w: FontWeight.w700, c: KP.navy),
-                ),
-              ],
-            ),
-            const Divider(height: 20, color: KP.line),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Dipesan ${poWaktu(po.po.createdAt)}',
-                        style: ks(12, w: FontWeight.w400, c: KP.inkSoft),
-                      ),
-                      if (done && po.receivedDate != null) ...[
-                        const SizedBox(height: 3),
-                        Text(
-                          'Diterima ${po.receivedDate}',
-                          style: ks(12, w: FontWeight.w600, c: KP.brown),
-                        ),
-                      ],
-                    ],
+                    'Dipesan ${formatTanggal(po.po.createdAt)}',
+                    style: ks(12, w: FontWeight.w400, c: KP.inkSoft),
                   ),
                 ),
                 const SizedBox(width: 12),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Text(
-                      'Total',
-                      style: ks(11, w: FontWeight.w500, c: KP.inkSoft),
-                    ),
-                    Text(
-                      formatRp(po.po.total),
-                      style: rupiahTextStyle(15, w: FontWeight.w800, c: KP.ink),
-                    ),
-                  ],
+                Text(
+                  formatRp(po.po.total),
+                  style: rupiahTextStyle(15, w: FontWeight.w800, c: KP.ink),
                 ),
               ],
             ),
             if (!done) ...[
-              const SizedBox(height: 12),
+              const SizedBox(height: 10),
               Row(
                 children: [
                   Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          po.status == TerimaStatus.menunggu
-                              ? 'Belum ada item diterima'
-                              : '${po.lengkap} dari $totalItems item lengkap',
-                          style: ks(12, w: FontWeight.w500, c: KP.inkSoft),
-                        ),
-                        const SizedBox(height: 6),
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(4),
-                          child: SizedBox(
-                            height: 4,
-                            child: LinearProgressIndicator(
-                              value: ratio,
-                              backgroundColor: KP.cream,
-                              valueColor: const AlwaysStoppedAnimation(
-                                kPurchaseAccent,
-                              ),
-                            ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(4),
+                      child: SizedBox(
+                        height: 4,
+                        child: LinearProgressIndicator(
+                          value: ratio,
+                          backgroundColor: KP.cream,
+                          valueColor: const AlwaysStoppedAnimation(
+                            kPurchaseAccent,
                           ),
                         ),
-                      ],
+                      ),
                     ),
                   ),
                   const SizedBox(width: 12),
                   ConstrainedBox(
-                    constraints: const BoxConstraints(minHeight: 44),
+                    constraints: const BoxConstraints(minHeight: 40),
                     child: Material(
                       color: kPurchaseAccent,
                       borderRadius:
@@ -395,7 +350,7 @@ class _PoCard extends StatelessWidget {
                         child: Padding(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 14,
-                            vertical: 10,
+                            vertical: 8,
                           ),
                           child: Center(
                             child: Text(

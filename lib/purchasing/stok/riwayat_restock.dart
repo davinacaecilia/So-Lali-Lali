@@ -1,30 +1,42 @@
 import 'package:flutter/material.dart';
 
+import '../../kasir/kasir_model.dart' show formatWaktu;
+import '../../kasir/kasir_theme.dart' show ks;
 import '../../kasir/kasir_widgets.dart' show showCustomDateRangeDialog;
 import '../../kitchen/kitchen_chrome.dart'
-    show KP, KitchenFilterButton, KitchenSearchField, KitchenTopBar;
-import '../partials/colors.dart';
-import '../purchase/purchase_widgets.dart'
-    show PurchaseSheetHeader, kPurchaseAccent;
-import '../partials/status_badge.dart';
-import '../../kitchen/kitchen_model.dart' show KitchenStore, RestockRequest, RestockStatus;
+    show KP, KT, KitchenSearchField, KitchenTopBar, kCardDecoration;
+import '../../kitchen/kitchen_model.dart'
+    show KitchenStore, RestockRequest, RestockStatus, formatTanggalPanjang;
+import '../../kitchen/kitchen_widgets.dart'
+    show
+        FilterButtonWithBadge,
+        FilterChipRow,
+        FilterChipX,
+        FilterSectionLabel,
+        FilterSheetFrame,
+        KPill,
+        RemovableFilterChip;
 import '../../models/purchase_order.dart' show poWaktu;
 import '../../services/po_service.dart' show PoService;
+import '../partials/status_badge.dart';
 import 'detail_request.dart';
 
 /// Halaman Riwayat Request Restock - Staff Purchasing
-/// Data dari Firestore (koleksi `restock_requests`) lewat KitchenStore.
-/// Bottom sheet "Filter Riwayat" ada di file yang sama (bagian bawah).
-
-// ============================ MODEL ============================
 AppStatus _appStatus(RestockStatus s) => switch (s) {
-  RestockStatus.menunggu => AppStatus.menunggu,
-  RestockStatus.diproses => AppStatus.diproses,
-  RestockStatus.selesai => AppStatus.selesai,
-  RestockStatus.ditolak => AppStatus.ditolak,
-};
+      RestockStatus.menunggu => AppStatus.menunggu,
+      RestockStatus.diproses => AppStatus.diproses,
+      RestockStatus.selesai => AppStatus.selesai,
+      RestockStatus.ditolak => AppStatus.ditolak,
+    };
 
-// ============================ PAGE ============================
+String _statusLabel(AppStatus s) => switch (s) {
+      AppStatus.menunggu => 'Menunggu',
+      AppStatus.diproses => 'Diproses',
+      AppStatus.selesai => 'Selesai',
+      AppStatus.ditolak => 'Ditolak',
+      AppStatus.disetujui => 'Disetujui',
+    };
+
 class RiwayatRestockPage extends StatefulWidget {
   const RiwayatRestockPage({super.key});
 
@@ -37,61 +49,112 @@ class _RiwayatRestockPageState extends State<RiwayatRestockPage> {
   RiwayatFilter _filter = const RiwayatFilter();
 
   bool _cocok(RestockRequest r) {
-    if (_filter.statuses.isNotEmpty && !_filter.statuses.contains(_appStatus(PoService.instance.statusEfektif(r)))) {
+    final efektif = PoService.instance.statusEfektif(r);
+    if (_filter.statuses.isNotEmpty &&
+        !_filter.statuses.contains(_appStatus(efektif))) {
       return false;
     }
     final range = _filter.range;
     if (range != null) {
       final mulai = DateTime(range.start.year, range.start.month, range.start.day);
-      final akhir = DateTime(range.end.year, range.end.month, range.end.day + 1);
+      final akhir =
+          DateTime(range.end.year, range.end.month, range.end.day + 1);
       if (r.waktu.isBefore(mulai) || !r.waktu.isBefore(akhir)) return false;
     }
-    return r.kode.toLowerCase().contains(_query.toLowerCase());
+    if (_query.trim().isEmpty) return true;
+    final q = _query.trim().toLowerCase();
+    return r.kode.toLowerCase().contains(q) ||
+        r.diajukanOleh.toLowerCase().contains(q);
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: KP.bg,
       body: ListenableBuilder(
         listenable: Listenable.merge([KitchenStore.instance, PoService.instance]),
         builder: (context, _) {
           final list = KitchenStore.instance.requests.where(_cocok).toList();
           return Column(
             children: [
-              const _TopBar(title: 'Riwayat Request Restock'),
-              Expanded(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(25, 24, 25, 24),
-                  child: Column(
-                    children: [
-                      _SearchBar(
-                        hint: 'Cari nomor transaksi',
+              const KitchenTopBar(title: 'Riwayat Request Restock'),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 18, 20, 10),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: KitchenSearchField(
+                        hint: 'Cari nomor request',
                         onChanged: (v) => setState(() => _query = v),
-                        onFilterTap: () async {
-                          final res = await showFilterRiwayat(context, initial: _filter);
-                          if (res != null) setState(() => _filter = res);
-                        },
                       ),
-                      const SizedBox(height: 12),
-                      if (list.isEmpty)
-                        const Padding(
-                          padding: EdgeInsets.only(top: 40),
-                          child: Text('Request tidak ditemukan',
-                              style: TextStyle(
-                                  fontFamily: kFont, fontSize: 13, color: AppColors.subText)),
+                    ),
+                    const SizedBox(width: 10),
+                    FilterButtonWithBadge(
+                      activeCount: _filter.activeCount,
+                      onTap: () async {
+                        final res =
+                            await showFilterRiwayat(context, initial: _filter);
+                        if (res != null) setState(() => _filter = res);
+                      },
+                    ),
+                  ],
+                ),
+              ),
+              if (!_filter.isDefault)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        if (_filter.range != null)
+                          RemovableFilterChip(
+                            label:
+                                '${formatTanggalPanjang(_filter.range!.start)} - ${formatTanggalPanjang(_filter.range!.end)}',
+                            onRemove: () => setState(
+                              () => _filter = _filter.copyWith(clearRange: true),
+                            ),
+                          ),
+                        for (final s in _filter.statuses)
+                          RemovableFilterChip(
+                            label: _statusLabel(s),
+                            onRemove: () => setState(
+                              () => _filter = _filter.toggleStatus(s),
+                            ),
+                          ),
+                        TextButton(
+                          onPressed: () =>
+                              setState(() => _filter = const RiwayatFilter()),
+                          style: TextButton.styleFrom(
+                            minimumSize: const Size(0, 34),
+                            padding: const EdgeInsets.symmetric(horizontal: 8),
+                          ),
+                          child: Text(
+                            'Hapus semua',
+                            style: ks(12, w: FontWeight.w700, c: KP.navy),
+                          ),
                         ),
-                      for (int i = 0; i < list.length; i++)
-                        _RiwayatRow(
-                          req: list[i],
-                          // warna garis pemisah selang-seling sesuai desain
-                          dividerColor: i.isEven
-                              ? const Color(0xFFC9C9C9)
-                              : AppColors.cardBorder,
-                        ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
+              Expanded(
+                child: list.isEmpty
+                    ? Center(
+                        child: Text(
+                          'Request tidak ditemukan',
+                          style: ks(KT.secondary, c: KP.inkSoft),
+                        ),
+                      )
+                    : ListView.separated(
+                        padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+                        itemCount: list.length,
+                        separatorBuilder: (_, __) => const SizedBox(height: 10),
+                        itemBuilder: (context, i) => _RiwayatCard(req: list[i]),
+                      ),
               ),
             ],
           );
@@ -101,25 +164,23 @@ class _RiwayatRestockPageState extends State<RiwayatRestockPage> {
   }
 }
 
-// ============================ ITEM RIWAYAT ============================
-class _RiwayatRow extends StatelessWidget {
+class _RiwayatCard extends StatelessWidget {
   final RestockRequest req;
-  final Color dividerColor;
-
-  const _RiwayatRow({required this.req, required this.dividerColor});
+  const _RiwayatCard({required this.req});
 
   @override
   Widget build(BuildContext context) {
     final efektif = PoService.instance.statusEfektif(req);
     final status = _appStatus(efektif);
     final note = efektif == RestockStatus.selesai && req.poDibuat != null
-        ? 'PO dibuat pada ${poWaktu(req.poDibuat!)}'
+        ? 'PO dibuat pada ${formatWaktu(req.poDibuat!)}'
         : null;
-    return Container(
-      decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: dividerColor, width: 1)),
-      ),
+
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(18),
       child: InkWell(
+        borderRadius: BorderRadius.circular(18),
         onTap: () {
           Navigator.push(
             context,
@@ -133,89 +194,71 @@ class _RiwayatRow extends StatelessWidget {
             ),
           );
         },
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 12, 6, 12),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
+        child: Container(
+          padding: const EdgeInsets.all(14),
+          decoration: kCardDecoration(),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
+              Row(
+                children: [
+                  Expanded(
+                    child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                req.kode,
-                                style: const TextStyle(
-                                  fontFamily: kFont,
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.w600,
-                                  color: AppColors.brownDark,
-                                  height: 1.3,
-                                ),
-                              ),
-                              Text(
-                                poWaktu(req.waktu),
-                                style: const TextStyle(
-                                  fontFamily: kFont,
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w400,
-                                  color: AppColors.brownDark,
-                                ),
-                              ),
-                            ],
-                          ),
+                        Text(
+                          req.kode,
+                          style: ks(16, w: FontWeight.w700, c: KP.ink),
                         ),
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: [
-                            StatusBadge(status: status),
-                            const SizedBox(height: 4),
-                            Text(
-                              '${req.items.length} Item',
-                              style: const TextStyle(
-                                fontFamily: kFont,
-                                fontSize: 12,
-                                fontWeight: FontWeight.w400,
-                                color: AppColors.brownDark,
-                              ),
-                            ),
-                          ],
+                        const SizedBox(height: 2),
+                        Text(
+                          formatWaktu(req.waktu),
+                          style: ks(12, c: KP.inkSoft),
                         ),
                       ],
                     ),
-                    if (note != null) ...[
-                      const SizedBox(height: 6),
-                      Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 9, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: AppColors.menungguBg,
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                        child: Text(
-                          note,
-                          style: const TextStyle(
-                            fontFamily: kFont,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.brown,
-                          ),
-                        ),
+                  ),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      KPill.status(_statusLabel(status), size: 12),
+                      const SizedBox(height: 4),
+                      Text(
+                        '${req.items.length} Item',
+                        style: ks(12, w: FontWeight.w600, c: KP.inkSoft),
                       ),
                     ],
-                  ],
-                ),
+                  ),
+                  const SizedBox(width: 6),
+                  const Icon(
+                    Icons.chevron_right_rounded,
+                    size: 20,
+                    color: KP.inkSoft,
+                  ),
+                ],
               ),
-              const SizedBox(width: 10),
-              const Icon(Icons.chevron_right_rounded,
-                  color: AppColors.subText, size: 22),
+              if (note != null) ...[
+                const SizedBox(height: 10),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFFE6C8),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Text(
+                    note,
+                    style: ks(
+                      12,
+                      w: FontWeight.w700,
+                      c: const Color(0xFF8A5A00),
+                    ),
+                  ),
+                ),
+              ],
             ],
           ),
         ),
@@ -224,23 +267,37 @@ class _RiwayatRow extends StatelessWidget {
   }
 }
 
-// ======================================================================
-//                    FILTER RIWAYAT (BOTTOM SHEET)
-// ======================================================================
-
-/// Hasil filter yang dikembalikan saat "Terapkan Filter" ditekan.
 class RiwayatFilter {
   final DateTimeRange? range;
   final Set<AppStatus> statuses;
 
   const RiwayatFilter({this.range, this.statuses = const {}});
+
+  bool get isDefault => range == null && statuses.isEmpty;
+
+  int get activeCount => (range != null ? 1 : 0) + statuses.length;
+
+  RiwayatFilter copyWith({
+    DateTimeRange? range,
+    bool clearRange = false,
+    Set<AppStatus>? statuses,
+  }) =>
+      RiwayatFilter(
+        range: clearRange ? null : (range ?? this.range),
+        statuses: statuses ?? this.statuses,
+      );
+
+  RiwayatFilter toggleStatus(AppStatus s) {
+    final next = Set<AppStatus>.from(statuses);
+    next.contains(s) ? next.remove(s) : next.add(s);
+    return copyWith(statuses: next);
+  }
 }
 
-/// Tampilkan bottom sheet filter riwayat.
 Future<RiwayatFilter?> showFilterRiwayat(
-    BuildContext context, {
-      RiwayatFilter initial = const RiwayatFilter(),
-    }) {
+  BuildContext context, {
+  RiwayatFilter initial = const RiwayatFilter(),
+}) {
   return showModalBottomSheet<RiwayatFilter>(
     context: context,
     isScrollControlled: true,
@@ -254,7 +311,6 @@ Future<RiwayatFilter?> showFilterRiwayat(
 
 class _FilterRiwayatSheet extends StatefulWidget {
   final RiwayatFilter initial;
-
   const _FilterRiwayatSheet({required this.initial});
 
   @override
@@ -262,346 +318,133 @@ class _FilterRiwayatSheet extends StatefulWidget {
 }
 
 class _FilterRiwayatSheetState extends State<_FilterRiwayatSheet> {
-  DateTimeRange? _range;
-  late Set<AppStatus> _statuses;
-
-  @override
-  void initState() {
-    super.initState();
-    _range = widget.initial.range;
-    _statuses = {...widget.initial.statuses};
-  }
-
-  String _fmt(DateTime d) =>
-      '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
+  late RiwayatFilter _draft = widget.initial;
 
   Future<void> _pickRange() async {
-    final picked = await showCustomDateRangeDialog(
+    final now = DateTime.now();
+    final res = await showCustomDateRangeDialog(
       context,
-      firstDate: DateTime(2020),
-      lastDate: DateTime(2100),
-      initial: _range,
+      initial: _draft.range,
+      firstDate: DateTime(now.year - 2),
+      lastDate: DateTime(now.year + 1),
     );
-    if (picked != null) setState(() => _range = picked);
+    if (res != null) setState(() => _draft = _draft.copyWith(range: res));
   }
 
-  void _toggle(AppStatus s) {
-    setState(() {
-      _statuses.contains(s) ? _statuses.remove(s) : _statuses.add(s);
-    });
-  }
-
-  void _reset() {
-    setState(() {
-      _range = null;
-      _statuses.clear();
-    });
-  }
-
-  void _apply() {
-    Navigator.pop(context, RiwayatFilter(range: _range, statuses: _statuses));
+  int _statusCount(AppStatus? target) {
+    final all = KitchenStore.instance.requests;
+    return all.where((r) {
+      if (_draft.range != null) {
+        final mulai = DateTime(
+          _draft.range!.start.year,
+          _draft.range!.start.month,
+          _draft.range!.start.day,
+        );
+        final akhir = DateTime(
+          _draft.range!.end.year,
+          _draft.range!.end.month,
+          _draft.range!.end.day + 1,
+        );
+        if (r.waktu.isBefore(mulai) || !r.waktu.isBefore(akhir)) return false;
+      }
+      if (target == null) return true;
+      return _appStatus(PoService.instance.statusEfektif(r)) == target;
+    }).length;
   }
 
   @override
   Widget build(BuildContext context) {
-    final String dateText = _range == null
-        ? 'Pilih Tanggal'
-        : '${_fmt(_range!.start)} - ${_fmt(_range!.end)}';
+    const statusOptions = [
+      (AppStatus.menunggu, 'Menunggu'),
+      (AppStatus.diproses, 'Diproses'),
+      (AppStatus.selesai, 'Selesai'),
+      (AppStatus.ditolak, 'Ditolak'),
+    ];
 
-    return SafeArea(
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const PurchaseSheetHeader(
-              title: 'Filter riwayat',
-              subtitle: 'Pilih rentang tanggal dan status request',
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 23),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+    return FilterSheetFrame(
+      title: 'Filter riwayat request',
+      subtitle: 'Pilih rentang tanggal dan status request',
+      canReset: !_draft.isDefault,
+      onReset: () => setState(() => _draft = const RiwayatFilter()),
+      onApply: () => Navigator.pop(context, _draft),
+      children: [
+        const FilterSectionLabel('Rentang Tanggal'),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          child: InkWell(
+            onTap: _pickRange,
+            borderRadius: BorderRadius.circular(14),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: _draft.range != null ? KP.orange : KP.line,
+                ),
+              ),
+              child: Row(
                 children: [
-                  const SizedBox(height: 18),
-                  // ---------- Waktu ----------
-                  const _SectionTitle('Waktu'),
-                  const SizedBox(height: 8),
-                  InkWell(
-                    onTap: _pickRange,
-                    borderRadius: BorderRadius.circular(8),
-                    child: Container(
-                      height: 44,
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: AppColors.sectionTitle, width: 1.3),
-                      ),
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 20,
-                            height: 20,
-                            decoration: BoxDecoration(
-                              border: Border.all(
-                                  color: AppColors.brownDark, width: 1.8),
-                              borderRadius: BorderRadius.circular(4),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              dateText,
-                              style: TextStyle(
-                                fontFamily: kFont,
-                                fontSize: 14,
-                                color: AppColors.brownDark,
-                              ),
-                            ),
-                          ),
-                          const Icon(Icons.keyboard_arrow_down_rounded,
-                              color: AppColors.sectionTitle, size: 24),
-                        ],
+                  Icon(
+                    Icons.calendar_month_rounded,
+                    size: 20,
+                    color: _draft.range != null ? KP.orange : KP.brown,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      _draft.range == null
+                          ? 'Pilih rentang tanggal'
+                          : '${formatTanggalPanjang(_draft.range!.start)} - ${formatTanggalPanjang(_draft.range!.end)}',
+                      style: ks(
+                        13.5,
+                        w: _draft.range != null
+                            ? FontWeight.w700
+                            : FontWeight.w500,
+                        c: _draft.range != null ? KP.ink : KP.inkSoft,
                       ),
                     ),
                   ),
-                  const SizedBox(height: 18),
-                  // ---------- Status ----------
-                  const _SectionTitle('Status Request'),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 3,
-                    runSpacing: 6,
-                    children: [
-                      for (final s in const [
-                        AppStatus.selesai,
-                        AppStatus.diproses,
-                        AppStatus.menunggu,
-                        AppStatus.ditolak,
-                      ])
-                        _StatusFilterChip(
-                          status: s,
-                          selected: _statuses.contains(s),
-                          onTap: () => _toggle(s),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 26),
-                  // ---------- Tombol ----------
-                  Row(
-                    children: [
-                      TextButton(
-                        onPressed: _reset,
-                        style: TextButton.styleFrom(
-                          minimumSize: const Size(64, 48),
-                          padding: const EdgeInsets.symmetric(horizontal: 12),
-                        ),
-                        child: const Text(
-                          'Reset',
-                          style: TextStyle(
-                            fontFamily: kFont,
-                            fontSize: 14,
-                            fontWeight: FontWeight.w700,
-                            color: KP.navy,
-                          ),
-                        ),
+                  if (_draft.range != null)
+                    GestureDetector(
+                      onTap: () => setState(
+                        () => _draft = _draft.copyWith(clearRange: true),
                       ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: _SheetButton(
-                          label: 'Terapkan filter',
-                          icon: Icons.check_rounded,
-                          background: kPurchaseAccent,
-                          foreground: Colors.white,
-                          onTap: _apply,
-                        ),
+                      child: const Icon(
+                        Icons.close_rounded,
+                        size: 18,
+                        color: KP.inkSoft,
                       ),
-                    ],
-                  ),
-                  const SizedBox(height: 20),
+                    ),
                 ],
               ),
             ),
-          ],
+          ),
         ),
-      ),
-    );
-  }
-}
-
-class _StatusFilterChip extends StatelessWidget {
-  final AppStatus status;
-  final bool selected;
-  final VoidCallback onTap;
-
-  const _StatusFilterChip({
-    required this.status,
-    required this.selected,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    late final String label;
-    late final Color bg;
-    late final Color fg;
-
-    switch (status) {
-      case AppStatus.selesai:
-      case AppStatus.disetujui:
-        label = 'Selesai';
-        bg = AppColors.disetujuiBg;
-        fg = AppColors.disetujuiText;
-        break;
-      case AppStatus.diproses:
-        label = 'Diproses';
-        bg = AppColors.diprosesBg;
-        fg = AppColors.diprosesText;
-        break;
-      case AppStatus.menunggu:
-        label = 'Menunggu';
-        bg = AppColors.menungguBg;
-        fg = AppColors.menungguText;
-        break;
-      case AppStatus.ditolak:
-        label = 'Ditolak';
-        bg = AppColors.ditolakBg;
-        fg = AppColors.ditolakText;
-        break;
-    }
-
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        height: 28,
-        padding: const EdgeInsets.symmetric(horizontal: 14),
-        decoration: BoxDecoration(
-          color: bg,
-          borderRadius: BorderRadius.circular(4),
-          border: selected ? Border.all(color: fg, width: 1.2) : null,
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              label,
-              style: TextStyle(
-                fontFamily: kFont,
-                fontSize: 12,
-                fontWeight: FontWeight.w500,
-                color: fg,
+        const FilterSectionLabel('Status'),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          child: FilterChipRow(
+            children: [
+              FilterChipX(
+                label: 'Semua',
+                count: _statusCount(null),
+                selected: _draft.statuses.isEmpty,
+                onTap: () => setState(
+                  () => _draft = _draft.copyWith(statuses: const {}),
+                ),
               ),
-            ),
-          ],
+              for (final (st, label) in statusOptions)
+                FilterChipX(
+                  label: label,
+                  count: _statusCount(st),
+                  selected: _draft.statuses.contains(st),
+                  onTap: () => setState(() => _draft = _draft.toggleStatus(st)),
+                ),
+            ],
+          ),
         ),
-      ),
-    );
-  }
-}
-
-// ============================ BAGIAN PENDUKUNG (PRIVATE) ============================
-
-class _TopBar extends StatelessWidget {
-  final String title;
-
-  const _TopBar({required this.title});
-
-  @override
-  Widget build(BuildContext context) => KitchenTopBar(title: title);
-}
-
-class _SearchBar extends StatelessWidget {
-  final String hint;
-  final ValueChanged<String>? onChanged;
-  final VoidCallback onFilterTap;
-
-  const _SearchBar({required this.hint, required this.onFilterTap, this.onChanged});
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Expanded(child: KitchenSearchField(hint: hint, onChanged: onChanged)),
-        const SizedBox(width: 10),
-        KitchenFilterButton(onTap: onFilterTap),
       ],
-    );
-  }
-}
-
-class _SectionTitle extends StatelessWidget {
-  final String text;
-
-  const _SectionTitle(this.text);
-
-  @override
-  Widget build(BuildContext context) {
-    return Text(
-      text,
-      style: const TextStyle(
-        fontFamily: kFont,
-        fontSize: 14,
-        fontWeight: FontWeight.w600,
-        color: AppColors.sectionTitle,
-      ),
-    );
-  }
-}
-
-class _SheetButton extends StatelessWidget {
-  final String label;
-  final IconData icon;
-  final Color background;
-  final Color foreground;
-  final VoidCallback onTap;
-
-  const _SheetButton({
-    required this.label,
-    required this.icon,
-    required this.background,
-    required this.foreground,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(8),
-      child: Container(
-        height: 48,
-        decoration: BoxDecoration(
-          color: background,
-          borderRadius: BorderRadius.circular(8),
-          boxShadow: background == AppColors.orange
-              ? [
-            BoxShadow(
-              color: Colors.black.withOpacity(0.18),
-              blurRadius: 6,
-              offset: const Offset(0, 3),
-            ),
-          ]
-              : null,
-        ),
-        alignment: Alignment.center,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, color: foreground, size: 20),
-            const SizedBox(width: 6),
-            Text(
-              label,
-              style: TextStyle(
-                fontFamily: kFont,
-                fontSize: 14,
-                fontWeight: FontWeight.w500,
-                color: foreground,
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

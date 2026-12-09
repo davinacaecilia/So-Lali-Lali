@@ -1,7 +1,17 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:mobile_scanner/mobile_scanner.dart';
 
 import '../../constants/ingredient_options.dart';
 import '../../kitchen/kitchen_chrome.dart' show KP, KitchenSearchField;
+import '../../kitchen/kitchen_widgets.dart'
+    show
+        FilterButtonWithBadge,
+        OpnameCountStatus,
+        OpnameIngredientThumb,
+        OpnameItemFilter,
+        RejectReasonSection,
+        showOpnameFilterSheet;
 import '../../models/opname_data.dart';
 import '../../services/ingredient_service.dart' show ServiceException;
 import '../../services/opname_service.dart';
@@ -23,6 +33,7 @@ class InputOpnamePage extends StatefulWidget {
 class _InputOpnamePageState extends State<InputOpnamePage> {
   String _selectedCatKey = 'all';
   String _q = '';
+  OpnameItemFilter _filter = const OpnameItemFilter();
 
   Future<void> _open(OpnameLineItem it) async {
     await showDetailStockSheet(
@@ -75,12 +86,27 @@ class _InputOpnamePageState extends State<InputOpnamePage> {
 
                 final qLower = _q.trim().toLowerCase();
                 final list = items
-                    .where((e) =>
-                        (_selectedCatKey == 'all' ||
-                            e.categoryKey == _selectedCatKey) &&
-                        (qLower.isEmpty ||
-                            e.name.toLowerCase().contains(qLower) ||
-                            e.code.toLowerCase().contains(qLower)))
+                    .where((e) {
+                      if (_selectedCatKey != 'all' &&
+                          e.categoryKey != _selectedCatKey) {
+                        return false;
+                      }
+                      if (_filter.categories.isNotEmpty &&
+                          !_filter.categories.contains(e.categoryKey)) {
+                        return false;
+                      }
+                      if (_filter.status == OpnameCountStatus.belumDihitung &&
+                          e.isCounted) {
+                        return false;
+                      }
+                      if (_filter.status == OpnameCountStatus.sudahDihitung &&
+                          !e.isCounted) {
+                        return false;
+                      }
+                      return qLower.isEmpty ||
+                          e.name.toLowerCase().contains(qLower) ||
+                          e.code.toLowerCase().contains(qLower);
+                    })
                     .toList();
 
                 return Column(
@@ -114,26 +140,7 @@ class _InputOpnamePageState extends State<InputOpnamePage> {
                         const SizedBox(height: 12),
                         if (session.note != null &&
                             session.note!.isNotEmpty) ...[
-                          Container(
-                            width: double.infinity,
-                            padding: const EdgeInsets.all(10),
-                            decoration: BoxDecoration(
-                              color: AppColors.ditolakBg,
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Row(children: [
-                              const Icon(Icons.error_outline,
-                                  color: AppColors.ditolakText, size: 18),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Text(
-                                  'Ditolak Owner: ${session.note}',
-                                  style: ts(11, FontWeight.w600,
-                                      AppColors.ditolakText),
-                                ),
-                              ),
-                            ]),
-                          ),
+                          RejectReasonSection(reason: session.note!),
                           const SizedBox(height: 12),
                         ],
                         OutlinedButton.icon(
@@ -166,9 +173,48 @@ class _InputOpnamePageState extends State<InputOpnamePage> {
                           ),
                         ),
                         const SizedBox(height: 12),
-                        KitchenSearchField(
-                          hint: 'Cari nama atau kode bahan',
-                          onChanged: (v) => setState(() => _q = v),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: KitchenSearchField(
+                                hint: 'Cari nama atau kode bahan',
+                                onChanged: (v) => setState(() => _q = v),
+                              ),
+                            ),
+                            const SizedBox(width: 9),
+                            FilterButtonWithBadge(
+                              activeCount: _filter.activeCount,
+                              onTap: () async {
+                                final uniqueCats = {
+                                  for (final e in items) e.categoryKey
+                                }.toList();
+                                final res = await showOpnameFilterSheet(
+                                  context,
+                                  initial: _filter,
+                                  categoryKeys: uniqueCats,
+                                  labelOf: (k) => categoryByKey(k).label,
+                                  countOf: (catKey, st) => items.where((e) {
+                                    if (catKey != null &&
+                                        e.categoryKey != catKey) {
+                                      return false;
+                                    }
+                                    if (st == OpnameCountStatus.belumDihitung &&
+                                        e.isCounted) {
+                                      return false;
+                                    }
+                                    if (st == OpnameCountStatus.sudahDihitung &&
+                                        !e.isCounted) {
+                                      return false;
+                                    }
+                                    return true;
+                                  }).length,
+                                );
+                                if (res != null) {
+                                  setState(() => _filter = res);
+                                }
+                              },
+                            ),
+                          ],
                         ),
                         const SizedBox(height: 12),
                         SizedBox(
@@ -235,19 +281,10 @@ class _InputOpnamePageState extends State<InputOpnamePage> {
                                     padding: const EdgeInsets.symmetric(
                                         vertical: 10),
                                     child: Row(children: [
-                                      Container(
-                                        width: 40,
-                                        height: 40,
-                                        decoration: BoxDecoration(
-                                          color: AppColors.iconTile,
-                                          borderRadius:
-                                              BorderRadius.circular(8),
-                                        ),
-                                        child: const Icon(
-                                          Icons.inventory_2,
-                                          size: 22,
-                                          color: AppColors.iconBrown,
-                                        ),
+                                      OpnameIngredientThumb(
+                                        ingredientId: it.ingredientId,
+                                        categoryKey: it.categoryKey,
+                                        size: 44,
                                       ),
                                       const SizedBox(width: 12),
                                       Expanded(
@@ -260,8 +297,8 @@ class _InputOpnamePageState extends State<InputOpnamePage> {
                                                 child: Text(
                                                   it.name,
                                                   style: ts(
-                                                    13,
-                                                    FontWeight.w600,
+                                                    15,
+                                                    FontWeight.w700,
                                                     AppColors.brownDark,
                                                   ),
                                                 ),
@@ -280,7 +317,7 @@ class _InputOpnamePageState extends State<InputOpnamePage> {
                                             ]),
                                             Text(
                                               '${it.code} · ${it.category.label}',
-                                              style: ts(10, FontWeight.w400,
+                                              style: ts(12, FontWeight.w400,
                                                   AppColors.subText),
                                             ),
                                           ],
@@ -295,8 +332,8 @@ class _InputOpnamePageState extends State<InputOpnamePage> {
                                                 ? 'Fisik: ${it.formatQty(it.physicalStock!)}'
                                                 : 'Stok Sistem',
                                             style: ts(
-                                              9,
-                                              FontWeight.w400,
+                                              11.5,
+                                              FontWeight.w500,
                                               it.isCounted
                                                   ? AppColors.disetujuiText
                                                   : AppColors.subText,
@@ -304,7 +341,7 @@ class _InputOpnamePageState extends State<InputOpnamePage> {
                                           ),
                                           Text(
                                             it.formatQty(it.systemStock),
-                                            style: ts(12, FontWeight.w600,
+                                            style: ts(14, FontWeight.w700,
                                                 AppColors.brownDark),
                                           ),
                                         ],
@@ -367,28 +404,89 @@ class ScanBahanPage extends StatefulWidget {
 
 class _ScanBahanPageState extends State<ScanBahanPage> {
   final TextEditingController _codeCtrl = TextEditingController();
-  late OpnameLineItem _selected = widget.items.firstWhere(
-    (e) => !e.isCounted,
-    orElse: () => widget.items.first,
+  final MobileScannerController _scannerCtrl = MobileScannerController(
+    detectionSpeed: DetectionSpeed.normal,
+    facing: CameraFacing.back,
   );
+  OpnameLineItem? _selected;
+  String? _notFoundCode;
+  String? _lastScannedRaw;
+  bool _flash = false;
 
   @override
   void dispose() {
+    _scannerCtrl.dispose();
     _codeCtrl.dispose();
     super.dispose();
   }
 
   void _onSearchChanged(String val) {
     final q = val.trim().toLowerCase();
-    if (q.isEmpty) return;
+    if (q.isEmpty) {
+      setState(() {
+        _selected = null;
+        _notFoundCode = null;
+      });
+      return;
+    }
     final match = widget.items.where(
       (e) =>
+          e.code.toLowerCase() == q ||
+          e.ingredientId.toLowerCase() == q ||
           e.code.toLowerCase().contains(q) ||
           e.name.toLowerCase().contains(q),
     );
     if (match.isNotEmpty) {
-      setState(() => _selected = match.first);
+      setState(() {
+        _selected = match.first;
+        _notFoundCode = null;
+      });
+    } else {
+      setState(() {
+        _selected = null;
+        _notFoundCode = val.trim();
+      });
     }
+  }
+
+  void _onDetect(BarcodeCapture capture) {
+    for (final barcode in capture.barcodes) {
+      final raw = barcode.rawValue?.trim();
+      if (raw == null || raw.isEmpty) continue;
+      if (raw == _lastScannedRaw) return;
+      _lastScannedRaw = raw;
+      _codeCtrl.text = raw;
+      final q = raw.toLowerCase();
+      final match = widget.items.where(
+        (e) =>
+            e.code.toLowerCase() == q ||
+            e.ingredientId.toLowerCase() == q ||
+            e.name.toLowerCase() == q ||
+            e.code.toLowerCase().contains(q) ||
+            e.name.toLowerCase().contains(q),
+      );
+      if (match.isNotEmpty) {
+        HapticFeedback.mediumImpact();
+        setState(() {
+          _selected = match.first;
+          _notFoundCode = null;
+        });
+      } else {
+        HapticFeedback.lightImpact();
+        setState(() {
+          _selected = null;
+          _notFoundCode = raw;
+        });
+      }
+      return;
+    }
+  }
+
+  Future<void> _toggleFlash() async {
+    try {
+      await _scannerCtrl.toggleTorch();
+      if (mounted) setState(() => _flash = !_flash);
+    } catch (_) {}
   }
 
   @override
@@ -426,40 +524,102 @@ class _ScanBahanPageState extends State<ScanBahanPage> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Container(
-                      width: 220,
-                      height: 220,
-                      decoration: BoxDecoration(
-                        border: Border.all(color: AppColors.orange, width: 3),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Center(
-                        child: Container(
-                          height: 2,
-                          width: 170,
-                          color: AppColors.orange,
+                    SizedBox(
+                      width: 240,
+                      height: 240,
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(14),
+                        child: Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            MobileScanner(
+                              controller: _scannerCtrl,
+                              onDetect: _onDetect,
+                              errorBuilder: (context, error) {
+                                final denied = error.errorCode ==
+                                    MobileScannerErrorCode.permissionDenied;
+                                return Container(
+                                  color: const Color(0xFF24375C),
+                                  alignment: Alignment.center,
+                                  padding: const EdgeInsets.all(16),
+                                  child: Text(
+                                    denied
+                                        ? 'Izin kamera ditolak.\nAktifkan izin kamera di Pengaturan HP > Aplikasi.'
+                                        : 'Kamera tidak tersedia.\nGunakan kolom kode di bawah.',
+                                    textAlign: TextAlign.center,
+                                    style:
+                                        ts(12, FontWeight.w500, Colors.white70),
+                                  ),
+                                );
+                              },
+                            ),
+                            Container(
+                              decoration: BoxDecoration(
+                                border: Border.all(
+                                  color: AppColors.orange,
+                                  width: 3,
+                                ),
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                              child: Center(
+                                child: Container(
+                                  height: 2,
+                                  width: 170,
+                                  color: AppColors.orange,
+                                ),
+                              ),
+                            ),
+                            Positioned(
+                              right: 10,
+                              bottom: 10,
+                              child: GestureDetector(
+                                onTap: _toggleFlash,
+                                child: Container(
+                                  width: 38,
+                                  height: 38,
+                                  decoration: BoxDecoration(
+                                    color: _flash
+                                        ? AppColors.orange
+                                        : Colors.black54,
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: Icon(
+                                    _flash ? Icons.flash_on : Icons.flash_off,
+                                    color: Colors.white,
+                                    size: 18,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ),
                     const SizedBox(height: 18),
                     Container(
-                      height: 42,
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      height: 48,
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
                       decoration: BoxDecoration(
                         color: Colors.white,
-                        borderRadius: BorderRadius.circular(8),
+                        borderRadius: BorderRadius.circular(14),
                       ),
+                      alignment: Alignment.center,
                       child: TextField(
                         controller: _codeCtrl,
                         onChanged: _onSearchChanged,
-                        style: ts(13, FontWeight.w500, AppColors.brownDark),
+                        textAlignVertical: TextAlignVertical.center,
+                        style: ts(14, FontWeight.w500, AppColors.brownDark),
                         decoration: InputDecoration(
                           isDense: true,
                           border: InputBorder.none,
-                          icon: const Icon(Icons.qr_code,
-                              size: 18, color: AppColors.iconBrown),
+                          prefixIcon: const Icon(Icons.qr_code_rounded,
+                              size: 20, color: AppColors.iconBrown),
+                          prefixIconConstraints: const BoxConstraints(
+                            minWidth: 32,
+                            minHeight: 32,
+                          ),
                           hintText: 'Ketik kode bahan (mis. KRG-001)',
-                          hintStyle: ts(12, FontWeight.w400, AppColors.subText),
+                          hintStyle: ts(13.5, FontWeight.w400, AppColors.subText),
                         ),
                       ),
                     ),
@@ -470,40 +630,65 @@ class _ScanBahanPageState extends State<ScanBahanPage> {
           ),
           Container(
             width: double.infinity,
-            padding: EdgeInsets.fromLTRB(
-              25,
-              16,
-              25,
-              MediaQuery.of(context).padding.bottom + 16,
-            ),
+            padding: const EdgeInsets.fromLTRB(25, 22, 25, 0),
             decoration: const BoxDecoration(
-              color: AppColors.cardWarnBg,
-              borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+              color: KP.bg,
+              borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
             ),
-            child:
-                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Bahan terdeteksi',
-                  style: ts(10, FontWeight.w400, AppColors.subText)),
-              Text(_selected.name,
-                  style: ts(16, FontWeight.w600, AppColors.brownDark)),
-              Text(
-                '${_selected.code} · Stok sistem: ${_selected.formatQty(_selected.systemStock)} · ${_selected.category.label}',
-                style: ts(11, FontWeight.w400, AppColors.subText),
+            child: SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 18),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Bahan terdeteksi',
+                      style: ts(12.5, FontWeight.w600, AppColors.brown),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      _selected?.name ?? 'Belum ada',
+                      style: ts(20, FontWeight.w800, KP.navy),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      _selected != null
+                          ? '${_selected!.code} · Stok sistem: ${_selected!.formatQty(_selected!.systemStock)} · ${_selected!.category.label}'
+                          : (_notFoundCode != null
+                              ? 'Kode "$_notFoundCode" tidak cocok dengan bahan opname'
+                              : 'Arahkan kamera ke QR/barcode atau ketik kode bahan'),
+                      style: ts(
+                        13,
+                        FontWeight.w500,
+                        _selected == null && _notFoundCode != null
+                            ? AppColors.red
+                            : AppColors.subText,
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                    TButton(
+                      'Berikutnya',
+                      arrow: true,
+                      onTap: _selected == null
+                          ? null
+                          : () async {
+                              final item = _selected!;
+                              await _scannerCtrl.stop();
+                              if (!context.mounted) return;
+                              await showDetailStockSheet(
+                                context,
+                                sessionId: widget.sessionId,
+                                item: item,
+                              );
+                              if (context.mounted) Navigator.pop(context);
+                            },
+                    ),
+                  ],
+                ),
               ),
-              const SizedBox(height: 14),
-              TButton(
-                'Berikutnya',
-                arrow: true,
-                onTap: () async {
-                  await showDetailStockSheet(
-                    context,
-                    sessionId: widget.sessionId,
-                    item: _selected,
-                  );
-                  if (context.mounted) Navigator.pop(context);
-                },
-              ),
-            ]),
+            ),
           ),
         ],
       ),
@@ -618,10 +803,36 @@ class _StockSheetState extends State<_StockSheet> {
               Container(
                 padding: const EdgeInsets.all(14),
                 decoration: PurchaseTokens.card(color: KP.cream),
-                child: Row(children: [
-                  TItemTile(
-                      name: it.name, sub: '${it.code} · ${it.category.label}'),
-                ]),
+                child: Row(
+                  children: [
+                    OpnameIngredientThumb(
+                      ingredientId: it.ingredientId,
+                      categoryKey: it.categoryKey,
+                      size: 46,
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            it.name,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: ts(15, FontWeight.w700, AppColors.brownDark),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            '${it.code} · ${it.category.label}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: ts(12, FontWeight.w400, AppColors.subText),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
               ),
         const SizedBox(height: 12),
         Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
