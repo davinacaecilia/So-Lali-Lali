@@ -267,102 +267,6 @@ class Aktivitas {
 }
 
 // ---------------------------------------------------------------------------
-// Data dummy (ganti dengan data dari backend nanti)
-// ---------------------------------------------------------------------------
-
-DateTime _hariIni(int tambahHari) {
-  final n = DateTime.now();
-  return DateTime(n.year, n.month, n.day + tambahHari);
-}
-
-List<BahanStok> _seedBahan() => [
-  BahanStok(
-    id: 'BHN-001', nama: 'Tepung Terigu Protein Tinggi', kategori: 'Bahan Kering',
-    satuan: 'kg', ikon: Icons.bakery_dining_outlined, minimum: 10, batasKadaluwarsaHari: 180,
-    batches: [Batch('Batch 02', 4, _hariIni(1)), Batch('Batch 03', 12, _hariIni(50))],
-  ),
-  BahanStok(
-    id: 'BHN-002', nama: 'Gula Pasir', kategori: 'Bahan Kering',
-    satuan: 'kg', ikon: Icons.grain, minimum: 5, batasKadaluwarsaHari: 365,
-    batches: [Batch('Batch 01', 12.5, _hariIni(120))],
-  ),
-  BahanStok(
-    id: 'BHN-003', nama: 'Susu UHT Full Cream', kategori: 'Susu & Olahan',
-    satuan: 'liter', ikon: Icons.local_drink_outlined, minimum: 10, batasKadaluwarsaHari: 90,
-    batches: [Batch('Batch 01', 6, _hariIni(20))],
-  ),
-  BahanStok(
-    id: 'BHN-004', nama: 'Biji Kopi Arabika', kategori: 'Minuman & Biji Kopi',
-    satuan: 'kg', ikon: Icons.coffee_outlined, minimum: 3, batasKadaluwarsaHari: 180,
-    batches: [Batch('Batch 01', 8, _hariIni(90))],
-  ),
-  BahanStok(
-    id: 'BHN-005', nama: 'Mentega', kategori: 'Susu & Olahan',
-    satuan: 'kg', ikon: Icons.layers_outlined, minimum: 3, batasKadaluwarsaHari: 120,
-    batches: [Batch('Batch 01', 2, _hariIni(14))],
-  ),
-  BahanStok(
-    id: 'BHN-006', nama: 'Fillet Ayam', kategori: 'Protein & Daging',
-    satuan: 'kg', ikon: Icons.kebab_dining_outlined, minimum: 5, batasKadaluwarsaHari: 7,
-    batches: [],
-  ),
-  BahanStok(
-    id: 'BHN-007', nama: 'Telur Ayam', kategori: 'Protein & Daging',
-    satuan: 'kg', ikon: Icons.egg_outlined, minimum: 5, batasKadaluwarsaHari: 21,
-    batches: [Batch('Batch 01', 9, _hariIni(5))],
-  ),
-  BahanStok(
-    id: 'BHN-008', nama: 'Bawang Putih', kategori: 'Bumbu & Rempah',
-    satuan: 'kg', ikon: Icons.eco_outlined, minimum: 2, batasKadaluwarsaHari: 60,
-    batches: [Batch('Batch 01', 4, _hariIni(30))],
-  ),
-  BahanStok(
-    id: 'BHN-009', nama: 'Kecap Manis', kategori: 'Bumbu & Rempah',
-    satuan: 'liter', ikon: Icons.water_drop_outlined, minimum: 2, batasKadaluwarsaHari: 365,
-    batches: [Batch('Batch 01', 5, _hariIni(200))],
-  ),
-  BahanStok(
-    id: 'BHN-010', nama: 'Matcha Bubuk', kategori: 'Minuman & Biji Kopi',
-    satuan: 'kg', ikon: Icons.emoji_food_beverage_outlined, minimum: 1, batasKadaluwarsaHari: 240,
-    batches: [Batch('Batch 01', 3, _hariIni(150))],
-  ),
-];
-
-List<OpnameSesi> _seedOpname(List<BahanStok> bahan) {
-  final n = DateTime.now();
-  final senin = DateTime(n.year, n.month, n.day - (n.weekday - 1));
-  DateTime hari(DateTime d, int tambah) => DateTime(d.year, d.month, d.day + tambah);
-
-  // Selisih dummy per bahan (urut sama dengan _seedBahan).
-  const off = [0.0, 0.0, -2.0, 2.0, 0.0, -1.0, 0.0, 1.0, 0.0, 0.0];
-
-  OpnameSesi selesai(String id, int mingguLalu, OpnameStatus st, String oleh) {
-    final mulai = hari(senin, -7 * mingguLalu);
-    final sesi = OpnameSesi(
-      id: id,
-      mulai: mulai,
-      akhir: hari(mulai, 6),
-      status: st,
-      dicatatOleh: oleh,
-      dikirimPada: DateTime(hari(mulai, 6).year, hari(mulai, 6).month, hari(mulai, 6).day, 16, 0),
-    );
-    for (var i = 0; i < bahan.length; i++) {
-      final sistem = bahan[i].total;
-      final fisik = (sistem + off[i % off.length]).clamp(0, double.infinity).toDouble();
-      sesi.entries[bahan[i].id] = OpnameEntry(bahan[i], sistem, fisik);
-    }
-    return sesi;
-  }
-
-  return [
-    OpnameSesi(id: 'OPN-0', mulai: senin, akhir: hari(senin, 6)), // sedang berjalan
-    selesai('OPN-1', 1, OpnameStatus.menunggu, 'Staff Kitchen'),
-    selesai('OPN-2', 2, OpnameStatus.disetujui, 'Staff Purchasing'),
-    selesai('OPN-3', 3, OpnameStatus.disetujui, 'Staff Kitchen'),
-  ];
-}
-
-// ---------------------------------------------------------------------------
 // State sederhana (tanpa package tambahan). Nanti bisa diganti API/Provider.
 // ---------------------------------------------------------------------------
 
@@ -372,8 +276,6 @@ class KitchenStore extends ChangeNotifier {
 
   /// 0 Beranda, 1 Menu, 2 Stok, 3 Waste, 4 Opname
   final ValueNotifier<int> tab = ValueNotifier<int>(0);
-
-  late final List<BahanStok> bahan = _seedBahan();
 
   /// Diisi dari Firestore (koleksi `wastes`).
   final List<WasteRecord> _wastes = [];
@@ -523,18 +425,6 @@ class KitchenStore extends ChangeNotifier {
     if (Firebase.apps.isEmpty) throw 'Firebase belum diinisialisasi';
     await _colRequest.doc(r.id.isNotEmpty ? r.id : r.kode).update(data);
   }
-  late final List<OpnameSesi> opname = _seedOpname(bahan);
-
-  int countKategori(String? k) =>
-      k == null ? bahan.length : bahan.where((b) => b.kategori == k).length;
-
-  int get jumlahMenipis => bahan.where((b) => b.status != StokStatus.aman).length;
-
-  int get jumlahHampirExpired => bahan
-      .expand((b) => b.batches)
-      .where((x) => x.stok > 0 && x.akanKadaluwarsa)
-      .length;
-
   List<Aktivitas> get aktivitas {
     final list = <Aktivitas>[
       for (final r in requests)
@@ -546,15 +436,6 @@ class KitchenStore extends ChangeNotifier {
         Aktivitas(
           jenis: AktivitasJenis.waste, judul: 'Waste', subjudul: w.bahan.nama,
           waktu: w.waktu, nilai: '${fmtQty(w.jumlah)} ${w.bahan.satuan}', ref: w,
-        ),
-      for (final o in opname.where((o) => o.status != OpnameStatus.berjalan))
-        Aktivitas(
-          jenis: AktivitasJenis.opname,
-          judul: 'Opname Mingguan',
-          subjudul: o.periodeTeks,
-          waktu: o.dikirimPada ?? o.akhir,
-          status: o.status == OpnameStatus.menunggu ? 'Menunggu' : 'Disetujui',
-          ref: o,
         ),
     ]..sort((a, b) => b.waktu.compareTo(a.waktu));
     return list;
@@ -636,18 +517,4 @@ class KitchenStore extends ChangeNotifier {
   /// Otomatis cek & catat batch kadaluwarsa ke koleksi `wastes`.
   Future<int> syncExpiredWaste() => WasteService.instance.syncExpiredBatches();
 
-  /// Simpan hasil hitung fisik satu bahan pada sesi opname.
-  void simpanOpname(OpnameSesi sesi, BahanStok b, double fisik) {
-    final lama = sesi.entries[b.id];
-    sesi.entries[b.id] = OpnameEntry(b, lama?.sistem ?? b.total, fisik);
-    notifyListeners();
-  }
-
-  /// Kirim hasil opname ke Owner (status jadi "menunggu").
-  void kirimOpname(OpnameSesi sesi) {
-    sesi.status = OpnameStatus.menunggu;
-    sesi.dicatatOleh = 'Staff Kitchen';
-    sesi.dikirimPada = DateTime.now();
-    notifyListeners();
-  }
 }

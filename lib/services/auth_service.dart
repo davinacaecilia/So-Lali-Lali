@@ -21,7 +21,7 @@ class AuthService {
   bool _googleReady = false;
 
   /// Nama route tujuan untuk tiap role.
-  /// Role selain owner sementara diarahkan ke '/home' (placeholder).
+  /// Role tak dikenal diarahkan kembali ke '/login'.
   static String routeForRole(String role) {
     switch (role) {
       case 'owner':
@@ -193,7 +193,7 @@ class AuthService {
     }
 
     final hasPasswordProvider =
-        user.providerData.any((p) => p.providerId == 'password');
+    user.providerData.any((p) => p.providerId == 'password');
     if (!hasPasswordProvider) {
       throw AuthException(
         'Akun ini masuk menggunakan Google dan tidak memiliki password.',

@@ -14,7 +14,6 @@ import 'auth/daftar.dart';
 import 'auth/lupa_password.dart';
 import 'auth/verifikasi_akun.dart';
 
-import 'screen/home.dart';   // tambahan
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -52,7 +51,6 @@ class MyApp extends StatelessWidget {
         '/purchasing': (context) => const DashboardPurchasing(),
         '/kitchen': (context) => const KitchenScreen(),
         '/kasir': (context) => const KasirScreen(),
-        '/home': (context) => const HomeFrontendScreen(),
       },
     );
   }
