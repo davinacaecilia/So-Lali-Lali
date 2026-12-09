@@ -1,3 +1,4 @@
+import '../../constants/ingredient_options.dart' show kCategories;
 import '../../kitchen/kitchen_chrome.dart' show KP, KT, KitchenTopBar, kCardDecoration;
 import '../../kasir/kasir_theme.dart' show ks;
 import '../../kasir/kasir_widgets.dart' show showCustomDateRangeDialog;
@@ -38,40 +39,6 @@ const _bulanNama = [
   'November',
   'Desember',
 ];
-
-// ============================ DATA (DUMMY) ============================
-List<AkItem> _data(int t) {
-  switch (t) {
-    case 0:
-      return const [
-        AkItem('PO-0016', 'PT Abdi Jaya', '1 item · Rp 90.000', AkStatus.diproses),
-        AkItem('PO-0016', 'PT Abdi Jaya', '1 item · Rp 90.000', AkStatus.ditolak),
-      ];
-    case 1:
-      return const [
-        AkItem('RR-241129-002', '1 item', '29 Nov 2026, 19:41', AkStatus.selesai,
-            note: 'PO diterima pada 31 Nov 2026, 24:00'),
-        AkItem('RR-241129-002', '1 item', '29 Nov 2026, 19:41', AkStatus.ditolak),
-      ];
-    case 2:
-      return const [
-        AkItem('Opname Mingguan', '16 Nov - 22 Nov', '40/40 Bahan', AkStatus.selesai,
-            note: 'Dicatat Oleh: Staff Purchasing'),
-      ];
-    case 3:
-      return const [
-        AkItem('TRX-241129-002', '29 Nov 2026, 19:41', '', AkStatus.selesai, r1: 'Rp 90.000', r2: '10 Item'),
-        AkItem('TRX-241129-002', '29 Nov 2026, 19:41', '', AkStatus.dibatalkan, r1: 'Rp 90.000', r2: '10 Item'),
-        AkItem('TRX-241129-002', '29 Nov 2026, 19:41', '', AkStatus.diproses, r1: 'Rp 90.000', r2: '10 Item'),
-      ];
-    default:
-      return const [
-        AkItem('Tepung Terigu', '29 Nov 2026, 19:41', '', AkStatus.tumpah, r2: '16 kg'),
-        AkItem('Tepung Terigu', '29 Nov 2026, 19:41', '', AkStatus.rusak, r2: '16 kg'),
-        AkItem('Tepung Terigu', '29 Nov 2026, 19:41', '', AkStatus.expired, r2: '16 kg'),
-      ];
-  }
-}
 
 // ============================ PAGE ============================
 class AktivitasPage extends StatefulWidget {
@@ -154,6 +121,9 @@ class _AktivitasPageState extends State<AktivitasPage> {
             (s.endDate.year == _opYear && s.endDate.month == _opMonth)))
         .toList();
 
+    // Filter kategori bahan hanya berlaku di tab Waste (indeks 0 = Semua Kategori).
+    final catKey = _filter.cat > 0 ? kCategories[_filter.cat - 1].key : null;
+
     var list = _t == 0
         ? riwayatPo.map(akDariPo).toList()
         : _t == 1
@@ -164,9 +134,10 @@ class _AktivitasPageState extends State<AktivitasPage> {
         ? trxs.map(akDariTransaksi).toList()
         : _t == 4
         ? riwayatTerima.map((o) => akDariTerima(o, rc.of(o.code))).toList()
-        : _t == 5
-        ? wastes.map(akDariWaste).toList()
-        : _data(_t);
+        : wastes
+        .where((w) => catKey == null || w.categoryKey == catKey)
+        .map(akDariWaste)
+        .toList();
     if (_filter.status.isNotEmpty) {
       list = list.where((e) => _filter.status.contains(akLabel(e.status))).toList();
     }
@@ -408,7 +379,7 @@ class _Pending extends StatelessWidget {
         ? realReq.take(3).map(akDariRequest).toList()
         : realOp != null
         ? realOp.take(3).map(akDariOpnameSession).toList()
-        : akPending(type).take(3).toList();
+        : const <AkItem>[];
     return Container(
       margin: const EdgeInsets.only(bottom: 18),
       padding: const EdgeInsets.all(12),
@@ -677,7 +648,7 @@ class _FilterSheetState extends State<_FilterSheet> {
 
   @override
   Widget build(BuildContext context) {
-    const cats = ['Semua Kategori', 'Bahan Kering', 'Minuman & Biji Kopi', 'Susu & Olahan', 'Protein & Daging', 'Bumbu & Rempah'];
+    final cats = ['Semua Kategori', ...kCategories.map((c) => c.label)];
     return Padding(
       padding: EdgeInsets.fromLTRB(25, 10, 25, MediaQuery.of(context).padding.bottom + 20),
       child: SingleChildScrollView(
@@ -802,7 +773,6 @@ class _FilterSheetState extends State<_FilterSheet> {
               child: SizedBox(
                 height: 52,
                 child: ElevatedButton.icon(
-                  // TODO FE: terapkan juga filter tanggal & kategori
                   onPressed: () => Navigator.pop(
                       context, AkFilter(status: {..._sel}, range: _range, cat: _cat)),
                   icon: const Icon(Icons.check, size: 18, color: Colors.white),

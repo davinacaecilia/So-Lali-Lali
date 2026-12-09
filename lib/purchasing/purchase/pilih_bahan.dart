@@ -5,24 +5,24 @@ import '../../kitchen/kitchen_chrome.dart'
     show KP, KitchenSearchField, kCardDecoration;
 import '../../kitchen/kitchen_widgets.dart'
     show
-        FilterButtonWithBadge,
-        FilterChipX,
-        FilterSectionLabel,
-        FilterSheetFrame,
-        RemovableFilterChip,
-        showKSheet;
+    FilterButtonWithBadge,
+    FilterChipX,
+    FilterSectionLabel,
+    FilterSheetFrame,
+    RemovableFilterChip,
+    showKSheet;
 import '../../models/ingredient.dart' show Ingredient;
 import '../../services/ingredient_service.dart' show IngredientService;
 import '../partials/colors.dart';
 import 'purchase_widgets.dart' show PurchaseSheetHeader, PurchaseStatusColors;
 
 /// Popup "Pilih Bahan" (bottom sheet) - dipakai di halaman Buat PO manual
-/// (tombol "Tambah Bahan"). Hanya tampilan, data masih dummy.
+/// (tombol "Tambah Bahan"). Data bahan dari IngredientService (Firestore).
 ///
 /// Bahan yang dipilih dikembalikan lewat Navigator.pop (null jika ditutup).
 /// Bahan yang sudah ada di daftar ([alreadyAdded]) tampil abu-abu & tidak bisa dipilih.
 
-// ============================ MODEL (DUMMY) ============================
+// ============================ MODEL ============================
 enum StokLevel { habis, menipis, aman }
 
 class BahanOption {
@@ -155,7 +155,7 @@ class _PilihBahanSheetState extends State<_PilihBahanSheet> {
   Future<void> _openFilter() async {
     final res = await showKSheet<({Set<String> kategori, Set<StokLevel> status})>(
       context,
-      (_) => _FilterPilihBahanSheet(
+          (_) => _FilterPilihBahanSheet(
         allItems: _latestAll,
         initialKategori: _kategori,
         initialStatus: _status,
@@ -170,10 +170,10 @@ class _PilihBahanSheetState extends State<_PilihBahanSheet> {
   }
 
   static String _statusLabel(StokLevel l) => switch (l) {
-        StokLevel.habis => 'Habis',
-        StokLevel.menipis => 'Menipis',
-        StokLevel.aman => 'Aman',
-      };
+    StokLevel.habis => 'Habis',
+    StokLevel.menipis => 'Menipis',
+    StokLevel.aman => 'Aman',
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -267,19 +267,19 @@ class _PilihBahanSheetState extends State<_PilihBahanSheet> {
                       onTap: added
                           ? null
                           : () {
-                              if (!widget.multiSelect) {
-                                Navigator.pop(context, b);
-                                return;
-                              }
-                              HapticFeedback.selectionClick();
-                              setState(() {
-                                if (isSelected) {
-                                  _selected.remove(b.id);
-                                } else {
-                                  _selected[b.id] = b;
-                                }
-                              });
-                            },
+                        if (!widget.multiSelect) {
+                          Navigator.pop(context, b);
+                          return;
+                        }
+                        HapticFeedback.selectionClick();
+                        setState(() {
+                          if (isSelected) {
+                            _selected.remove(b.id);
+                          } else {
+                            _selected[b.id] = b;
+                          }
+                        });
+                      },
                     );
                   },
                 );
@@ -334,18 +334,18 @@ class _BahanThumb extends StatelessWidget {
   const _BahanThumb({this.photoUrl});
 
   Widget _fallback() => Container(
-        width: 48,
-        height: 48,
-        decoration: BoxDecoration(
-          color: KP.cream,
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: const Icon(
-          Icons.inventory_2_outlined,
-          size: 22,
-          color: KP.brown,
-        ),
-      );
+    width: 48,
+    height: 48,
+    decoration: BoxDecoration(
+      color: KP.cream,
+      borderRadius: BorderRadius.circular(12),
+    ),
+    child: const Icon(
+      Icons.inventory_2_outlined,
+      size: 22,
+      color: KP.brown,
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -355,19 +355,19 @@ class _BahanThumb extends StatelessWidget {
       borderRadius: BorderRadius.circular(12),
       child: url.startsWith('http')
           ? Image.network(
-              url,
-              width: 48,
-              height: 48,
-              fit: BoxFit.cover,
-              errorBuilder: (_, __, ___) => _fallback(),
-            )
+        url,
+        width: 48,
+        height: 48,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => _fallback(),
+      )
           : Image.asset(
-              'assets/images/$url',
-              width: 48,
-              height: 48,
-              fit: BoxFit.cover,
-              errorBuilder: (_, __, ___) => _fallback(),
-            ),
+        'assets/images/$url',
+        width: 48,
+        height: 48,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => _fallback(),
+      ),
     );
   }
 }
@@ -398,10 +398,10 @@ class _BahanRow extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           decoration: selected
               ? BoxDecoration(
-                  color: KP.cream,
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: KP.orange, width: 1.5),
-                )
+            color: KP.cream,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: KP.orange, width: 1.5),
+          )
               : kCardDecoration(),
           child: Opacity(
             opacity: disabled ? 0.55 : 1,
@@ -442,10 +442,10 @@ class _BahanRow extends StatelessWidget {
                   children: [
                     disabled
                         ? const _Chip(
-                            label: 'Sudah dalam daftar',
-                            bg: Color(0xFFEDE6DA),
-                            fg: AppColors.subText,
-                          )
+                      label: 'Sudah dalam daftar',
+                      bg: Color(0xFFEDE6DA),
+                      fg: AppColors.subText,
+                    )
                         : _levelChip(bahan.level),
                     if (!disabled) ...[
                       const SizedBox(height: 4),

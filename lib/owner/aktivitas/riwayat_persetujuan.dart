@@ -22,10 +22,6 @@ class RiwayatPersetujuanPage extends StatefulWidget {
 }
 
 class _RiwayatPersetujuanPageState extends State<RiwayatPersetujuanPage> {
-  // Data contoh untuk PO (Request Restock & Opname memakai data asli).
-  late final List<AkItem> _dummy =
-  (widget.type == 0 || widget.type == 1 || widget.type == 2) ? [] : akPending(widget.type);
-
   void _buka(AkItem it) {
     final Widget p = widget.type == 1
         ? DetailRequestPage(request: it.ref as RestockRequest?)
@@ -71,7 +67,7 @@ class _RiwayatPersetujuanPageState extends State<RiwayatPersetujuanPage> {
         ? realReq.map(akDariRequest).toList()
         : realOp != null
         ? realOp.map(akDariOpnameSession).toList()
-        : _dummy;
+        : const <AkItem>[];
 
     return Scaffold(
       backgroundColor: KP.bg,
@@ -86,7 +82,6 @@ class _RiwayatPersetujuanPageState extends State<RiwayatPersetujuanPage> {
             separatorBuilder: (_, __) => const Divider(height: 1, color: AppColors.navDivider),
             itemBuilder: (_, i) {
               final it = list[i];
-              final isDummy = realPo == null && realReq == null && realOp == null;
               return InkWell(
                 onTap: () => _buka(it),
                 child: Padding(
@@ -94,7 +89,6 @@ class _RiwayatPersetujuanPageState extends State<RiwayatPersetujuanPage> {
                   child: AkApproveRow(
                     type: widget.type,
                     item: it,
-                    onDone: isDummy ? () => setState(() => _dummy.remove(it)) : null,
                     onSetuju: realPo != null
                         ? () async => PoService.instance.putuskan(realPo[i], setuju: true)
                         : realReq != null

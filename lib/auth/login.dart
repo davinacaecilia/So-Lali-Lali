@@ -4,7 +4,6 @@ import 'package:google_fonts/google_fonts.dart';
 import 'auth_widgets.dart';
 import 'daftar.dart';
 import 'lupa_password.dart';
-import '/screen/home.dart';
 
 import '../services/auth_service.dart';
 
@@ -65,9 +64,9 @@ class _LoginScreenState extends State<LoginScreen>
     }
 
     Animation<double> step(double begin, double end) => CurvedAnimation(
-          parent: _entrance,
-          curve: Interval(begin, end, curve: _smartCurve),
-        );
+      parent: _entrance,
+      curve: Interval(begin, end, curve: _smartCurve),
+    );
 
     _headerTextAnim = step(0.22, 0.65);
     _infoAnim = step(0.30, 0.72);
@@ -81,10 +80,10 @@ class _LoginScreenState extends State<LoginScreen>
   }
 
   Widget _reveal(
-    Animation<double> anim,
-    Widget child, {
-    Offset beginOffset = const Offset(0, 0.14),
-  }) {
+      Animation<double> anim,
+      Widget child, {
+        Offset beginOffset = const Offset(0, 0.14),
+      }) {
     return FadeTransition(
       opacity: anim,
       child: SlideTransition(
@@ -115,7 +114,7 @@ class _LoginScreenState extends State<LoginScreen>
         _emailError = null;
         _emailHasError = true;
         _passwordError =
-            'Email atau password salah. Periksa kembali lalu coba lagi.';
+        'Email atau password salah. Periksa kembali lalu coba lagi.';
       } else {
         _emailError = null;
         _emailHasError = false;
@@ -142,7 +141,7 @@ class _LoginScreenState extends State<LoginScreen>
       Navigator.pushNamedAndRemoveUntil(
         context,
         AuthService.routeForRole(role),
-        (_) => false,
+            (_) => false,
       );
     } on AuthException catch (e) {
       if (mounted) _applyLoginError(e.message);
@@ -231,7 +230,7 @@ class _LoginScreenState extends State<LoginScreen>
         ),
       ),
       validator: (value) =>
-          value == null || value.isEmpty ? 'Password wajib diisi' : null,
+      value == null || value.isEmpty ? 'Password wajib diisi' : null,
     );
 
     final forgotButton = Align(
@@ -310,7 +309,7 @@ class _LoginScreenState extends State<LoginScreen>
                               AuthLogoHeader(
                                 title: 'Masuk',
                                 subtitle:
-                                    'Masuk untuk mengelola stok bahan\nbaku usaha Anda.',
+                                'Masuk untuk mengelola stok bahan\nbaku usaha Anda.',
                                 logoWidth: 164,
                                 logoKey: widget.logoKey,
                                 hideLogo: widget.hideLogo,
@@ -344,7 +343,7 @@ class _LoginScreenState extends State<LoginScreen>
                                           color: Colors.white
                                               .withValues(alpha: 0.92),
                                           borderRadius:
-                                              BorderRadius.circular(22),
+                                          BorderRadius.circular(22),
                                           border: Border.all(
                                             color: authOrange
                                                 .withValues(alpha: 0.3),
@@ -434,7 +433,7 @@ class _LoginScreenState extends State<LoginScreen>
                     AuthLogoHeader(
                       title: 'Masuk',
                       subtitle:
-                          'Masuk untuk mengelola stok bahan\nbaku usaha Anda.',
+                      'Masuk untuk mengelola stok bahan\nbaku usaha Anda.',
                       logoKey: widget.logoKey,
                       hideLogo: widget.hideLogo,
                       textAnimation: _headerTextAnim,

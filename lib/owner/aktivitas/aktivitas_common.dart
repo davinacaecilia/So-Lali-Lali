@@ -207,16 +207,6 @@ AkItem akDariTransaksi(TransactionData t) => AkItem(
   ref: t,
 );
 
-const _po = ['PO-0016', 'PT Abdi Jaya', '1 item · Rp 90.000'];
-const _rr = ['RR-241129-002', '1 item', '29 Nov 2026, 19:41'];
-const _op = ['Opname Mingguan', '16 Nov - 22 Nov', '40/40 Bahan'];
-
-/// Daftar menunggu persetujuan. type: 0 PO, 1 Request Restock, 2 Opname.
-List<AkItem> akPending(int type) {
-  final d = [_po, _rr, _op][type];
-  return List.generate(5, (_) => AkItem(d[0], d[1], d[2], AkStatus.menunggu));
-}
-
 // ============================ WIDGET UMUM ============================
 class AkTopBar extends StatelessWidget {
   final String title;
@@ -484,17 +474,17 @@ class _AkDialogState extends State<_AkDialog> {
             Row(children: [
               Expanded(
                   child: _Btn(t ? 'Kembali' : 'Batal', null,
-                      () => Navigator.pop(context))),
+                          () => Navigator.pop(context))),
               const SizedBox(width: 12),
               Expanded(
                 child: _Btn(t ? 'Tolak' : 'Setuju', t ? AppColors.red : KP.orange,
-                    () {
-                  if (t && _c.text.trim().isEmpty) {
-                    setState(() => _err = true);
-                    return;
-                  }
-                  Navigator.pop(context, _c.text.trim());
-                }),
+                        () {
+                      if (t && _c.text.trim().isEmpty) {
+                        setState(() => _err = true);
+                        return;
+                      }
+                      Navigator.pop(context, _c.text.trim());
+                    }),
               ),
             ]),
           ]),

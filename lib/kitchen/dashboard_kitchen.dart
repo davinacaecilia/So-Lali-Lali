@@ -40,7 +40,7 @@ class DashboardKitchenPage extends StatelessWidget {
                 const SizedBox(width: 12),
                 _QuickAction(
                   icon: Icons.assignment_outlined,
-                  label: 'Opname\nHarian',
+                  label: 'Opname\nMingguan',
                   color: KP.navy,
                   onTap: () => store.tab.value = 4,
                 ),
