@@ -207,8 +207,6 @@ class _TambahSupplier2PageState extends State<TambahSupplier2Page> {
       context,
       options: semua.map(BahanOption.fromIngredient).toList(),
       usedIds: _bahan.map((b) => b.option.id).toSet(),
-      onTambahBaru: () =>
-          _pesan('Tambahkan bahan baru lewat tab Bahan, lalu kembali ke sini.'),
       mode: PilihBahanMode.supplier,
       usedLabel: 'Sudah ditambahkan',
     );

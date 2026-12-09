@@ -122,9 +122,8 @@ const List<BahanOption> daftarBahanContoh = [
 
 /// Membuka pop up Pilih Bahan. Mengembalikan null jika ditutup tanpa memilih.
 /// [usedIds] / [usedNames] = bahan yang sudah dipakai (tidak bisa dipilih).
-/// [onTambahBaru] dipanggil setelah pop up tertutup, saat tombol
-/// "Bahan tidak ada? Tambah bahan baru" ditekan. Kalau null, tombolnya
-/// tidak ditampilkan.
+/// [onTambahBaru] tidak dipakai lagi (tombol "Tambah bahan baru" sudah
+/// dihapus); parameter dipertahankan agar pemanggil lama tidak error.
 Future<PickedBahan?> showPilihBahanSheet(
     BuildContext context, {
       required List<BahanOption> options,
@@ -410,11 +409,7 @@ class _PilihBahanSheetState extends State<PilihBahanSheet> {
           ),
         ),
 
-        // ===== Footer (hanya bila ada aksi "tambah bahan baru") =====
-        if (widget.onTambahBaru != null)
-          _buildFooter()
-        else
-          SizedBox(height: MediaQuery.of(context).padding.bottom + 8),
+        SizedBox(height: MediaQuery.of(context).padding.bottom + 8),
       ],
     );
   }
@@ -473,40 +468,6 @@ class _PilihBahanSheetState extends State<PilihBahanSheet> {
               else
                 const Icon(Icons.chevron_right, size: 22, color: _brown),
             ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildFooter() {
-    return Container(
-      width: double.infinity,
-      decoration: const BoxDecoration(
-        color: Color(0xFFFCF9F5),
-        border: Border(top: BorderSide(color: _divider)),
-      ),
-      child: SafeArea(
-        top: false,
-        child: InkWell(
-          onTap: () {
-            final cb = widget.onTambahBaru;
-            Navigator.pop(context);
-            cb?.call();
-          },
-          child: Padding(
-            padding: EdgeInsets.symmetric(vertical: 22),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(Icons.add_circle_outline, size: 18, color: _slate),
-                SizedBox(width: 8),
-                Text(
-                  'Bahan tidak ada? Tambah bahan baru',
-                  style: ks(14, w: FontWeight.w600, c: _slate),
-                ),
-              ],
-            ),
           ),
         ),
       ),
