@@ -3,6 +3,7 @@ import '../../kasir/kasir_theme.dart' show ks;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../constants/ingredient_options.dart' show formatQty;
 import '../../constants/supplier_options.dart';
@@ -297,29 +298,21 @@ class _DetailSupplierPageState extends State<DetailSupplierPage> {
     if (s == null || s.isDeleted) return _pesanTengah('Supplier tidak ditemukan.');
 
     final bahan = _bahan;
-    final punyaBahan = bahan.isNotEmpty;
 
-    return Column(
-      children: [
-        Expanded(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(12, 18, 12, 16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _buildProfil(s),
-                const SizedBox(height: 16),
-                _buildTombolKontak(),
-                const SizedBox(height: 22),
-                _buildInfoKontak(s),
-                const SizedBox(height: 22),
-                _buildBahan(s, bahan),
-              ],
-            ),
-          ),
-        ),
-        _buildBottomPO(punyaBahan),
-      ],
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(12, 18, 12, 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _buildProfil(s),
+          const SizedBox(height: 16),
+          _buildTombolKontak(s),
+          const SizedBox(height: 22),
+          _buildInfoKontak(s),
+          const SizedBox(height: 22),
+          _buildBahan(s, bahan),
+        ],
+      ),
     );
   }
 
@@ -392,7 +385,40 @@ class _DetailSupplierPageState extends State<DetailSupplierPage> {
   }
 
   // ===== Tombol Telepon & WhatsApp =====
-  Widget _buildTombolKontak() {
+  /// "+62 812-3344-5566" / "0812-3344-5566" -> "628123344556" (tanpa + / spasi / strip).
+  String _nomorInternasional(String raw) {
+    var d = raw.replaceAll(RegExp(r'[^0-9]'), '');
+    if (d.isEmpty) return '';
+    if (d.startsWith('62')) return d;
+    d = d.replaceFirst(RegExp(r'^0+'), '');
+    return '62$d';
+  }
+
+  Future<void> _bukaKontak(Uri uri, String gagal) async {
+    try {
+      final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
+      if (!ok) _pesan(gagal);
+    } catch (e) {
+      debugPrint('buka kontak error: $e');
+      _pesan(gagal);
+    }
+  }
+
+  Future<void> _telepon(SupplierData s) async {
+    final no = _nomorInternasional(s.phone);
+    if (no.isEmpty) return _pesan('Nomor telepon supplier belum diisi.');
+    await _bukaKontak(Uri(scheme: 'tel', path: '+$no'),
+        'Tidak bisa membuka aplikasi telepon.');
+  }
+
+  Future<void> _whatsapp(SupplierData s) async {
+    final no = _nomorInternasional(s.phone);
+    if (no.isEmpty) return _pesan('Nomor WhatsApp supplier belum diisi.');
+    await _bukaKontak(Uri.parse('https://wa.me/$no'),
+        'Tidak bisa membuka WhatsApp. Pastikan aplikasinya terpasang.');
+  }
+
+  Widget _buildTombolKontak(SupplierData s) {
     Widget tombol(IconData icon, String label, VoidCallback onTap) {
       return Expanded(
         child: SizedBox(
@@ -417,13 +443,9 @@ class _DetailSupplierPageState extends State<DetailSupplierPage> {
       padding: const EdgeInsets.symmetric(horizontal: 13),
       child: Row(
         children: [
-          tombol(Icons.call, 'Telepon', () {
-            // TODO: buka dialer (url_launcher: tel:)
-          }),
+          tombol(Icons.call, 'Telepon', () => _telepon(s)),
           const SizedBox(width: 12),
-          tombol(Icons.chat, 'WhatsApp', () {
-            // TODO: buka WhatsApp (url_launcher)
-          }),
+          tombol(Icons.chat, 'WhatsApp', () => _whatsapp(s)),
         ],
       ),
     );
@@ -583,7 +605,7 @@ class _DetailSupplierPageState extends State<DetailSupplierPage> {
               style: ks(14, w: FontWeight.w700, c: KP.ink)),
           const SizedBox(height: 8),
           Text(
-            'Tambahkan bahan baku yang dipasok oleh supplier ini untuk mulai mengelola stok dan PO.',
+            'Tambahkan bahan baku yang dipasok oleh supplier ini untuk mulai mengelola stok.',
             textAlign: TextAlign.center,
             style: ks(12.5, c: AppColors.photoHint, h: 1.4),
           ),
@@ -601,49 +623,6 @@ class _DetailSupplierPageState extends State<DetailSupplierPage> {
             ),
           ),
         ],
-      ),
-    );
-  }
-
-  // ===== Tombol Buat Purchase Order =====
-  Widget _buildBottomPO(bool punyaBahan) {
-    return SafeArea(
-      top: false,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(25, 6, 25, 18),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (!punyaBahan)
-              Padding(
-                padding: EdgeInsets.only(bottom: 8),
-                child: Text('Tambahkan bahan dulu untuk membuat pesanan',
-                    style: ks(12, c: AppColors.photoHint)),
-              ),
-            SizedBox(
-              width: double.infinity,
-              height: 50,
-              child: ElevatedButton.icon(
-                onPressed: punyaBahan
-                    ? () => _pesan('Pembuatan PO dikerjakan di tahap berikutnya')
-                    : null,
-                icon: const Icon(Icons.add_shopping_cart, size: 20),
-                label: Text('Buat Purchase Order',
-                    style:
-                    ks(15, w: FontWeight.w700)),
-                style: ElevatedButton.styleFrom(
-                  elevation: 0,
-                  backgroundColor: KP.orange,
-                  foregroundColor: AppColors.white,
-                  disabledBackgroundColor: AppColors.navDivider,
-                  disabledForegroundColor: AppColors.mutedIcon,
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8)),
-                ),
-              ),
-            ),
-          ],
-        ),
       ),
     );
   }
