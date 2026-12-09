@@ -219,8 +219,6 @@ class _DetailSupplierPageState extends State<DetailSupplierPage> {
       usedIds: _items.map((e) => e.ingredientId).toSet(),
       usedLabel: 'Sudah disuplai',
       mode: PilihBahanMode.supplier,
-      onTambahBaru: () =>
-          _pesan('Tambahkan bahan baru lewat tab Bahan, lalu kembali ke sini.'),
     );
     if (!mounted || picked == null) return;
     await _jalankan(
