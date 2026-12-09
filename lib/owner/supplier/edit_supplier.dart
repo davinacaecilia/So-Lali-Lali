@@ -3,8 +3,12 @@ import '../../kasir/kasir_theme.dart' show ks;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../constants/supplier_options.dart';
+import '../../purchasing/purchase/purchase_widgets.dart' show SheetDropdownField;
+import '../../services/ingredient_service.dart' show ServiceException;
+import '../../services/supplier_service.dart';
 import '../partials/colors.dart';
-import 'edit_rincianbahan.dart' show EditInformasiMenuPage;
+import 'edit_rincianbahan.dart' show EditRincianBahanPage;
 
 /// Hasil halaman Edit Supplier (dikirim balik lewat Navigator.pop).
 /// Kalau [dihapus] true, halaman pemanggil sebaiknya menghapus supplier-nya.
@@ -27,41 +31,29 @@ class EditSupplierResult {
 }
 
 /// Halaman Edit Informasi Supplier.
-///
-/// Contoh membuka dari halaman lain:
-/// ```dart
-/// final hasil = await Navigator.push<EditSupplierResult>(
-///   context,
-///   MaterialPageRoute(
-///     builder: (_) => EditSupplierPage(
-///       nama: s.nama,
-///       pic: s.pic,
-///       telp: s.telp,
-///       email: s.email,
-///       alamat: s.alamat,
-///       onAturBahan: () { /* TODO: buka halaman rincian bahan */ },
-///     ),
-///   ),
-/// );
-/// ```
+/// Menyimpan lewat [SupplierService.updateSupplier]; "Hapus supplier" memakai
+/// soft delete ([SupplierService.deleteSupplier]) dan mengembalikan
+/// [EditSupplierResult.dihapus] = true ke halaman pemanggil.
 class EditSupplierPage extends StatefulWidget {
+  final String supplierId;
   final String nama;
   final String pic;
   final String telp; // boleh "0812-...", "+62 812-..." atau "812..."
   final String email;
   final String alamat;
-
-  /// Dipanggil saat "Atur Rincian Bahan yang Disuplai" ditekan.
-  final VoidCallback? onAturBahan;
+  final String paymentTerm;
+  final bool isActive;
 
   const EditSupplierPage({
     super.key,
+    required this.supplierId,
     required this.nama,
     required this.pic,
     required this.telp,
     required this.email,
     required this.alamat,
-    this.onAturBahan,
+    required this.paymentTerm,
+    required this.isActive,
   });
 
   @override
@@ -74,6 +66,9 @@ class _EditSupplierPageState extends State<EditSupplierPage> {
   late final TextEditingController _telp;
   late final TextEditingController _email;
   late final TextEditingController _alamat;
+  String? _termin;
+  late bool _aktif;
+  bool _saving = false;
 
   // Error baru ditampilkan setelah tombol "Simpan Perubahan" ditekan
   bool _tampilError = false;
@@ -86,6 +81,8 @@ class _EditSupplierPageState extends State<EditSupplierPage> {
     _telp = TextEditingController(text: _normalisasiTelp(widget.telp));
     _email = TextEditingController(text: widget.email);
     _alamat = TextEditingController(text: widget.alamat);
+    _termin = kPaymentTerms.contains(widget.paymentTerm) ? widget.paymentTerm : null;
+    _aktif = widget.isActive;
   }
 
   @override
@@ -110,6 +107,12 @@ class _EditSupplierPageState extends State<EditSupplierPage> {
     return buf.toString();
   }
 
+  // Batas panjang harus sama dengan firestore.rules (isValidSupplier)
+  static const int _maxNama = 100;
+  static const int _maxPic = 100;
+  static const int _maxEmail = 150;
+  static const int _maxAlamat = 300;
+
   // ===== Validasi =====
   bool get _emailValid =>
       RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(_email.text.trim());
@@ -121,10 +124,20 @@ class _EditSupplierPageState extends State<EditSupplierPage> {
 
   bool get _valid =>
       _nama.text.trim().isNotEmpty &&
-      _pic.text.trim().isNotEmpty &&
-      _telpValid &&
-      _emailValid &&
-      _alamat.text.trim().isNotEmpty;
+          _pic.text.trim().isNotEmpty &&
+          _telpValid &&
+          _emailValid &&
+          _alamat.text.trim().isNotEmpty;
+
+  /// true jika ada isian yang berbeda dari data awal.
+  bool get _berubah =>
+      _nama.text.trim() != widget.nama.trim() ||
+          _pic.text.trim() != widget.pic.trim() ||
+          _telp.text.trim() != _normalisasiTelp(widget.telp) ||
+          _email.text.trim() != widget.email.trim() ||
+          _alamat.text.trim() != widget.alamat.trim() ||
+          (_termin ?? widget.paymentTerm) != widget.paymentTerm ||
+          _aktif != widget.isActive;
 
   String? _errWajib(TextEditingController c, String pesan) =>
       (_tampilError && c.text.trim().isEmpty) ? pesan : null;
@@ -147,38 +160,79 @@ class _EditSupplierPageState extends State<EditSupplierPage> {
 
   // ===== Aksi =====
   EditSupplierResult _hasil({bool dihapus = false}) => EditSupplierResult(
-        nama: _nama.text.trim(),
-        pic: _pic.text.trim(),
-        telp: '+62 ${_telp.text.trim()}',
-        email: _email.text.trim(),
-        alamat: _alamat.text.trim(),
-        dihapus: dihapus,
-      );
+    nama: _nama.text.trim(),
+    pic: _pic.text.trim(),
+    telp: '+62 ${_telp.text.trim()}',
+    email: _email.text.trim(),
+    alamat: _alamat.text.trim(),
+    dihapus: dihapus,
+  );
 
-  void _simpan() {
+  void _pesan(String teks) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(teks)));
+  }
+
+  Future<void> _simpan() async {
     FocusScope.of(context).unfocus();
     if (!_valid) {
       setState(() => _tampilError = true);
       return;
     }
-    // TODO: kirim perubahan ke API
-    Navigator.pop(context, _hasil());
+    final hasil = _hasil();
+    if (!_berubah) {
+      _pesan('Tidak ada perubahan');
+      Navigator.pop(context, hasil);
+      return;
+    }
+    setState(() => _saving = true);
+    try {
+      await SupplierService.instance.updateSupplier(
+        widget.supplierId,
+        name: hasil.nama,
+        pic: hasil.pic,
+        phone: hasil.telp,
+        email: hasil.email,
+        address: hasil.alamat,
+        paymentTerm: _termin ?? widget.paymentTerm,
+        isActive: _aktif,
+      );
+      if (!mounted) return;
+      _pesan('Perubahan supplier disimpan');
+      Navigator.pop(context, hasil);
+    } on ServiceException catch (e) {
+      _pesan(e.message);
+    } catch (e) {
+      debugPrint('edit supplier error: $e');
+      _pesan('Terjadi kesalahan. Coba lagi.');
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
   }
 
   Future<void> _hapus() async {
-    FocusScope.of(context).unfocus();
-
-    // >>> PANGGIL POPUP HAPUS SUPPLIER (kodenya ada di paling bawah file ini)
     final yakin = await showDialog<bool>(
       context: context,
-      builder: (_) => _HapusSupplierDialog(namaSupplier: _nama.text.trim().isEmpty
-          ? widget.nama
-          : _nama.text.trim()),
+      builder: (_) => _HapusSupplierDialog(namaSupplier: widget.nama),
     );
+    if (yakin != true || !mounted) return;
 
-    if (!mounted || yakin != true) return;
-    // TODO: hapus supplier lewat API
-    Navigator.pop(context, _hasil(dihapus: true));
+    setState(() => _saving = true);
+    try {
+      await SupplierService.instance.deleteSupplier(widget.supplierId);
+      if (!mounted) return;
+      _pesan('Supplier dihapus');
+      Navigator.pop(context, _hasil(dihapus: true));
+    } on ServiceException catch (e) {
+      _pesan(e.message);
+    } catch (e) {
+      debugPrint('hapus supplier error: $e');
+      _pesan('Terjadi kesalahan. Coba lagi.');
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
   }
 
   // ===== Komponen =====
@@ -210,6 +264,7 @@ class _EditSupplierPageState extends State<EditSupplierPage> {
     TextInputType? keyboard,
     int minLines = 1,
     int maxLines = 1,
+    int? maxLength,
     String? errorText,
   }) {
     return Padding(
@@ -222,10 +277,13 @@ class _EditSupplierPageState extends State<EditSupplierPage> {
             controller: controller,
             onChanged: (_) => setState(() {}),
             keyboardType: keyboard,
+            inputFormatters: [
+              if (maxLength != null) LengthLimitingTextInputFormatter(maxLength),
+            ],
             minLines: minLines,
             maxLines: maxLines,
             textAlignVertical:
-                maxLines > 1 ? TextAlignVertical.top : TextAlignVertical.center,
+            maxLines > 1 ? TextAlignVertical.top : TextAlignVertical.center,
             style: ks(14.5, w: FontWeight.w700, c: KP.ink),
             decoration: InputDecoration(
               hintText: hint,
@@ -234,7 +292,7 @@ class _EditSupplierPageState extends State<EditSupplierPage> {
               filled: true,
               fillColor: Colors.white,
               contentPadding:
-                  const EdgeInsets.symmetric(horizontal: 16, vertical: 17),
+              const EdgeInsets.symmetric(horizontal: 16, vertical: 17),
               enabledBorder: _border(),
               focusedBorder: _border(width: 1.6),
               errorBorder: _border(color: AppColors.red),
@@ -261,8 +319,8 @@ class _EditSupplierPageState extends State<EditSupplierPage> {
               color: Colors.white,
               borderRadius: BorderRadius.circular(10),
             ),
-        foregroundDecoration: BoxDecoration(borderRadius: BorderRadius.circular(10), border: Border.all(
-                  color: err != null ? AppColors.red : KP.brown)),
+            foregroundDecoration: BoxDecoration(borderRadius: BorderRadius.circular(10), border: Border.all(
+                color: err != null ? AppColors.red : KP.brown)),
             child: Row(
               children: [
                 Container(
@@ -287,7 +345,7 @@ class _EditSupplierPageState extends State<EditSupplierPage> {
                       hintStyle: ks(14.5, c: AppColors.mutedText),
                       border: InputBorder.none,
                       contentPadding:
-                          EdgeInsets.symmetric(horizontal: 14, vertical: 17),
+                      EdgeInsets.symmetric(horizontal: 14, vertical: 17),
                     ),
                   ),
                 ),
@@ -305,19 +363,87 @@ class _EditSupplierPageState extends State<EditSupplierPage> {
     );
   }
 
+  Widget _buildTermin() {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Text('Termin Pembayaran',
+                style: ks(14, w: FontWeight.w700, c: KP.ink)),
+          ),
+          SheetDropdownField<String>(
+            value: _termin,
+            items: kPaymentTerms,
+            labelOf: (t) => t,
+            sheetTitle: 'Pilih Termin Pembayaran',
+            sheetSubtitle: 'Kesepakatan waktu pelunasan transaksi',
+            hint: widget.paymentTerm.isEmpty
+                ? 'Pilih termin pembayaran'
+                : widget.paymentTerm,
+            height: 54,
+            borderRadius: 10,
+            fillColor: Colors.white,
+            borderColor: KP.brown,
+            iconColor: KP.brown,
+            iconSize: 24,
+            textStyle: ks(14.5, c: KP.brown),
+            onChanged: (v) => setState(() => _termin = v),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAktif() {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 18),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: KP.brown),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Status Supplier',
+                      style: ks(14, w: FontWeight.w700, c: KP.ink)),
+                  Text(_aktif ? 'Aktif' : 'Nonaktif',
+                      style: ks(12, c: AppColors.neutralText)),
+                ],
+              ),
+            ),
+            Switch(
+              value: _aktif,
+              activeColor: KP.orange,
+              onChanged: _saving ? null : (v) => setState(() => _aktif = v),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildHapus() {
     return Align(
       alignment: Alignment.centerLeft,
       child: InkWell(
-        onTap: _hapus,
+        onTap: _saving ? null : _hapus,
         borderRadius: BorderRadius.circular(6),
         child: Padding(
-          padding: EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.delete_outline, size: 18, color: AppColors.red),
-              SizedBox(width: 6),
+              const Icon(Icons.delete_outline, size: 18, color: AppColors.red),
+              const SizedBox(width: 6),
               Text('Hapus supplier',
                   style: ks(13.5, w: FontWeight.w700, c: AppColors.red)),
             ],
@@ -332,13 +458,15 @@ class _EditSupplierPageState extends State<EditSupplierPage> {
       color: AppColors.filterRowBg,
       borderRadius: BorderRadius.circular(8),
       child: InkWell(
-      onTap: () {
-  Navigator.push(
-    context,
-    MaterialPageRoute(builder: (_) => const EditInformasiMenuPage()),
-  );
-},
-
+        onTap: _saving
+            ? null
+            : () => Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) =>
+                EditRincianBahanPage(supplierId: widget.supplierId),
+          ),
+        ),
         borderRadius: BorderRadius.circular(8),
         child: SizedBox(
           width: double.infinity,
@@ -376,7 +504,7 @@ class _EditSupplierPageState extends State<EditSupplierPage> {
             Expanded(
               child: SingleChildScrollView(
                 keyboardDismissBehavior:
-                    ScrollViewKeyboardDismissBehavior.onDrag,
+                ScrollViewKeyboardDismissBehavior.onDrag,
                 padding: const EdgeInsets.fromLTRB(25, 22, 25, 12),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -384,12 +512,14 @@ class _EditSupplierPageState extends State<EditSupplierPage> {
                     _field(
                       label: 'Nama Supplier',
                       controller: _nama,
+                      maxLength: _maxNama,
                       hint: 'Contoh: CV Sumber Pangan Jaya',
                       errorText: _errWajib(_nama, 'Nama supplier wajib diisi'),
                     ),
                     _field(
                       label: 'Nama PIC (Person In Charge)',
                       controller: _pic,
+                      maxLength: _maxPic,
                       hint: 'Nama kontak utama',
                       errorText: _errWajib(_pic, 'Nama PIC wajib diisi'),
                     ),
@@ -397,6 +527,7 @@ class _EditSupplierPageState extends State<EditSupplierPage> {
                     _field(
                       label: 'Email Perusahaan',
                       controller: _email,
+                      maxLength: _maxEmail,
                       hint: 'contoh@perusahaan.com',
                       keyboard: TextInputType.emailAddress,
                       errorText: _errEmail,
@@ -404,13 +535,16 @@ class _EditSupplierPageState extends State<EditSupplierPage> {
                     _field(
                       label: 'Alamat Gudang / Kantor',
                       controller: _alamat,
+                      maxLength: _maxAlamat,
                       hint:
-                          'Masukkan alamat lengkap kantor atau gudang supplier...',
+                      'Masukkan alamat lengkap kantor atau gudang supplier...',
                       keyboard: TextInputType.multiline,
                       minLines: 4,
                       maxLines: 4,
                       errorText: _errWajib(_alamat, 'Alamat wajib diisi'),
                     ),
+                    _buildTermin(),
+                    _buildAktif(),
                   ],
                 ),
               ),
@@ -431,18 +565,25 @@ class _EditSupplierPageState extends State<EditSupplierPage> {
                       width: double.infinity,
                       height: 56,
                       child: ElevatedButton.icon(
-                        onPressed: _simpan,
+                        onPressed: _saving ? null : _simpan,
                         style: ElevatedButton.styleFrom(
                           elevation: 0,
                           backgroundColor: _valid
                               ? KP.orange
                               : AppColors.buttonBg,
                           foregroundColor:
-                              _valid ? AppColors.white : AppColors.buttonText,
+                          _valid ? AppColors.white : AppColors.buttonText,
                           shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(8)),
                         ),
-                        icon: const Icon(Icons.check_circle_outline, size: 20),
+                        icon: _saving
+                            ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(
+                              strokeWidth: 2, color: Colors.white),
+                        )
+                            : const Icon(Icons.check_circle_outline, size: 20),
                         label: Text('Simpan Perubahan',
                             style: ks(16, w: FontWeight.w700)),
                       ),
@@ -535,7 +676,7 @@ class _HapusSupplierDialog extends StatelessWidget {
                   borderRadius: BorderRadius.circular(16),
                 ),
                 child:
-                    const Icon(Icons.delete_outline, size: 32, color: _red),
+                const Icon(Icons.delete_outline, size: 32, color: _red),
               ),
               const SizedBox(height: 20),
 
@@ -557,7 +698,7 @@ class _HapusSupplierDialog extends StatelessWidget {
 
               // ----- keterangan -----
               Text(
-                'Supplier akan dihapus dari\ndaftar supplier', // <<< TEKS
+                'Supplier akan dihapus dari daftar supplier. Bahan yang memakainya sebagai supplier utama akan dikosongkan.', // <<< TEKS
                 textAlign: TextAlign.center,
                 style: ks(14, c: _textDark, h: 1.4),
               ),

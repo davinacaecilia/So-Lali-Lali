@@ -10,7 +10,11 @@ import '../../models/ingredient.dart';
 import '../../models/supplier_data.dart';
 import '../../services/ingredient_service.dart';
 import '../../services/supplier_service.dart';
+import '../../purchasing/purchase/purchase_widgets.dart' show slideFromRightRoute;
 import '../partials/colors.dart';
+import 'edit_supplier.dart';
+import 'popup_pilihbahan.dart' show BahanOption, PilihBahanMode, showPilihBahanSheet;
+import 'popup_ubahharga.dart' show UbahHargaSheet;
 
 // ===== Model tampilan =====
 enum StatusStok { aman, menipis, habis }
@@ -169,6 +173,96 @@ class _DetailSupplierPageState extends State<DetailSupplierPage> {
       ..showSnackBar(SnackBar(content: Text(teks)));
   }
 
+  /// Jalankan aksi tulis ke Firestore, tampilkan hasilnya sebagai snackbar.
+  Future<void> _jalankan(Future<void> Function() aksi, String sukses) async {
+    try {
+      await aksi();
+      _pesan(sukses);
+    } on ServiceException catch (e) {
+      _pesan(e.message);
+    } catch (e) {
+      debugPrint('aksi supplier error: $e');
+      _pesan('Terjadi kesalahan. Coba lagi.');
+    }
+  }
+
+  Future<void> _editSupplier(SupplierData s) async {
+    final hasil = await Navigator.push<EditSupplierResult>(
+      context,
+      slideFromRightRoute(EditSupplierPage(
+        supplierId: s.id,
+        nama: s.name,
+        pic: s.pic,
+        telp: s.phone,
+        email: s.email,
+        alamat: s.address,
+        paymentTerm: s.paymentTerm,
+        isActive: s.isActive,
+      )),
+    );
+    if (!mounted) return;
+    if (hasil?.dihapus == true) Navigator.pop(context); // supplier sudah dihapus
+  }
+
+  Future<void> _tambahBahan(SupplierData s) async {
+    if (!_ingredientsLoaded) {
+      _pesan('Memuat daftar bahan, coba lagi sebentar.');
+      return;
+    }
+    if (_ingredients.isEmpty) {
+      _pesan('Belum ada bahan. Tambahkan bahan dulu di tab Bahan.');
+      return;
+    }
+    final picked = await showPilihBahanSheet(
+      context,
+      options: _ingredients.map(BahanOption.fromIngredient).toList(),
+      usedIds: _items.map((e) => e.ingredientId).toSet(),
+      usedLabel: 'Sudah disuplai',
+      mode: PilihBahanMode.supplier,
+      onTambahBaru: () =>
+          _pesan('Tambahkan bahan baru lewat tab Bahan, lalu kembali ke sini.'),
+    );
+    if (!mounted || picked == null) return;
+    await _jalankan(
+          () => SupplierService.instance.saveItems(s.id, upserts: [
+        SupplierItemInput(
+          ingredientId: picked.option.id,
+          price: picked.price,
+          isMain: picked.isMain,
+        ),
+      ]),
+      'Bahan ditambahkan',
+    );
+  }
+
+  Future<void> _ubahHarga(SupplierData s, BahanSupplier b) async {
+    final id = b.ingredientId;
+    if (id == null) return;
+    final hasil = await UbahHargaSheet.show(
+      context,
+      namaBahan: b.nama,
+      kategori: b.kategori,
+      satuan: b.satuan,
+      hargaAwal: b.harga,
+      utama: b.utama,
+      namaSupplier: s.name,
+      idSupplier: s.id,
+    );
+    if (!mounted || hasil == null) return;
+    if (hasil.hapus) {
+      await _jalankan(
+            () => SupplierService.instance.removeItem(s.id, id),
+        'Bahan dihapus dari supplier',
+      );
+    } else {
+      await _jalankan(
+            () => SupplierService.instance
+            .updatePrice(s.id, id, hasil.harga!, isMain: hasil.utama),
+        'Harga diperbarui',
+      );
+    }
+  }
+
   // ------------------------------------------------------------
   // BUILD
   // ------------------------------------------------------------
@@ -221,7 +315,7 @@ class _DetailSupplierPageState extends State<DetailSupplierPage> {
                 const SizedBox(height: 22),
                 _buildInfoKontak(s),
                 const SizedBox(height: 22),
-                _buildBahan(bahan),
+                _buildBahan(s, bahan),
               ],
             ),
           ),
@@ -286,8 +380,8 @@ class _DetailSupplierPageState extends State<DetailSupplierPage> {
                       const SizedBox(width: 3),
                       Text(s.isActive ? 'Aktif' : 'Nonaktif',
                           style: ks(11, w: FontWeight.w600, c: s.isActive
-                                  ? AppColors.green
-                                  : AppColors.red)),
+                              ? AppColors.green
+                              : AppColors.red)),
                     ],
                   ),
                 ),
@@ -391,8 +485,7 @@ class _DetailSupplierPageState extends State<DetailSupplierPage> {
           _sectionTitle(
             'Informasi Kontak',
             GestureDetector(
-              // TODO (tahap edit): buka halaman Edit Supplier
-              onTap: () => _pesan('Edit supplier dikerjakan di tahap berikutnya'),
+              onTap: () => _editSupplier(s),
               behavior: HitTestBehavior.opaque,
               child: const Padding(
                 padding: EdgeInsets.all(4),
@@ -413,7 +506,7 @@ class _DetailSupplierPageState extends State<DetailSupplierPage> {
   }
 
   // ===== Bahan yang Disuplai =====
-  Widget _buildBahan(List<BahanSupplier> bahan) {
+  Widget _buildBahan(SupplierData s, List<BahanSupplier> bahan) {
     final perluDipesan =
         bahan.where((b) => b.status != StatusStok.aman).length;
 
@@ -424,9 +517,7 @@ class _DetailSupplierPageState extends State<DetailSupplierPage> {
           _sectionTitle(
             'Bahan yang Disuplai (${bahan.length})',
             GestureDetector(
-              // TODO (tahap edit): tambah bahan ke supplier ini
-              onTap: () =>
-                  _pesan('Menambah bahan ke supplier dikerjakan di tahap berikutnya'),
+              onTap: () => _tambahBahan(s),
               child: Text('+ Tambah',
                   style: ks(13.5, w: FontWeight.w500, c: AppColors.sectionText)),
             ),
@@ -437,12 +528,10 @@ class _DetailSupplierPageState extends State<DetailSupplierPage> {
             ...bahan.asMap().entries.map((e) => _BahanTile(
               bahan: e.value,
               isLast: e.key == bahan.length - 1,
-              // TODO (tahap edit): buka popup Ubah Harga
-              onTap: () =>
-                  _pesan('Ubah harga dikerjakan di tahap berikutnya'),
+              onTap: () => _ubahHarga(s, e.value),
             )),
           ] else
-            _buildEmptyState(),
+            _buildEmptyState(s),
         ],
       ),
     );
@@ -469,7 +558,7 @@ class _DetailSupplierPageState extends State<DetailSupplierPage> {
     );
   }
 
-  Widget _buildEmptyState() {
+  Widget _buildEmptyState(SupplierData s) {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(22, 28, 22, 28),
@@ -502,8 +591,7 @@ class _DetailSupplierPageState extends State<DetailSupplierPage> {
           ),
           const SizedBox(height: 18),
           OutlinedButton.icon(
-            onPressed: () =>
-                _pesan('Menambah bahan ke supplier dikerjakan di tahap berikutnya'),
+            onPressed: () => _tambahBahan(s),
             icon: const Icon(Icons.add, size: 18, color: AppColors.barDark),
             label: Text('Tambah Bahan',
                 style: ks(13.5, w: FontWeight.w600, c: AppColors.barDark)),
