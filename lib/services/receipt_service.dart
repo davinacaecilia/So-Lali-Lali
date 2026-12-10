@@ -11,6 +11,8 @@ import '../models/purchase_order.dart';
 import '../models/receipt_data.dart';
 import 'cloudinary_service.dart';
 import 'ingredient_service.dart' show ServiceException;
+import 'company_service.dart';
+import 'po_service.dart' show PoService;
 
 /// Penerimaan barang dari PO yang sudah disetujui Owner.
 /// Data di purchase_orders/{poCode}/receipts. Tiap penerimaan menambah stok bahan
@@ -54,7 +56,19 @@ class ReceiptService extends ChangeNotifier {
     final user = FirebaseAuth.instance.currentUser;
     if (_sub != null || user == null || (_ulang?.isActive ?? false)) return;
     _uid = user.uid;
-    _sub = _db.collectionGroup('receipts').snapshots().listen((s) {
+    if (!CompanyService.instance.ready) {
+      CompanyService.instance.ensureLoaded().catchError((_) {}).whenComplete(() {
+        _ulang?.cancel();
+        _ulang = Timer(const Duration(seconds: 1), _mulai);
+      });
+      return;
+    }
+    // Butuh indeks collection-group: receipts.ownerId (Ascending).
+    _sub = _db
+        .collectionGroup('receipts')
+        .where('ownerId', isEqualTo: CompanyService.instance.id)
+        .snapshots()
+        .listen((s) {
       error = null;
       siap = true;
       _byPo.clear();
@@ -114,7 +128,9 @@ class ReceiptService extends ChangeNotifier {
     final me = await _db.collection('users').doc(user.uid).get();
     final nama = (me.data()?['name'] as String?) ?? '';
 
-    final poRef = _db.collection('purchase_orders').doc(po.code);
+    await CompanyService.instance.ensureLoaded();
+    final poRef =
+    _db.collection('purchase_orders').doc(PoService.instance.docIdOf(po.code));
     final rcRef = poRef.collection('receipts').doc();
 
     try {
@@ -160,6 +176,7 @@ class ReceiptService extends ChangeNotifier {
           });
         }
         tx.set(rcRef, {
+          'ownerId': CompanyService.instance.id,
           'number': sebelumnya.length + 1,
           'items': [for (final l in masuk) l.toMap()],
           'photoUrl': fotoUrl,

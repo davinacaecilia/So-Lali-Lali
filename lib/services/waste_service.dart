@@ -6,6 +6,7 @@ import '../constants/ingredient_options.dart';
 import '../models/ingredient.dart';
 import '../models/waste_data.dart';
 import 'ingredient_service.dart' show ServiceException;
+import 'company_service.dart';
 
 class WasteService {
   WasteService._();
@@ -19,10 +20,12 @@ class WasteService {
   bool _syncingExpired = false;
 
   /// Stream seluruh data waste diurutkan dari yang terbaru.
-  Stream<List<WasteItem>> watchAll() => _col
-      .orderBy('createdAt', descending: true)
-      .snapshots()
-      .map((s) => s.docs.map(WasteItem.fromDoc).toList());
+  Stream<List<WasteItem>> watchAll() =>
+      CompanyService.instance.scope(_col).snapshots().map((s) {
+        final list = s.docs.map(WasteItem.fromDoc).toList();
+        list.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+        return list;
+      });
 
   /// Catat waste manual (hanya untuk keterangan 'Rusak' atau 'Tumpah').
   /// Mengurangi stok batch & totalStock bahan secara atomik dalam transaksi.
@@ -81,7 +84,7 @@ class WasteService {
         }
 
         final currentBatchQty =
-            (batchSnap.data()?['quantity'] as num? ?? 0).toInt();
+        (batchSnap.data()?['quantity'] as num? ?? 0).toInt();
         if (baseQty > currentBatchQty) {
           throw ServiceException('Jumlah melebihi stok batch.');
         }
@@ -121,6 +124,7 @@ class WasteService {
         });
 
         tx.set(wasteRef, {
+          'ownerId': CompanyService.instance.id,
           'ingredientId': ingredient.id,
           'ingredientName': ingredient.name,
           'categoryKey': ingredient.categoryKey,
@@ -159,13 +163,16 @@ class WasteService {
       final now = DateTime.now();
       final startOfToday = DateTime(now.year, now.month, now.day);
 
-      final ingSnaps = await _ingredientsCol
+      // Hanya bahan milik perusahaan ini. Filter stok > 0 dilakukan di sini
+      // (bukan di query) supaya tidak butuh indeks komposit tambahan.
+      final ingSnaps = await CompanyService.instance
+          .scope(_ingredientsCol)
           .where('isActive', isEqualTo: true)
-          .where('totalStock', isGreaterThan: 0)
           .get();
 
       for (final ingDoc in ingSnaps.docs) {
         final ingData = ingDoc.data();
+        if (((ingData['totalStock'] as num?) ?? 0) <= 0) continue;
         final nearest = (ingData['nearestExpiry'] as Timestamp?)?.toDate();
         // Jika nearestExpiry masih >= hari ini, berarti belum ada batch expired.
         if (nearest != null && !nearest.isBefore(startOfToday)) continue;
@@ -228,6 +235,7 @@ class WasteService {
 
             final wasteRef = _col.doc('exp_${ingDoc.id}_${b.id}');
             tx.set(wasteRef, {
+              'ownerId': CompanyService.instance.id,
               'ingredientId': ingDoc.id,
               'ingredientName': (freshData['name'] as String?) ?? '',
               'categoryKey': (freshData['categoryKey'] as String?) ?? 'lainnya',

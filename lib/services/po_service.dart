@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 
 import '../kitchen/kitchen_model.dart' show KitchenStore, RestockRequest, RestockStatus;
 import '../../models/purchase_order.dart';
+import 'company_service.dart';
 
 /// Data PO dari Firestore (koleksi `purchase_orders`, doc id = kode PO)
 /// + supplier & harga dari koleksi `suppliers`.
@@ -15,6 +16,12 @@ class PoService extends ChangeNotifier {
   static final PoService instance = PoService._();
 
   final List<PurchaseOrder> _orders = [];
+  /// kode PO -> id dokumen Firestore (PO baru: `{ownerId}_{kode}`, PO lama: kode).
+  final Map<String, String> _docIds = {};
+
+  /// Id dokumen untuk sebuah PO (dipakai juga oleh ReceiptService).
+  String docIdOf(String code) =>
+      _docIds[code] ?? CompanyService.instance.prefixed(code);
   StreamSubscription? _sub;
   Object? error;
   bool siap = false; // true setelah snapshot pertama masuk
@@ -48,9 +55,20 @@ class PoService extends ChangeNotifier {
     final user = FirebaseAuth.instance.currentUser;
     if (_sub != null || user == null || (_ulang?.isActive ?? false)) return;
     _uid = user.uid;
-    _sub = _col.snapshots().listen((s) {
+    if (!CompanyService.instance.ready) {
+      // Profil/ownerId belum termuat: coba lagi sebentar lagi.
+      CompanyService.instance.ensureLoaded().catchError((_) {}).whenComplete(() {
+        _ulang?.cancel();
+        _ulang = Timer(const Duration(seconds: 1), _mulai);
+      });
+      return;
+    }
+    _sub = CompanyService.instance.scope(_col).snapshots().listen((s) {
       error = null;
       siap = true;
+      _docIds
+        ..clear()
+        ..addEntries(s.docs.map((d) => MapEntry((d.data()['code'] as String?) ?? d.id, d.id)));
       _orders
         ..clear()
         ..addAll(s.docs.map(_dariDoc))
@@ -118,7 +136,9 @@ class PoService extends ChangeNotifier {
 
   /// Supplier yang aktif dan belum dihapus.
   Future<List<PoSupplier>> loadSuppliers() async {
-    final s = await _db.collection('suppliers').get();
+    final s = await CompanyService.instance
+        .scope(_db.collection('suppliers'))
+        .get();
     final list = <PoSupplier>[
       for (final doc in s.docs)
         if (doc.data()['isDeleted'] != true && doc.data()['isActive'] != false)
@@ -150,40 +170,43 @@ class PoService extends ChangeNotifier {
     final me = await _db.collection('users').doc(user.uid).get();
     final nama = (me.data()?['name'] as String?) ?? '';
 
-    // Kode PO-yymmdd-001, nomor urut per hari (hitung dari server, bukan list lokal).
+    await CompanyService.instance.ensureLoaded();
+    final cid = CompanyService.instance.id;
+
+    // Kode PO-yymmdd-001, nomor urut per hari per perusahaan (counter di Firestore).
     final now = DateTime.now();
-    final awalHari = DateTime(now.year, now.month, now.day);
     String dua(int n) => n.toString().padLeft(2, '0');
     final tgl = '${dua(now.year % 100)}${dua(now.month)}${dua(now.day)}';
-    final hariIni = await _col
-        .where('createdAt', isGreaterThanOrEqualTo: Timestamp.fromDate(awalHari))
-        .count()
-        .get();
-    var seq = (hariIni.count ?? 0) + 1;
+    final counterRef = _db
+        .collection('counters')
+        .doc(CompanyService.instance.counterId('po-$tgl'));
 
-    final batch = _db.batch();
-    final baru = <String>{};
-    for (final g in drafts) {
-      final kode = 'PO-$tgl-${(seq++).toString().padLeft(3, '0')}';
-      batch.set(_col.doc(kode), {
-        'code': kode,
-        'supplierId': g.supplierId,
-        'supplierName': g.supplierName,
-        'status': 'menunggu',
-        'requestedBy': user.uid,
-        'requestedByName': nama,
-        'requestCode': requestCode,
-        'createdAt': FieldValue.serverTimestamp(),
-        'items': [
-          for (final i in g.items)
-            {'ingredientId': i.ingredientId, 'name': i.name, 'unit': i.unit, 'qty': i.qty, 'price': i.price},
-        ],
-        'total': g.total,
-      });
-      baru.addAll(g.items.map((i) => i.name));
-    }
     try {
-      await batch.commit();
+      await _db.runTransaction((tx) async {
+        final c = await tx.get(counterRef);
+        var seq = ((c.data()?['last'] as num?) ?? 0).toInt();
+        for (final g in drafts) {
+          seq++;
+          final kode = 'PO-$tgl-${seq.toString().padLeft(3, '0')}';
+          tx.set(_col.doc(CompanyService.instance.prefixed(kode)), {
+            'ownerId': cid,
+            'code': kode,
+            'supplierId': g.supplierId,
+            'supplierName': g.supplierName,
+            'status': 'menunggu',
+            'requestedBy': user.uid,
+            'requestedByName': nama,
+            'requestCode': requestCode,
+            'createdAt': FieldValue.serverTimestamp(),
+            'items': [
+              for (final i in g.items)
+                {'ingredientId': i.ingredientId, 'name': i.name, 'unit': i.unit, 'qty': i.qty, 'price': i.price},
+            ],
+            'total': g.total,
+          });
+        }
+        tx.set(counterRef, {'last': seq});
+      });
     } on FirebaseException catch (e) {
       throw e.code == 'permission-denied'
           ? 'Hanya Purchasing yang dapat membuat PO.'
@@ -239,9 +262,10 @@ class PoService extends ChangeNotifier {
 
   Future<void> _ubah(PurchaseOrder po, Map<String, dynamic> data) async {
     try {
-      await _col.doc(po.code).update(data);
+      final docId = docIdOf(po.code);
+      await _col.doc(docId).update(data);
       // Perbarui daftar lokal langsung, tidak menunggu snapshot.
-      final baru = _dariDoc(await _col.doc(po.code).get());
+      final baru = _dariDoc(await _col.doc(docId).get());
       final i = _orders.indexWhere((o) => o.code == po.code);
       if (i >= 0) {
         _orders[i] = baru;

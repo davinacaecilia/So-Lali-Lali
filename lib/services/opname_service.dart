@@ -5,6 +5,7 @@ import '../constants/ingredient_options.dart';
 import '../models/ingredient.dart';
 import '../models/opname_data.dart';
 import 'ingredient_service.dart' show ServiceException;
+import 'company_service.dart';
 
 class OpnameService {
   OpnameService._();
@@ -15,10 +16,12 @@ class OpnameService {
   CollectionReference<Map<String, dynamic>> get _ingredientsCol =>
       _db.collection('ingredients');
 
-  Stream<List<OpnameSession>> watchAll() => _col
-      .orderBy('createdAt', descending: true)
-      .snapshots()
-      .map((s) => s.docs.map(OpnameSession.fromDoc).toList());
+  Stream<List<OpnameSession>> watchAll() =>
+      CompanyService.instance.scope(_col).snapshots().map((s) {
+        final list = s.docs.map(OpnameSession.fromDoc).toList();
+        list.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+        return list;
+      });
 
   Stream<OpnameSession?> watchOne(String id) => _col
       .doc(id)
@@ -42,14 +45,16 @@ class OpnameService {
 
     try {
       final (monday, sunday) = weekRangeFor(DateTime.now());
-      final docId =
-          'week_${monday.year}-${monday.month.toString().padLeft(2, '0')}-${monday.day.toString().padLeft(2, '0')}';
+      await CompanyService.instance.ensureLoaded();
+      final docId = CompanyService.instance.prefixed(
+          'week_${monday.year}-${monday.month.toString().padLeft(2, '0')}-${monday.day.toString().padLeft(2, '0')}');
       final docRef = _col.doc(docId);
 
       final existing = await docRef.get();
       if (existing.exists) return docId;
 
-      final ingSnap = await _ingredientsCol.orderBy('name').get();
+      final ingSnap =
+      await CompanyService.instance.scope(_ingredientsCol).get();
       final activeIngredients = ingSnap.docs
           .map(Ingredient.fromDoc)
           .where((i) => i.isActive)
@@ -63,20 +68,21 @@ class OpnameService {
       final items = activeIngredients
           .map(
             (i) => OpnameLineItem(
-              ingredientId: i.id,
-              code: i.code,
-              name: i.name,
-              categoryKey: i.categoryKey,
-              unitKey: i.unitKey,
-              systemStock: i.totalStock,
-            ).toMap(),
-          )
+          ingredientId: i.id,
+          code: i.code,
+          name: i.name,
+          categoryKey: i.categoryKey,
+          unitKey: i.unitKey,
+          systemStock: i.totalStock,
+        ).toMap(),
+      )
           .toList();
 
       await _db.runTransaction((tx) async {
         final snap = await tx.get(docRef);
         if (snap.exists) return;
         tx.set(docRef, {
+          'ownerId': CompanyService.instance.id,
           'title': 'Opname Mingguan',
           'startDate': Timestamp.fromDate(monday),
           'endDate': Timestamp.fromDate(sunday),
@@ -118,14 +124,14 @@ class OpnameService {
         final updatedItems = session.items
             .map(
               (item) => item.ingredientId == ingredientId
-                  ? item
-                      .copyWith(
-                        physicalStock: physicalStock,
-                        clearPhysical: physicalStock == null,
-                      )
-                      .toMap()
-                  : item.toMap(),
-            )
+              ? item
+              .copyWith(
+            physicalStock: physicalStock,
+            clearPhysical: physicalStock == null,
+          )
+              .toMap()
+              : item.toMap(),
+        )
             .toList();
 
         tx.update(docRef, {'items': updatedItems});

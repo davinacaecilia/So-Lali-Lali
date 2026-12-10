@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import '../services/company_service.dart';
 
 /// Satu baris item pada satu penerimaan barang.
 class ReceiptLine {
@@ -65,7 +66,8 @@ class PoReceipt {
     final d = doc.data() ?? {};
     return PoReceipt(
       id: doc.id,
-      poCode: doc.reference.parent.parent?.id ?? '',
+      poCode: CompanyService.instance
+          .stripPrefix(doc.reference.parent.parent?.id ?? ''),
       number: ((d['number'] as num?) ?? 1).toInt(),
       items: [
         for (final e in (d['items'] as List? ?? const []))

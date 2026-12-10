@@ -3,6 +3,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import '../constants/supplier_options.dart';
 import '../models/supplier_data.dart';
 import 'ingredient_service.dart' show ServiceException;
+import 'company_service.dart';
 
 /// Satu bahan yang akan disuplai (input untuk addSupplier).
 class SupplierItemInput {
@@ -27,12 +28,14 @@ class SupplierService {
 
   // ---------- BACA ----------
 
-  Stream<List<SupplierData>> watchAll() => _col.orderBy('name').snapshots().map(
-        (s) => s.docs
-        .map(SupplierData.fromDoc)
-        .where((x) => !x.isDeleted)
-        .toList(),
-  );
+  Stream<List<SupplierData>> watchAll() =>
+      CompanyService.instance.scope(_col).snapshots().map(
+            (s) => s.docs
+            .map(SupplierData.fromDoc)
+            .where((x) => !x.isDeleted)
+            .toList()
+          ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase())),
+      );
 
   Stream<SupplierData?> watchOne(String id) => _col
       .doc(id)
@@ -71,7 +74,7 @@ class SupplierService {
     }
 
     final ref = _col.doc();
-    final counterRef = _db.collection('counters').doc('suppliers');
+    final counterRef = _db.collection('counters').doc(CompanyService.instance.counterId('suppliers'));
     final prefix = supplierPrefix(name);
 
     try {
@@ -94,6 +97,7 @@ class SupplierService {
         // ---- lalu tulis ----
         tx.set(counterRef, {'last': next});
         tx.set(ref, {
+          'ownerId': CompanyService.instance.id,
           'code': code,
           'name': name.trim(),
           'pic': pic.trim(),

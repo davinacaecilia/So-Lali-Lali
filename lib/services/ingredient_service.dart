@@ -3,6 +3,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 
 import '../constants/ingredient_options.dart';
 import '../models/ingredient.dart';
+import 'company_service.dart';
 
 class ServiceException implements Exception {
   final String message;
@@ -21,9 +22,14 @@ class IngredientService {
 
   // ---------- BACA ----------
 
-  Stream<List<Ingredient>> watchAll() => _col.orderBy('name').snapshots().map(
-        (s) => s.docs.map(Ingredient.fromDoc).where((i) => i.isActive).toList(),
-  );
+  Stream<List<Ingredient>> watchAll() =>
+      CompanyService.instance.scope(_col).snapshots().map(
+            (s) => s.docs
+            .map(Ingredient.fromDoc)
+            .where((i) => i.isActive)
+            .toList()
+          ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase())),
+      );
 
   Stream<Ingredient?> watchOne(String id) => _col
       .doc(id)
@@ -42,7 +48,9 @@ class IngredientService {
   /// Jumlah menu aktif yang memakai bahan ini di resepnya.
   Future<int> countRecipesUsing(String ingredientId) async {
     try {
-      final menus = await _db.collection('menus').get();
+      final menus = await CompanyService.instance
+          .scope(_db.collection('menus'))
+          .get();
       var count = 0;
       for (final m in menus.docs) {
         final data = m.data();
@@ -77,7 +85,7 @@ class IngredientService {
     final unit = unitByKey(unitKey);
     final prefix = categoryByKey(categoryKey).prefix;
     final ref = _col.doc();
-    final counterRef = _db.collection('counters').doc('ingredients');
+    final counterRef = _db.collection('counters').doc(CompanyService.instance.counterId('ingredients'));
 
     final initialBase = (initialStock * unit.factor).round();
     final today = DateTime.now();
@@ -95,6 +103,7 @@ class IngredientService {
 
         tx.set(counterRef, {'last': next});
         tx.set(ref, {
+          'ownerId': CompanyService.instance.id,
           'code': code,
           'name': name,
           'categoryKey': categoryKey,
@@ -166,7 +175,9 @@ class IngredientService {
   /// penulisan, jadi berhasil seluruhnya atau tidak sama sekali.
   Future<void> deleteIngredient(String id) async {
     try {
-      final menus = await _db.collection('menus').get();
+      final menus = await CompanyService.instance
+          .scope(_db.collection('menus'))
+          .get();
       final batch = _db.batch();
 
       for (final m in menus.docs) {

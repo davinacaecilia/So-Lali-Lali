@@ -95,18 +95,6 @@ class _InformasiBahanPageState extends State<InformasiBahanPage> {
     if (result?.deleted == true && mounted) Navigator.pop(context);
   }
 
-  void _tambahPersediaan() {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Penambahan persediaan menyusul (menunggu alur PO / request restock)',
-          ),
-        ),
-      );
-  }
-
   // ------------------------------------------------------------
   // BUILD
   // ------------------------------------------------------------
@@ -395,20 +383,7 @@ class _InformasiBahanPageState extends State<InformasiBahanPage> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            _sectionTitle('Persediaan'),
-            Material(
-              color: KP.orange,
-              borderRadius: BorderRadius.circular(8),
-              child: InkWell(
-                borderRadius: BorderRadius.circular(8),
-                onTap: _tambahPersediaan,
-                child: const SizedBox(
-                  width: 42,
-                  height: 42,
-                  child: Icon(Icons.add, color: Colors.white, size: 22),
-                ),
-              ),
-            ),
+            _sectionTitle('Persediaan')
           ],
         ),
         const SizedBox(height: 6),

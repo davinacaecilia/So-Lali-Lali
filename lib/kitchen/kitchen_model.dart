@@ -10,6 +10,7 @@ import '../models/restock_data.dart' show RestockLine;
 import '../models/waste_data.dart';
 import '../services/restock_service.dart' show RestockService;
 import '../services/waste_service.dart';
+import '../services/company_service.dart';
 
 // ---------------------------------------------------------------------------
 // Helper format
@@ -357,7 +358,14 @@ class KitchenStore extends ChangeNotifier {
     final user = FirebaseAuth.instance.currentUser;
     if (_subRequest != null || user == null || (_ulangRequest?.isActive ?? false)) return;
     _uidRequest = user.uid;
-    _subRequest = _colRequest.snapshots().listen((s) {
+    if (!CompanyService.instance.ready) {
+      CompanyService.instance.ensureLoaded().catchError((_) {}).whenComplete(() {
+        _ulangRequest?.cancel();
+        _ulangRequest = Timer(const Duration(seconds: 1), _mulaiSinkronRequest);
+      });
+      return;
+    }
+    _subRequest = CompanyService.instance.scope(_colRequest).snapshots().listen((s) {
       errorRequest = null;
       _requests
         ..clear()
