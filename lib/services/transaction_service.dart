@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import 'ingredient_service.dart' show ServiceException;
+import 'company_service.dart';
 
 /// Status transaksi yang tersimpan di Firestore (field `status`).
 class TrxStatus {
@@ -52,6 +53,7 @@ class TransactionService {
     int limit = 300,
   }) =>
       _col
+          .where('ownerId', isEqualTo: CompanyService.instance.id)
           .orderBy('createdAt', descending: true)
           .limit(limit)
           .snapshots()
@@ -81,7 +83,7 @@ class TransactionService {
     final dayKey = '${(now.year % 100).toString().padLeft(2, '0')}'
         '${now.month.toString().padLeft(2, '0')}'
         '${now.day.toString().padLeft(2, '0')}';
-    final counterRef = _db.collection('counters').doc('trx-$dayKey');
+    final counterRef = _db.collection('counters').doc(CompanyService.instance.counterId('trx-$dayKey'));
     final ref = _col.doc();
     var code = '';
 
@@ -106,7 +108,7 @@ class TransactionService {
 
         final ingSnaps = <String, DocumentSnapshot<Map<String, dynamic>>>{};
         final batchSnaps =
-            <String, List<DocumentSnapshot<Map<String, dynamic>>>>{};
+        <String, List<DocumentSnapshot<Map<String, dynamic>>>>{};
         for (final n in needs) {
           ingSnaps[n.ingredientId] = await tx.get(ingRefs[n.ingredientId]!);
           final list = <DocumentSnapshot<Map<String, dynamic>>>[];
@@ -177,6 +179,7 @@ class TransactionService {
 
         tx.set(counterRef, {'last': next});
         tx.set(ref, {
+          'ownerId': CompanyService.instance.id,
           'code': code,
           'cashierId': cashierId,
           'cashierName': cashierName,
@@ -189,10 +192,10 @@ class TransactionService {
           'items': items,
           'stockUsage': needs
               .map((n) => {
-                    'ingredientId': n.ingredientId,
-                    'name': n.name,
-                    'qty': n.qty,
-                  })
+            'ingredientId': n.ingredientId,
+            'name': n.name,
+            'qty': n.qty,
+          })
               .toList(),
           'createdAt': FieldValue.serverTimestamp(),
           'updatedAt': FieldValue.serverTimestamp(),
@@ -217,10 +220,10 @@ class TransactionService {
   }
 
   Future<void> _changeStatus(
-    String id,
-    String status, {
-    String? cancelReason,
-  }) async {
+      String id,
+      String status, {
+        String? cancelReason,
+      }) async {
     if (id.isEmpty) throw ServiceException('Transaksi tidak valid.');
     final ref = _col.doc(id);
     try {

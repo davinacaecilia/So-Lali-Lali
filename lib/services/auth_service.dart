@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:flutter/foundation.dart';
+import 'company_service.dart';
 
 /// Error yang pesannya sudah siap ditampilkan ke user.
 class AuthException implements Exception {
@@ -83,8 +84,10 @@ class AuthService {
           'email': user.email ?? '',
           'role': 'owner',
           'isActive': true,
+          'ownerId': user.uid, // perusahaan = uid Owner
           'createdAt': FieldValue.serverTimestamp(),
         });
+        CompanyService.instance.set(user.uid);
         return 'owner';
       }
 
@@ -98,6 +101,7 @@ class AuthService {
         await logout();
         throw AuthException('Akun Anda nonaktif. Hubungi Owner.');
       }
+      CompanyService.instance.setFromUserDoc(user.uid, data);
       return 'owner';
     } on GoogleSignInException catch (e) {
       if (e.code == GoogleSignInExceptionCode.canceled) return null;
@@ -143,6 +147,7 @@ class AuthService {
         'email': email,
         'role': 'owner',
         'isActive': true,
+        'ownerId': cred.user!.uid, // perusahaan = uid Owner
         'createdAt': FieldValue.serverTimestamp(),
       });
     } on FirebaseAuthException catch (e) {
@@ -166,6 +171,7 @@ class AuthService {
       await logout();
       throw AuthException('Akun Anda nonaktif. Hubungi Owner.');
     }
+    CompanyService.instance.setFromUserDoc(uid, data);
     return data['role'] as String;
   }
 
@@ -216,6 +222,7 @@ class AuthService {
   }
 
   Future<void> logout() async {
+    CompanyService.instance.clear();
     await _auth.signOut();
     if (_googleReady) await GoogleSignIn.instance.signOut();
   }

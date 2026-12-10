@@ -11,7 +11,9 @@ class StaffService {
 
   final _col = FirebaseFirestore.instance.collection('users');
 
+  /// Hanya staff milik Owner yang sedang login (ownerId == uid Owner).
   Stream<List<StaffData>> watchAll() => _col
+      .where('ownerId', isEqualTo: FirebaseAuth.instance.currentUser?.uid ?? '')
       .where('role', whereIn: kStaffRoles.map((r) => r.key).toList())
       .snapshots()
       .map((s) => s.docs.map(StaffData.fromDoc).toList()
@@ -47,6 +49,7 @@ class StaffService {
         'email': email.trim(),
         'role': role,
         'isActive': true,
+        'ownerId': FirebaseAuth.instance.currentUser?.uid, // perusahaan Owner pembuat
         'createdBy': FirebaseAuth.instance.currentUser?.uid,
         'createdAt': FieldValue.serverTimestamp(),
       });

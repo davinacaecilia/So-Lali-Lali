@@ -3,6 +3,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 
 import '../models/restock_data.dart';
 import 'ingredient_service.dart' show ServiceException;
+import 'company_service.dart';
 
 class RestockService {
   RestockService._();
@@ -12,10 +13,12 @@ class RestockService {
   CollectionReference<Map<String, dynamic>> get _col =>
       _db.collection('restock_requests');
 
-  Stream<List<RestockRequest>> watchAll() => _col
-      .orderBy('createdAt', descending: true)
-      .snapshots()
-      .map((s) => s.docs.map(RestockRequest.fromDoc).toList());
+  Stream<List<RestockRequest>> watchAll() =>
+      CompanyService.instance.scope(_col).snapshots().map((s) {
+        final list = s.docs.map(RestockRequest.fromDoc).toList();
+        list.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+        return list;
+      });
 
   Stream<RestockRequest?> watchOne(String id) => _col
       .doc(id)
@@ -36,28 +39,33 @@ class RestockService {
 
     try {
       final me = await _db.collection('users').doc(uid).get();
+      await CompanyService.instance.ensureLoaded();
       final ref = _col.doc();
 
-      // Kode format RR-yymmdd-001, nomor urut per hari.
+      // Kode format RR-yymmdd-001, nomor urut per hari per perusahaan
+      // (counter, bukan count query, supaya tidak butuh indeks tambahan).
       final now = DateTime.now();
-      final awalHari = DateTime(now.year, now.month, now.day);
-      final hariIni = await _col
-          .where('createdAt', isGreaterThanOrEqualTo: Timestamp.fromDate(awalHari))
-          .count()
-          .get();
-      final seq = (hariIni.count ?? 0) + 1;
       String dua(int n) => n.toString().padLeft(2, '0');
-      final code =
-          'RR-${dua(now.year % 100)}${dua(now.month)}${dua(now.day)}-${seq.toString().padLeft(3, '0')}';
+      final tgl = '${dua(now.year % 100)}${dua(now.month)}${dua(now.day)}';
+      final counterRef = _db
+          .collection('counters')
+          .doc(CompanyService.instance.counterId('rr-$tgl'));
 
-      await ref.set({
-        'code': code,
-        'status': RestockStatus.diajukan,
-        'requestedBy': uid,
-        'requestedByName': me.data()?['name'] ?? '',
-        'neededBy': Timestamp.fromDate(neededBy),
-        'items': items.map((i) => i.toMap()).toList(),
-        'createdAt': FieldValue.serverTimestamp(),
+      await _db.runTransaction((tx) async {
+        final c = await tx.get(counterRef);
+        final seq = ((c.data()?['last'] as num?) ?? 0).toInt() + 1;
+        final code = 'RR-$tgl-${seq.toString().padLeft(3, '0')}';
+        tx.set(counterRef, {'last': seq});
+        tx.set(ref, {
+          'ownerId': CompanyService.instance.id,
+          'code': code,
+          'status': RestockStatus.diajukan,
+          'requestedBy': uid,
+          'requestedByName': me.data()?['name'] ?? '',
+          'neededBy': Timestamp.fromDate(neededBy),
+          'items': items.map((i) => i.toMap()).toList(),
+          'createdAt': FieldValue.serverTimestamp(),
+        });
       });
       return ref.id;
     } on FirebaseException catch (e) {

@@ -4,6 +4,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import '../constants/menu_options.dart';
 import '../models/menu_data.dart';
 import 'ingredient_service.dart' show ServiceException;
+import 'company_service.dart';
 
 class MenuService {
   MenuService._();
@@ -14,9 +15,14 @@ class MenuService {
 
   // ---------- BACA ----------
 
-  Stream<List<MenuData>> watchAll() => _col.orderBy('name').snapshots().map(
-        (s) => s.docs.map(MenuData.fromDoc).where((m) => m.isActive).toList(),
-  );
+  Stream<List<MenuData>> watchAll() =>
+      CompanyService.instance.scope(_col).snapshots().map(
+            (s) => s.docs
+            .map(MenuData.fromDoc)
+            .where((m) => m.isActive)
+            .toList()
+          ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase())),
+      );
 
   Stream<MenuData?> watchOne(String id) => _col
       .doc(id)
@@ -39,7 +45,7 @@ class MenuService {
 
     final prefix = menuCategoryByKey(categoryKey).prefix;
     final ref = _col.doc();
-    final counterRef = _db.collection('counters').doc('menus');
+    final counterRef = _db.collection('counters').doc(CompanyService.instance.counterId('menus'));
 
     try {
       await _db.runTransaction((tx) async {
@@ -49,6 +55,7 @@ class MenuService {
 
         tx.set(counterRef, {'last': next});
         tx.set(ref, {
+          'ownerId': CompanyService.instance.id,
           'code': code,
           'name': name.trim(),
           'categoryKey': categoryKey,
