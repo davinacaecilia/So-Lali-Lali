@@ -10,6 +10,7 @@ import '../../models/ingredient.dart';
 import '../../models/menu_data.dart';
 import '../../services/ingredient_service.dart';
 import '../../services/menu_service.dart';
+import '../../widgets/adaptive_layout.dart';
 import 'daftar_menu.dart';
 import 'popup_pilihbahan.dart';
 
@@ -210,9 +211,10 @@ class _EditResepMenuPageState extends State<EditResepMenuPage> {
         children: [
           _buildHeader(context),
           Expanded(
-            child: SingleChildScrollView(
-              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-              padding: const EdgeInsets.fromLTRB(25, 18, 25, 24),
+            child: AdaptiveCenteredPane(
+              child: SingleChildScrollView(
+                keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                padding: const EdgeInsets.fromLTRB(25, 18, 25, 24),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -228,6 +230,7 @@ class _EditResepMenuPageState extends State<EditResepMenuPage> {
                   _buildAddButton(),
                 ],
               ),
+            ),
             ),
           ),
           _buildBottomPanel(),

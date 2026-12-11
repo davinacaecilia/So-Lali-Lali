@@ -12,6 +12,7 @@ import '../../purchasing/purchase/purchase_widgets.dart' show SheetDropdownField
 import '../../services/cloudinary_service.dart';
 import '../../services/ingredient_service.dart' show ServiceException;
 import '../../services/menu_service.dart';
+import '../../widgets/adaptive_layout.dart';
 import 'daftar_menu.dart';
 import 'edit_resep_menu.dart';
 
@@ -256,8 +257,9 @@ class _EditDetailMenuPageState extends State<EditDetailMenuPage> {
         children: [
           _buildHeader(context),
           Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(25, 19, 25, 24),
+            child: AdaptiveCenteredPane(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(25, 19, 25, 24),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -280,6 +282,7 @@ class _EditDetailMenuPageState extends State<EditDetailMenuPage> {
                   _buildRecipeBar(),
                 ],
               ),
+            ),
             ),
           ),
           _buildSaveButton(),

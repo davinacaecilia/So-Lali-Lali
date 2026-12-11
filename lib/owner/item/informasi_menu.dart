@@ -1,10 +1,10 @@
-import '../../kitchen/kitchen_chrome.dart' show KP, KT, KitchenTopBar, KitchenSearchRow, kCardDecoration;
-import '../../kasir/kasir_theme.dart' show ks;
+import '../../kitchen/kitchen_chrome.dart' show KP, KitchenTopBar;
 import 'package:flutter/material.dart';
 import '../../purchasing/purchase/purchase_widgets.dart' show slideFromRightRoute;
 
 import '../../constants/ingredient_options.dart' show cloudinaryResize;
 import '../../constants/menu_options.dart';
+import '../../widgets/adaptive_layout.dart';
 import 'daftar_menu.dart';
 import 'edit_detail_menu.dart';
 import 'edit_resep_menu.dart';
@@ -17,8 +17,13 @@ import 'edit_resep_menu.dart';
 // =====================================================
 class InformasiMenuPage extends StatefulWidget {
   final MenuModel menu;
+  final bool embedded;
 
-  const InformasiMenuPage({super.key, required this.menu});
+  const InformasiMenuPage({
+    super.key,
+    required this.menu,
+    this.embedded = false,
+  });
 
   @override
   State<InformasiMenuPage> createState() => _InformasiMenuPageState();
@@ -26,6 +31,16 @@ class InformasiMenuPage extends StatefulWidget {
 
 class _InformasiMenuPageState extends State<InformasiMenuPage> {
   late MenuModel menu = widget.menu;
+
+  @override
+  void didUpdateWidget(covariant InformasiMenuPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.menu.id != widget.menu.id ||
+        oldWidget.menu.name != widget.menu.name ||
+        oldWidget.menu.price != widget.menu.price) {
+      menu = widget.menu;
+    }
+  }
 
   // ---------- Warna (disesuaikan dengan desain) ----------
   static const _headerBg = Color(0xFFFFFAF0);
@@ -112,43 +127,47 @@ class _InformasiMenuPageState extends State<InformasiMenuPage> {
   // ------------------------------------------------------------
   @override
   Widget build(BuildContext context) {
+    final content = SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(25, 19, 25, 32),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _buildImage(),
+          const SizedBox(height: 14),
+          Text(
+            menu.name,
+            style: ks(24, w: FontWeight.w700, c: _textDark, h: 1.2),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            'ID: ${menu.id}',
+            style: ks(12.5, c: _grey),
+          ),
+          const SizedBox(height: 28),
+
+          // Bagian Detail Menu
+          _buildSectionTitle('Detail Menu', onEdit: _editDetail),
+          const SizedBox(height: 16),
+          _buildDetailCard(),
+          const SizedBox(height: 26),
+
+          // Bagian Rincian Resep
+          _buildSectionTitle('Rincian Resep', onEdit: _editResep),
+          const SizedBox(height: 14),
+          _buildRecipe(),
+        ],
+      ),
+    );
+
+    if (widget.embedded) return content;
+
     return Scaffold(
       backgroundColor: KP.bg,
       body: Column(
         children: [
           _buildHeader(context),
           Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(25, 19, 25, 32),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _buildImage(),
-                  const SizedBox(height: 14),
-                  Text(
-                    menu.name,
-                    style: ks(24, w: FontWeight.w700, c: _textDark, h: 1.2),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    'ID: ${menu.id}',
-                    style: ks(12.5, c: _grey),
-                  ),
-                  const SizedBox(height: 28),
-
-                  // Bagian Detail Menu
-                  _buildSectionTitle('Detail Menu', onEdit: _editDetail),
-                  const SizedBox(height: 16),
-                  _buildDetailCard(),
-                  const SizedBox(height: 26),
-
-                  // Bagian Rincian Resep
-                  _buildSectionTitle('Rincian Resep', onEdit: _editResep),
-                  const SizedBox(height: 14),
-                  _buildRecipe(),
-                ],
-              ),
-            ),
+            child: AdaptiveCenteredPane(maxWidth: 820, child: content),
           ),
         ],
       ),

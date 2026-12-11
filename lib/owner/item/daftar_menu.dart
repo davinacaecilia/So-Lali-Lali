@@ -3,7 +3,6 @@ import '../partials/bottom_nav.dart' show OwnerBottomNav;
 import '../../kitchen/kitchen_chrome.dart' show KP, KT, kCardDecoration;
 import '../../kitchen/kitchen_widgets.dart'
     show FilterButtonWithBadge, RemovableFilterChip;
-import '../../kasir/kasir_theme.dart' show ks;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -12,6 +11,7 @@ import '../../constants/ingredient_options.dart' show cloudinaryResize;
 import '../../constants/menu_options.dart';
 import '../../models/menu_data.dart';
 import '../../services/menu_service.dart';
+import '../../widgets/adaptive_layout.dart';
 import '../partials/colors.dart';
 import 'filter_menu.dart';
 import 'informasi_menu.dart';
@@ -117,8 +117,9 @@ IconData _menuIconFor(String categoryKey) {
 // =====================================================
 class DaftarMenu extends StatefulWidget {
   final ValueNotifier<VoidCallback?>? fab; // tombol tambah ditaruh di Scaffold ItemPage
+  final Widget? tabletTabBar;
 
-  const DaftarMenu({super.key, this.fab});
+  const DaftarMenu({super.key, this.fab, this.tabletTabBar});
 
   @override
   State<DaftarMenu> createState() => _DaftarMenuState();
@@ -148,6 +149,7 @@ class _DaftarMenuState extends State<DaftarMenu>
   final TextEditingController _searchCtrl = TextEditingController();
   String _query = '';
   FilterMenu _filter = const FilterMenu();
+  String? _selectedId;
 
   @override
   void initState() {
@@ -223,11 +225,37 @@ class _DaftarMenuState extends State<DaftarMenu>
   Widget build(BuildContext context) {
     super.build(context);
     final items = _visible;
+    final layout = KasirAdaptive.of(context);
 
     final fab = widget.fab;
     if (fab != null) {
       final cb = _menu.isNotEmpty ? _goTambah : null;
       WidgetsBinding.instance.addPostFrameCallback((_) => fab.value = cb);
+    }
+
+    if (layout.isTablet) {
+      final clear = OwnerBottomNav.clearance(context);
+      return AdaptiveStickyListLayout(
+        bottomPadding: 100 + clear,
+        scrollToTopBottom: 86 + clear,
+        header: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _buildSearchRow(),
+            if (widget.tabletTabBar != null) ...[
+              const SizedBox(height: 12),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 360),
+                  child: widget.tabletTabBar!,
+                ),
+              ),
+            ],
+          ],
+        ),
+        body: _buildBody(items, tablet: true),
+      );
     }
 
     return Stack(
@@ -247,7 +275,12 @@ class _DaftarMenuState extends State<DaftarMenu>
   }
 
   // ---------- Pilih tampilan: memuat / error / kosong / tidak ketemu / daftar ----------
-  Widget _buildBody(List<MenuModel> items) {
+  Widget _buildBody(
+    List<MenuModel> items, {
+    bool tablet = false,
+    String? selectedId,
+    ValueChanged<MenuModel>? onSelect,
+  }) {
     if (_loading) {
       return const Padding(
         padding: EdgeInsets.only(top: 60),
@@ -289,12 +322,33 @@ class _DaftarMenuState extends State<DaftarMenu>
       );
     }
 
+    if (tablet) {
+      return AdaptiveCardGrid(
+        children: items
+            .map(
+              (e) => _MenuTile(
+                item: e,
+                onTap: () => Navigator.push(
+                  context,
+                  slideFromRightRoute(InformasiMenuPage(menu: e)),
+                ),
+              ),
+            )
+            .toList(),
+      );
+    }
+
     return Column(
       children: items
           .map(
             (e) => _MenuTile(
           item: e,
+          selected: tablet && selectedId == e.id,
           onTap: () {
+            if (tablet && onSelect != null) {
+              onSelect(e);
+              return;
+            }
             Navigator.push(
               context,
               slideFromRightRoute(InformasiMenuPage(menu: e)),
@@ -439,9 +493,10 @@ class _DaftarMenuState extends State<DaftarMenu>
 // =====================================================
 class _MenuTile extends StatelessWidget {
   final MenuModel item;
+  final bool selected;
   final VoidCallback? onTap;
 
-  const _MenuTile({required this.item, this.onTap});
+  const _MenuTile({required this.item, this.selected = false, this.onTap});
 
   static const _peach = AppColors.peach;
   static const _subtitle = AppColors.lightSubtitle;
@@ -493,7 +548,13 @@ class _MenuTile extends StatelessWidget {
         onTap: onTap,
         child: Container(
           padding: const EdgeInsets.all(12),
-          decoration: kCardDecoration(),
+          decoration: selected
+              ? BoxDecoration(
+                  color: KP.cream,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: KP.orange, width: 1.5),
+                )
+              : kCardDecoration(),
           child: Row(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [

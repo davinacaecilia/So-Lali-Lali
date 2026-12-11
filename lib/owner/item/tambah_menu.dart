@@ -8,6 +8,7 @@ import 'package:image_picker/image_picker.dart';
 
 import '../../constants/menu_options.dart';
 import '../../purchasing/purchase/purchase_widgets.dart' show SheetDropdownField, slideFromRightRoute;
+import '../../widgets/adaptive_layout.dart';
 import '../partials/colors.dart';
 import '../partials/owner_stepper.dart';
 import 'tambah_menu(2).dart';
@@ -203,10 +204,11 @@ class _TambahMenuBaruPageState extends State<TambahMenuBaruPage> {
         child: Column(
           children: [
             Expanded(
-              child: SingleChildScrollView(
-                keyboardDismissBehavior:
-                ScrollViewKeyboardDismissBehavior.onDrag,
-                padding: const EdgeInsets.fromLTRB(25, 20, 25, 24),
+              child: AdaptiveCenteredPane(
+                child: SingleChildScrollView(
+                  keyboardDismissBehavior:
+                  ScrollViewKeyboardDismissBehavior.onDrag,
+                  padding: const EdgeInsets.fromLTRB(25, 20, 25, 24),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -240,6 +242,7 @@ class _TambahMenuBaruPageState extends State<TambahMenuBaruPage> {
                     _buildPhotoBox(),
                   ],
                 ),
+              ),
               ),
             ),
 

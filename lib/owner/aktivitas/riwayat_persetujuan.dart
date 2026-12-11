@@ -7,6 +7,7 @@ import '../../models/opname_data.dart';
 import '../../models/purchase_order.dart' show PoStatus, PurchaseOrder;
 import '../../services/po_service.dart';
 import '../../services/opname_service.dart';
+import '../../widgets/adaptive_layout.dart';
 import '../partials/colors.dart';
 import 'aktivitas_common.dart';
 import '../../purchasing/purchase/purchase_widgets.dart' show slideFromRightRoute;
@@ -92,50 +93,54 @@ class _RiwayatPersetujuanPageState extends State<RiwayatPersetujuanPage> {
       backgroundColor: KP.bg,
       body: Column(children: [
         const AkTopBar('Menunggu Persetujuan'),
-        if (list.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(25, 16, 25, 4),
-            child: Row(
+        Expanded(
+          child: AdaptiveCenteredPane(
+            child: Column(
               children: [
-                Expanded(
-                  child: Text(
-                    '${list.length} menunggu persetujuan',
-                    style: ak(13.5, FontWeight.w600, KP.inkSoft),
-                  ),
-                ),
-                InkWell(
-                  onTap: () => setState(() => _terbaru = !_terbaru),
-                  borderRadius: BorderRadius.circular(20),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 12, vertical: 7),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: KP.line),
-                    ),
+                if (list.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(25, 16, 25, 4),
                     child: Row(
-                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(Icons.swap_vert_rounded,
-                            size: 16, color: KP.brown),
-                        const SizedBox(width: 5),
-                        Text(
-                          _terbaru ? 'Terbaru' : 'Terlama',
-                          style: ak(12.5, FontWeight.w600, KP.brown),
+                        Expanded(
+                          child: Text(
+                            '${list.length} menunggu persetujuan',
+                            style: ak(13.5, FontWeight.w600, KP.inkSoft),
+                          ),
+                        ),
+                        InkWell(
+                          onTap: () => setState(() => _terbaru = !_terbaru),
+                          borderRadius: BorderRadius.circular(20),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 12, vertical: 7),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(20),
+                              border: Border.all(color: KP.line),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(Icons.swap_vert_rounded,
+                                    size: 16, color: KP.brown),
+                                const SizedBox(width: 5),
+                                Text(
+                                  _terbaru ? 'Terbaru' : 'Terlama',
+                                  style: ak(12.5, FontWeight.w600, KP.brown),
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
                       ],
                     ),
                   ),
-                ),
-              ],
-            ),
-          ),
-        Expanded(
-          child: list.isEmpty
-              ? Center(child: Text('Tidak ada yang menunggu', style: ak(14, FontWeight.w400, AppColors.mutedText)))
-              : ListView.separated(
-            padding: const EdgeInsets.fromLTRB(25, 12, 25, 24),
+                Expanded(
+                  child: list.isEmpty
+                      ? Center(child: Text('Tidak ada yang menunggu', style: ak(14, FontWeight.w400, AppColors.mutedText)))
+                      : ListView.separated(
+                    padding: const EdgeInsets.fromLTRB(25, 12, 25, 24),
             itemCount: list.length,
             separatorBuilder: (_, __) => const SizedBox(height: 10),
             itemBuilder: (_, i) {
@@ -168,6 +173,10 @@ class _RiwayatPersetujuanPageState extends State<RiwayatPersetujuanPage> {
               );
             },
           ),
+        ),
+        ],
+        ),
+        ),
         ),
       ]),
     );

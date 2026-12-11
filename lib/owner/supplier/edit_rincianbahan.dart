@@ -9,6 +9,7 @@ import '../../models/ingredient.dart';
 import '../../models/supplier_data.dart';
 import '../../services/ingredient_service.dart';
 import '../../services/supplier_service.dart';
+import '../../widgets/adaptive_layout.dart';
 import 'popup_pilihbahan.dart'
     show BahanOption, PickedBahan, PilihBahanMode, showPilihBahanSheet;
 import 'popup_ubahharga.dart' show UbahHargaSheet;
@@ -224,15 +225,25 @@ class _EditRincianBahanPageState extends State<EditRincianBahanPage> {
       body: Column(
         children: [
           const KitchenTopBar(title: 'Atur Rincian Bahan'),
-          if (_supplier != null) _SupplierCard(supplier: _supplier!),
-          Expanded(child: _isi(rows)),
-          SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
-              child: _SaveButton(
-                saving: _saving,
-                onPressed: (_loading || _saving || _draft.isEmpty) ? null : _simpan,
+          Expanded(
+            child: AdaptiveCenteredPane(
+              child: Column(
+                children: [
+                  if (_supplier != null) _SupplierCard(supplier: _supplier!),
+                  Expanded(child: _isi(rows)),
+                  SafeArea(
+                    top: false,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+                      child: _SaveButton(
+                        saving: _saving,
+                        onPressed: (_loading || _saving || _draft.isEmpty)
+                            ? null
+                            : _simpan,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           ),

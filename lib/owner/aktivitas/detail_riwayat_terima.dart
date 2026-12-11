@@ -7,6 +7,7 @@ import '../../models/receipt_data.dart' show PoReceipt;
 import '../../purchasing/terima/nota_detail_widgets.dart';
 import '../../services/po_service.dart';
 import '../../services/receipt_service.dart';
+import '../../widgets/adaptive_layout.dart';
 import '../partials/colors.dart';
 import 'aktivitas_common.dart';
 import 'detail_aktivitas.dart' show DetailPoPage;
@@ -176,9 +177,11 @@ class DetailRiwayatTerimaPage extends StatelessWidget {
                   }
                 }
 
-                return ListView(
-                  padding: EdgeInsets.fromLTRB(20, 16, 20, MediaQuery.paddingOf(context).bottom + 24),
-                  children: body,
+                return AdaptiveCenteredPane(
+                  child: ListView(
+                    padding: EdgeInsets.fromLTRB(20, 16, 20, MediaQuery.paddingOf(context).bottom + 24),
+                    children: body,
+                  ),
                 );
               },
             ),

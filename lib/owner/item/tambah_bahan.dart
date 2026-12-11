@@ -7,6 +7,7 @@ import 'package:image_picker/image_picker.dart';
 
 import '../../constants/ingredient_options.dart';
 import '../../purchasing/purchase/purchase_widgets.dart' show SheetDropdownField;
+import '../../widgets/adaptive_layout.dart';
 import '../partials/colors.dart';
 import '../partials/owner_stepper.dart';
 import 'pilih_satuan.dart';
@@ -191,8 +192,9 @@ class _TambahBahanBaruPageState extends State<TambahBahanBaruPage> {
         children: [
           _buildHeader(context),
           Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(25, 20, 25, 0),
+            child: AdaptiveCenteredPane(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(25, 20, 25, 0),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -232,6 +234,7 @@ class _TambahBahanBaruPageState extends State<TambahBahanBaruPage> {
                   const SizedBox(height: 62),
                 ],
               ),
+            ),
             ),
           ),
           _buildBottom(),

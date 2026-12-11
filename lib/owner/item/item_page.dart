@@ -1,10 +1,9 @@
-import '../../kitchen/kitchen_chrome.dart' show KP, KT, KitchenTopBar, KitchenSearchRow, kCardDecoration;
-import '../../kasir/kasir_theme.dart' show ks;
+import '../../kitchen/kitchen_chrome.dart' show KP;
 import 'package:flutter/material.dart';
 
 import '../partials/bottom_nav.dart';
 import '../partials/colors.dart';
-import '../partials/header.dart';
+import '../../widgets/adaptive_layout.dart';
 import 'daftar_bahan.dart';
 import 'daftar_menu.dart';
 import 'filter_bahan.dart';
@@ -53,19 +52,11 @@ class _ItemPageState extends State<ItemPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      extendBody: true,
+    final layout = KasirAdaptive.of(context);
+    return OwnerPageScaffold(
+      currentIndex: _navIndex,
+      onTabTap: (i) => setState(() => _navIndex = i),
       backgroundColor: KP.bg,
-      body: Column(
-        children: [
-          const DashboardHeader(),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(25, 23, 25, 12),
-            child: _buildTabSwitch(),
-          ),
-          Expanded(child: _buildTabContent()),
-        ],
-      ),
       floatingActionButton: ValueListenableBuilder<VoidCallback?>(
         valueListenable: _tab == 0 ? _bahanFab : _menuFab,
         builder: (_, onTap, __) => onTap == null
@@ -85,9 +76,19 @@ class _ItemPageState extends State<ItemPage> {
                 ),
               ),
       ),
-      bottomNavigationBar: OwnerBottomNav(
-        currentIndex: _navIndex,
-        onTap: (i) => setState(() => _navIndex = i),
+      body: Column(
+        children: [
+          if (!layout.isTablet)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(25, 23, 25, 12),
+              child: _buildTabSwitch(),
+            ),
+          Expanded(
+            child: _buildTabContent(
+              tabletTabBar: layout.isTablet ? _buildTabSwitch() : null,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -95,7 +96,7 @@ class _ItemPageState extends State<ItemPage> {
   // ---------- Isi tab ----------
   // PageView + AutomaticKeepAliveClientMixin menjaga stream Firestore kedua tab
   // tetap hidup sehingga animasi geser Bahan <-> Menu mulus tanpa macet/reload.
-  Widget _buildTabContent() {
+  Widget _buildTabContent({Widget? tabletTabBar}) {
     return PageView(
       controller: _pageCtrl,
       onPageChanged: (i) => setState(() => _tab = i),
@@ -104,8 +105,13 @@ class _ItemPageState extends State<ItemPage> {
           key: const ValueKey('bahan'),
           openFilter: widget.openFilter,
           fab: _bahanFab,
+          tabletTabBar: tabletTabBar,
         ),
-        DaftarMenu(key: const ValueKey('menu'), fab: _menuFab),
+        DaftarMenu(
+          key: const ValueKey('menu'),
+          fab: _menuFab,
+          tabletTabBar: tabletTabBar,
+        ),
       ],
     );
   }

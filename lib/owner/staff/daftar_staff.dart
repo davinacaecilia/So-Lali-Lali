@@ -2,7 +2,6 @@ import '../../purchasing/purchase/purchase_widgets.dart' show slideFromRightRout
 import '../../kitchen/kitchen_chrome.dart' show KP, kCardDecoration;
 import '../../kitchen/kitchen_widgets.dart'
     show FilterButtonWithBadge, RemovableFilterChip;
-import '../../kasir/kasir_theme.dart' show ks;
 import '../../widgets/app_toast.dart';
 import 'dart:async';
 
@@ -11,9 +10,9 @@ import 'package:flutter/material.dart';
 import '../../models/staff_data.dart';
 import '../../services/ingredient_service.dart' show ServiceException;
 import '../../services/staff_service.dart';
+import '../../widgets/adaptive_layout.dart';
 import '../partials/bottom_nav.dart';
 import '../partials/colors.dart';
-import '../partials/header.dart';
 import 'filter_staff.dart';
 import 'tambah_staff.dart';
 
@@ -47,6 +46,7 @@ class _DaftarStaffPageState extends State<DaftarStaffPage> {
   int _role = 0;
   String _q = '';
   FilterStaff _filter = const FilterStaff();
+  String? _selectedUid;
 
   @override
   void initState() {
@@ -214,102 +214,120 @@ class _DaftarStaffPageState extends State<DaftarStaffPage> {
   @override
   Widget build(BuildContext context) {
     final list = _visible;
+    final layout = KasirAdaptive.of(context);
 
-    return Scaffold(
-      extendBody: true,
-      backgroundColor: KP.bg,
-      body: Column(
-        children: [
-          const DashboardHeader(),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(25, 22, 25, 12),
-            child: Column(
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Container(
-                        height: 52,
-                        decoration: kCardDecoration(),
-                        child: TextField(
-                          onChanged: (v) => setState(() => _q = v),
-                          style: _t(14, FontWeight.w400, KP.ink),
-                          decoration: InputDecoration(
-                            isCollapsed: true,
-                            border: InputBorder.none,
-                            hintText: 'Cari staff',
-                            hintStyle: _t(14, FontWeight.w400, KP.inkSoft),
-                            prefixIcon: const Icon(Icons.search,
-                                color: KP.navy, size: 24),
-                            contentPadding:
-                                const EdgeInsets.symmetric(vertical: 15),
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    FilterButtonWithBadge(
-                      activeCount: _filter.activeCount,
-                      onTap: _openFilter,
-                    ),
-                  ],
-                ),
-                if (!_filter.isDefault) ...[
-                  const SizedBox(height: 10),
-                  _buildActiveFilterChips(),
-                ],
-              ],
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 25),
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(children: [
-                for (int i = 0; i < kStaffRoles.length; i++) ...[
-                  if (i > 0) const SizedBox(width: 8),
-                  GestureDetector(
-                    onTap: () => setState(() => _role = i),
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 200),
-                      height: 40,
-                      padding: const EdgeInsets.symmetric(horizontal: 20),
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: i == _role ? AppColors.barDark : AppColors.filterRowBg,
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Text(kStaffRoles[i].label,
-                          maxLines: 1,
-                          softWrap: false,
-                          style: _t(14, FontWeight.w600,
-                              i == _role ? Colors.white : KP.brown)),
-                    ),
+    final searchAndTabs = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Container(
+                height: 52,
+                decoration: kCardDecoration(),
+                child: TextField(
+                  onChanged: (v) => setState(() => _q = v),
+                  style: _t(14, FontWeight.w400, KP.ink),
+                  decoration: InputDecoration(
+                    isCollapsed: true,
+                    border: InputBorder.none,
+                    hintText: 'Cari staff',
+                    hintStyle: _t(14, FontWeight.w400, KP.inkSoft),
+                    prefixIcon:
+                        const Icon(Icons.search, color: KP.navy, size: 24),
+                    contentPadding: const EdgeInsets.symmetric(vertical: 15),
                   ),
-                ],
-              ]),
+                ),
+              ),
             ),
+            const SizedBox(width: 10),
+            FilterButtonWithBadge(
+              activeCount: _filter.activeCount,
+              onTap: _openFilter,
+            ),
+          ],
+        ),
+        if (!_filter.isDefault) ...[
+          const SizedBox(height: 10),
+          _buildActiveFilterChips(),
+        ],
+        const SizedBox(height: 12),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(children: [
+            for (int i = 0; i < kStaffRoles.length; i++) ...[
+              if (i > 0) const SizedBox(width: 8),
+              GestureDetector(
+                onTap: () => setState(() => _role = i),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 200),
+                  height: 40,
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: i == _role ? AppColors.barDark : AppColors.filterRowBg,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Text(kStaffRoles[i].label,
+                      maxLines: 1,
+                      softWrap: false,
+                      style: _t(14, FontWeight.w600,
+                          i == _role ? Colors.white : KP.brown)),
+                ),
+              ),
+            ],
+          ]),
+        ),
+      ],
+    );
+
+    final fab = SizedBox(
+      width: 54,
+      height: 54,
+      child: FloatingActionButton(
+        onPressed: _tambah,
+        backgroundColor: KP.orange,
+        elevation: 3,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        child: const Icon(Icons.add, color: Colors.white, size: 26),
+      ),
+    );
+
+    Widget body;
+    if (layout.isTablet) {
+      final clear = OwnerBottomNav.clearance(context);
+      body = AdaptiveStickyListLayout(
+        bottomPadding: 96 + clear,
+        scrollToTopBottom: 86 + clear,
+        header: searchAndTabs,
+        body: _buildBody(list, tablet: true),
+      );
+    } else {
+      body = Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(25, 22, 25, 16),
+            child: searchAndTabs,
           ),
-          const SizedBox(height: 16),
           Expanded(child: _buildBody(list)),
         ],
-      ),
-      floatingActionButton: SizedBox(
-        width: 54,
-        height: 54,
-        child: FloatingActionButton(
-          onPressed: _tambah,
-          backgroundColor: KP.orange,
-          elevation: 3,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-          child: const Icon(Icons.add, color: Colors.white, size: 26),
-        ),
-      ),
-      bottomNavigationBar: const OwnerBottomNav(currentIndex: 3),
+      );
+    }
+
+    return OwnerPageScaffold(
+      currentIndex: 3,
+      backgroundColor: KP.bg,
+      floatingActionButton: fab,
+      body: body,
     );
   }
 
-  Widget _buildBody(List<StaffData> list) {
+  Widget _buildBody(
+    List<StaffData> list, {
+    bool tablet = false,
+    String? selectedUid,
+    ValueChanged<StaffData>? onSelect,
+  }) {
     if (_loading) {
       return const Center(child: CircularProgressIndicator(color: KP.orange));
     }
@@ -321,12 +339,50 @@ class _DaftarStaffPageState extends State<DaftarStaffPage> {
           child: Text(_staff.isEmpty ? 'Belum ada akun staff' : 'Staff tidak ditemukan',
               style: _t(14, FontWeight.w400, AppColors.mutedText)));
     }
+    if (tablet) {
+      return AdaptiveCardGrid(
+        children: [
+          for (final s in list)
+            _StaffTile(
+              staff: s,
+              tablet: true,
+              onTap: () => showDialog<void>(
+                context: context,
+                builder: (_) => Dialog(
+                  backgroundColor: Colors.white,
+                  surfaceTintColor: Colors.transparent,
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(18)),
+                  child: _StaffDetailPane(
+                    staff: s,
+                    roleLabel: kStaffRoles
+                        .firstWhere((r) => r.key == s.role,
+                            orElse: () => kStaffRoles.first)
+                        .label,
+                    onToggleStatus: () {
+                      Navigator.pop(context);
+                      _konfirmasi(s);
+                    },
+                  ),
+                ),
+              ),
+              onSwipe: () => _konfirmasi(s),
+            ),
+        ],
+      );
+    }
+
     return ListView.separated(
       padding: EdgeInsets.only(bottom: 90 + OwnerBottomNav.clearance(context)),
       separatorBuilder: (_, __) => const SizedBox.shrink(),
       itemCount: list.length,
-      itemBuilder: (_, i) =>
-          _StaffTile(staff: list[i], onSwipe: () => _konfirmasi(list[i])),
+      itemBuilder: (_, i) => _StaffTile(
+        staff: list[i],
+        tablet: tablet,
+        selected: tablet && selectedUid == list[i].uid,
+        onTap: tablet && onSelect != null ? () => onSelect(list[i]) : null,
+        onSwipe: () => _konfirmasi(list[i]),
+      ),
     );
   }
 }
@@ -335,13 +391,24 @@ class _DaftarStaffPageState extends State<DaftarStaffPage> {
 class _StaffTile extends StatelessWidget {
   final StaffData staff;
   final Future<bool> Function() onSwipe;
-  const _StaffTile({required this.staff, required this.onSwipe});
+  final bool tablet;
+  final bool selected;
+  final VoidCallback? onTap;
+  const _StaffTile({
+    required this.staff,
+    required this.onSwipe,
+    this.tablet = false,
+    this.selected = false,
+    this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
     final aktif = staff.isActive;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(25, 0, 25, 12),
+      padding: tablet
+          ? const EdgeInsets.only(bottom: 12)
+          : const EdgeInsets.fromLTRB(25, 0, 25, 12),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(18),
         child: Dismissible(
@@ -366,9 +433,18 @@ class _StaffTile extends StatelessWidget {
                       aktif ? Colors.white : AppColors.green)),
             ]),
           ),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-            decoration: kCardDecoration(),
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(18),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+              decoration: selected
+                  ? BoxDecoration(
+                      color: KP.cream,
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(color: KP.orange, width: 1.5),
+                    )
+                  : kCardDecoration(),
             child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
               Container(
                 width: 46,
@@ -432,6 +508,7 @@ class _StaffTile extends StatelessWidget {
                 ),
               ),
             ]),
+          ),
           ),
         ),
       ),
@@ -526,5 +603,123 @@ class _Btn extends StatelessWidget {
           child: Text(label,
               style: _t(15, FontWeight.w600, fill == null ? KP.brown : Colors.white)),
         ),
+      );
+}
+
+class _StaffDetailPane extends StatelessWidget {
+  final StaffData staff;
+  final String roleLabel;
+  final VoidCallback onToggleStatus;
+
+  const _StaffDetailPane({
+    required this.staff,
+    required this.roleLabel,
+    required this.onToggleStatus,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final aktif = staff.isActive;
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 60,
+                height: 60,
+                decoration: BoxDecoration(
+                  color: AppColors.iconBox,
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: const Icon(Icons.person,
+                    color: AppColors.warningStatusText, size: 32),
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(staff.name, style: _t(20, FontWeight.w700, KP.ink)),
+                    const SizedBox(height: 4),
+                    Text(staff.email, style: _t(14, FontWeight.w400, KP.inkSoft)),
+                  ],
+                ),
+              ),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                decoration: BoxDecoration(
+                  color: aktif
+                      ? AppColors.safeTagBg
+                      : AppColors.exhaustedStatusBg,
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(
+                  aktif ? 'Aktif' : 'Nonaktif',
+                  style: _t(
+                    13,
+                    FontWeight.w700,
+                    aktif ? AppColors.green : AppColors.red,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 24),
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: KP.bg,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: KP.line),
+            ),
+            child: Column(
+              children: [
+                _infoRow('Role', roleLabel),
+                const Divider(height: 20, color: KP.line),
+                _infoRow('Dibuat', _tgl(staff.createdAt)),
+                const Divider(height: 20, color: KP.line),
+                _infoRow('Status', aktif ? 'Aktif' : 'Nonaktif'),
+              ],
+            ),
+          ),
+          const SizedBox(height: 24),
+          SizedBox(
+            height: 48,
+            child: ElevatedButton.icon(
+              onPressed: onToggleStatus,
+              icon: Icon(
+                aktif ? Icons.block : Icons.power_settings_new,
+                size: 20,
+              ),
+              label: Text(
+                aktif ? 'Nonaktifkan Akun' : 'Aktifkan Akun',
+                style: _t(15, FontWeight.w700, Colors.white),
+              ),
+              style: ElevatedButton.styleFrom(
+                backgroundColor:
+                    aktif ? const Color(0xFFD32F2F) : AppColors.green,
+                foregroundColor: Colors.white,
+                elevation: 0,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _infoRow(String label, String value) => Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(label, style: _t(14, FontWeight.w500, KP.inkSoft)),
+          Text(value, style: _t(14, FontWeight.w700, KP.ink)),
+        ],
       );
 }
