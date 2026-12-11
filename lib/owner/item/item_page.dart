@@ -29,10 +29,18 @@ class _ItemPageState extends State<ItemPage> {
 
   int _tab = 0; // 0 = Bahan, 1 = Menu
   int _navIndex = 1; // Item
+  final ValueNotifier<VoidCallback?> _fab = ValueNotifier(null);
+
+  @override
+  void dispose() {
+    _fab.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      extendBody: true,
       backgroundColor: KP.bg,
       body: Column(
         children: [
@@ -42,11 +50,30 @@ class _ItemPageState extends State<ItemPage> {
             child: _buildTabSwitch(),
           ),
           Expanded(child: _buildTabContent()),
-          OwnerBottomNav(
-            currentIndex: _navIndex,
-            onTap: (i) => setState(() => _navIndex = i),
-          ),
         ],
+      ),
+      floatingActionButton: ValueListenableBuilder<VoidCallback?>(
+        valueListenable: _fab,
+        builder: (_, onTap, __) => onTap == null
+            ? const SizedBox.shrink()
+            : SizedBox(
+                width: 54,
+                height: 54,
+                child: FloatingActionButton(
+                  heroTag: null,
+                  onPressed: onTap,
+                  backgroundColor: KP.orange,
+                  elevation: 3,
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14)),
+                  child:
+                      const Icon(Icons.add, color: AppColors.white, size: 26),
+                ),
+              ),
+      ),
+      bottomNavigationBar: OwnerBottomNav(
+        currentIndex: _navIndex,
+        onTap: (i) => setState(() => _navIndex = i),
       ),
     );
   }
@@ -85,8 +112,9 @@ class _ItemPageState extends State<ItemPage> {
           ? DaftarBahan(
               key: const ValueKey('bahan'),
               openFilter: widget.openFilter,
+              fab: _fab,
             )
-          : const DaftarMenu(key: ValueKey('menu')),
+          : DaftarMenu(key: const ValueKey('menu'), fab: _fab),
     );
   }
 

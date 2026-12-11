@@ -3,7 +3,9 @@ import '../../kasir/kasir_theme.dart' show ks;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../constants/ingredient_options.dart' show cloudinaryResize;
 import '../../models/ingredient.dart';
+import '../partials/colors.dart';
 
 /// Satu pilihan bahan di pop up "Pilih Bahan".
 class BahanOption {
@@ -19,6 +21,7 @@ class BahanOption {
 
   final double unitPrice; // kompatibilitas: tidak dipakai lagi
   final IconData icon;
+  final String? photoUrl;
 
   const BahanOption({
     this.id = '',
@@ -28,6 +31,7 @@ class BahanOption {
     String? displayUnit,
     this.unitPrice = 0,
     this.icon = Icons.inventory_2_outlined,
+    this.photoUrl,
   }) : displayUnit = displayUnit ?? unit;
 
   factory BahanOption.fromIngredient(Ingredient i) => BahanOption(
@@ -37,6 +41,7 @@ class BahanOption {
     unit: i.unit.baseLabel,
     displayUnit: i.unit.label,
     icon: _bahanIconFor(i.categoryKey),
+    photoUrl: i.photoUrl,
   );
 }
 
@@ -137,7 +142,7 @@ Future<PickedBahan?> showPilihBahanSheet(
   return showModalBottomSheet<PickedBahan>(
     context: context,
     isScrollControlled: true,
-    backgroundColor: Colors.white,
+    backgroundColor: KP.bg,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
     ),
@@ -300,7 +305,7 @@ class _PilihBahanSheetState extends State<PilihBahanSheet> {
             children: [
               Text(
                 'Pilih Bahan',
-                style: ks(18, w: FontWeight.w600, c: _textDark),
+                style: ks(20, w: FontWeight.w600, c: _textDark),
               ),
               InkWell(
                 onTap: () => Navigator.pop(context),
@@ -339,13 +344,13 @@ class _PilihBahanSheetState extends State<PilihBahanSheet> {
           child: TextField(
             controller: _search,
             onChanged: (v) => setState(() => _query = v),
-            style: ks(14, c: _textDark),
+            style: ks(15.5, c: _textDark),
             decoration: InputDecoration(
               hintText: 'Cari nama bahan',
-              hintStyle: ks(14, c: Color(0xFF9A8F80)),
+              hintStyle: ks(15.5, c: Color(0xFF9A8F80)),
               prefixIcon: const Icon(Icons.search, color: _brown),
               filled: true,
-              fillColor: _softPeach,
+              fillColor: Colors.white,
               isDense: true,
               contentPadding: const EdgeInsets.symmetric(vertical: 13),
               enabledBorder: OutlineInputBorder(
@@ -362,7 +367,7 @@ class _PilihBahanSheetState extends State<PilihBahanSheet> {
 
         // ===== Chip kategori =====
         SizedBox(
-          height: 40,
+          height: 44,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -377,12 +382,15 @@ class _PilihBahanSheetState extends State<PilihBahanSheet> {
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: aktif ? _slate : _chipBg,
-                    borderRadius: BorderRadius.circular(8),
+                    color: aktif ? AppColors.filterSelectedBg : Colors.white,
+                    border: Border.all(
+                        color: aktif ? AppColors.orange : AppColors.cardBorder,
+                        width: aktif ? 1.4 : 1),
+                    borderRadius: BorderRadius.circular(10),
                   ),
                   child: Text(
                     c,
-                    style: ks(13.5, w: FontWeight.w600, c: aktif ? Colors.white : _brown),
+                    style: ks(14.5, w: FontWeight.w600, c: aktif ? AppColors.warningStatusText : _brown),
                   ),
                 ),
               );
@@ -440,12 +448,12 @@ class _PilihBahanSheetState extends State<PilihBahanSheet> {
                   children: [
                     Text(
                       o.name,
-                      style: ks(15, w: FontWeight.w700, c: _textDark),
+                      style: ks(17, w: FontWeight.w700, c: _textDark),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       subtitle,
-                      style: ks(13, c: _brown),
+                      style: ks(14.5, c: _brown),
                     ),
                   ],
                 ),
@@ -462,7 +470,7 @@ class _PilihBahanSheetState extends State<PilihBahanSheet> {
                   ),
                   child: Text(
                     widget.usedLabel,
-                    style: ks(11, c: _brown),
+                    style: ks(12.5, c: _brown),
                   ),
                 )
               else
@@ -474,15 +482,29 @@ class _PilihBahanSheetState extends State<PilihBahanSheet> {
     );
   }
 
-  Widget _iconBox(BahanOption o) {
+  Widget _iconBox(BahanOption o, {double size = 56}) {
+    final placeholder = Icon(o.icon, size: 26, color: _brown);
+    final url = o.photoUrl;
     return Container(
-      width: 44,
-      height: 44,
+      width: size,
+      height: size,
+      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        color: _beige,
-        borderRadius: BorderRadius.circular(8),
+        color: AppColors.peach,
+        borderRadius: BorderRadius.circular(10),
       ),
-      child: Icon(o.icon, size: 20, color: _brown),
+      alignment: Alignment.center,
+      child: (url == null || url.isEmpty)
+          ? placeholder
+          : Image.network(
+        cloudinaryResize(url, width: 160, height: 160),
+        width: size,
+        height: size,
+        fit: BoxFit.cover,
+        loadingBuilder: (context, child, progress) =>
+        progress == null ? child : placeholder,
+        errorBuilder: (_, __, ___) => placeholder,
+      ),
     );
   }
 

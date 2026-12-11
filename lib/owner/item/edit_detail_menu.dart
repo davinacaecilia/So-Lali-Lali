@@ -8,7 +8,7 @@ import 'package:image_picker/image_picker.dart';
 
 import '../../constants/ingredient_options.dart' show cloudinaryResize;
 import '../../constants/menu_options.dart';
-import '../../purchasing/purchase/purchase_widgets.dart' show SheetDropdownField;
+import '../../purchasing/purchase/purchase_widgets.dart' show SheetDropdownField, slideFromRightRoute;
 import '../../services/cloudinary_service.dart';
 import '../../services/ingredient_service.dart' show ServiceException;
 import '../../services/menu_service.dart';
@@ -240,7 +240,7 @@ class _EditDetailMenuPageState extends State<EditDetailMenuPage> {
   Future<void> _openRecipe() async {
     final r = await Navigator.push<MenuModel>(
       context,
-      MaterialPageRoute(builder: (_) => EditResepMenuPage(menu: widget.menu)),
+      slideFromRightRoute<MenuModel>(EditResepMenuPage(menu: widget.menu)),
     );
     if (r != null && mounted) Navigator.pop(context, r);
   }
@@ -291,7 +291,7 @@ class _EditDetailMenuPageState extends State<EditDetailMenuPage> {
   Widget _buildHeader(BuildContext context) {
     return KitchenTopBar(
       title: 'Edit Informasi Menu',
-      onBack: () => _busy ? null : () => Navigator.pop(context),
+      onBack: _busy ? null : () => Navigator.pop(context),
     );
   }
 
@@ -339,10 +339,10 @@ class _EditDetailMenuPageState extends State<EditDetailMenuPage> {
                     ),
                     const SizedBox(height: 14),
                     Text('Ambil foto atau pilih dari galeri',
-                        style: ks(13, w: FontWeight.w700, c: _textDark)),
+                        style: ks(14.5, w: FontWeight.w700, c: _textDark)),
                     const SizedBox(height: 3),
                     Text('Maks. 5 MB',
-                        style: ks(12.5, c: _brown)),
+                        style: ks(14, c: _brown)),
                   ],
                 ),
               ),
@@ -358,9 +358,9 @@ class _EditDetailMenuPageState extends State<EditDetailMenuPage> {
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         Text(text,
-            style: ks(13, w: FontWeight.w700, c: _textDark)),
+            style: ks(14.5, w: FontWeight.w700, c: _textDark)),
         Text('*Wajib',
-            style: ks(12, w: FontWeight.w600, c: _red)),
+            style: ks(13.5, w: FontWeight.w600, c: _red)),
       ],
     );
   }
@@ -376,7 +376,7 @@ class _EditDetailMenuPageState extends State<EditDetailMenuPage> {
       child: TextField(
         controller: _nameCtrl,
         textCapitalization: TextCapitalization.words,
-        style: ks(13.5, w: FontWeight.w700, c: _textDark),
+        style: ks(15, w: FontWeight.w700, c: _textDark),
         decoration: InputDecoration(
           filled: true,
           fillColor: Colors.white,
@@ -401,7 +401,7 @@ class _EditDetailMenuPageState extends State<EditDetailMenuPage> {
       borderColor: _brown,
       iconColor: _brown,
       padding: const EdgeInsets.symmetric(horizontal: 15),
-      textStyle: ks(13.5, w: FontWeight.w700, c: _textDark),
+      textStyle: ks(15, w: FontWeight.w700, c: _textDark),
       onChanged: (v) => setState(() => _category = v),
     );
   }
@@ -427,14 +427,14 @@ class _EditDetailMenuPageState extends State<EditDetailMenuPage> {
               ),
               alignment: Alignment.center,
               child: Text('Rp',
-                  style: ks(16, w: FontWeight.w600, c: _brown)),
+                  style: ks(17, w: FontWeight.w600, c: _brown)),
             ),
             Expanded(
               child: TextField(
                 controller: _priceCtrl,
                 keyboardType: TextInputType.number,
                 inputFormatters: [_ThousandFormatter()],
-                style: ks(15, w: FontWeight.w700, c: _textDark),
+                style: ks(16, w: FontWeight.w700, c: _textDark),
                 decoration: const InputDecoration(
                   border: InputBorder.none,
                   contentPadding: EdgeInsets.symmetric(horizontal: 17),
@@ -461,7 +461,7 @@ class _EditDetailMenuPageState extends State<EditDetailMenuPage> {
               Icon(Icons.delete_outline, size: 18, color: _red),
               SizedBox(width: 6),
               Text('Hapus menu',
-                  style: ks(13, w: FontWeight.w700, c: _red)),
+                  style: ks(14.5, w: FontWeight.w700, c: _red)),
             ],
           ),
         ),
@@ -484,7 +484,7 @@ class _EditDetailMenuPageState extends State<EditDetailMenuPage> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text('Atur Rincian Resep & Bahan',
-                    style: ks(15, w: FontWeight.w600, c: _brown)),
+                    style: ks(16, w: FontWeight.w600, c: _brown)),
                 Icon(Icons.chevron_right, size: 20, color: _textDark),
               ],
             ),
@@ -525,7 +525,7 @@ class _EditDetailMenuPageState extends State<EditDetailMenuPage> {
                 SizedBox(width: 8),
                 Text('Simpan Perubahan',
                     style:
-                    ks(15, w: FontWeight.w700)),
+                    ks(16, w: FontWeight.w700)),
               ],
             ),
           ),

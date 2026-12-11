@@ -1,10 +1,148 @@
+import 'dart:async';
+
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
+import '../constants/ingredient_options.dart' show unitByKey;
+import '../models/ingredient.dart' show Ingredient;
+import '../models/waste_data.dart' show WasteItem;
+import '../services/ingredient_service.dart';
+import '../services/receipt_service.dart';
+import '../services/transaction_service.dart';
+import '../services/waste_service.dart';
+import 'aktivitas/aktivitas_common.dart' show akWaktu, akTanggalPendek;
+
+import '../kasir/kasir_theme.dart' show ks;
+import '../kitchen/kitchen_chrome.dart' show KP, KT, KitchenTopBar, kCardDecoration;
+import '../kitchen/kitchen_model.dart' show KitchenStore, RestockStatus;
+import '../models/opname_data.dart' show OpnameSession, OpnameStatus;
+import '../models/purchase_order.dart' show PoStatus;
+import '../purchasing/purchase/purchase_widgets.dart' show slideFromRightRoute;
+import '../services/opname_service.dart';
+import '../services/po_service.dart';
+import 'aktivitas/aktivitas_page.dart';
 import 'partials/bottom_nav.dart';
 import 'partials/colors.dart';
 import 'partials/header.dart';
-import '../purchasing/purchase/purchase_widgets.dart' show SheetDropdownField;
 
+// ============================ DATA PERGERAKAN (dibaca dari backend) ============================
+const _kMasukColor = Color(0xFFE39B2A);
+const _kKeluarColor = Color(0xFF8B3A0A);
+
+class _Gerak {
+  final String nama;
+  final String sumber;
+  final String qty; // sudah berformat, mis. "+20 kg"
+  final DateTime at;
+  final bool masuk;
+  final String ingredientId;
+  final int base; // jumlah satuan dasar (positif)
+  final String unitKey;
+  const _Gerak(this.nama, this.sumber, this.qty, this.at, this.masuk,
+      this.ingredientId, this.base, this.unitKey);
+
+  String get waktu => akWaktu(at);
+}
+
+String _fmtQty(int base, String unitKey, {String sign = ''}) {
+  final u = unitByKey(unitKey);
+  final v = base / u.factor;
+  final t = v == v.roundToDouble()
+      ? v.round().toString()
+      : v.toStringAsFixed(2).replaceFirst(RegExp(r'\.?0+$'), '');
+  return '$sign$t ${u.label}';
+}
+
+/// Gabungkan semua sumber pergerakan stok, terbaru dulu.
+List<_Gerak> _susunGerakan({
+  required Map<String, Ingredient> ing,
+  required List<WasteItem> waste,
+  required List<OpnameSession> sesi,
+  required List<QueryDocumentSnapshot<Map<String, dynamic>>> trx,
+}) {
+  final out = <_Gerak>[];
+
+  // Masuk: penerimaan barang dari Purchase Order.
+  for (final po in PoService.instance.orders) {
+    for (final r in ReceiptService.instance.of(po.code)) {
+      for (final l in r.items) {
+        if (l.received <= 0) continue;
+        final i = ing[l.ingredientId];
+        final base = i == null ? l.received.round() : (l.received * i.unit.factor).round();
+        out.add(_Gerak(
+          l.name,
+          'Purchase Order · ${po.code}',
+          i == null ? '+${l.received} ${l.unit}' : _fmtQty(base, i.unitKey, sign: '+'),
+          r.createdAt,
+          true,
+          l.ingredientId,
+          base,
+          i?.unitKey ?? 'pcs',
+        ));
+      }
+    }
+  }
+
+  // Waste: keluar.
+  for (final w in waste) {
+    out.add(_Gerak(
+      w.ingredientName,
+      'Waste · ${w.reason}',
+      _fmtQty(w.quantity, w.unitKey, sign: '-'),
+      w.createdAt,
+      false,
+      w.ingredientId,
+      w.quantity,
+      w.unitKey,
+    ));
+  }
+
+  // Variance opname yang sudah disetujui.
+  for (final s in sesi) {
+    if (s.status != OpnameStatus.selesai) continue;
+    final at = s.reviewedAt ?? s.submittedAt ?? s.endDate;
+    for (final it in s.items) {
+      if (!it.isCounted || it.diff == 0) continue;
+      out.add(_Gerak(
+        it.name,
+        'Variance',
+        it.formatQty(it.diff, withSign: true),
+        at,
+        it.diff > 0,
+        it.ingredientId,
+        it.diff.abs(),
+        it.unitKey,
+      ));
+    }
+  }
+
+  // Transaksi: bahan terpakai (stockUsage).
+  for (final d in trx) {
+    final data = d.data();
+    final at = (data['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now();
+    for (final e in (data['stockUsage'] as List? ?? const [])) {
+      if (e is! Map) continue;
+      final id = (e['ingredientId'] ?? '') as String;
+      final base = ((e['qty'] as num?) ?? 0).toInt();
+      if (base <= 0) continue;
+      final unitKey = ing[id]?.unitKey ?? 'pcs';
+      out.add(_Gerak((e['name'] ?? '') as String, 'Transaksi · ${data['code'] ?? ''}',
+          _fmtQty(base, unitKey, sign: '-'), at, false, id, base, unitKey));
+    }
+  }
+
+  out.sort((a, b) => b.at.compareTo(a.at));
+  return out;
+}
+
+class _TopItem {
+  final String nama;
+  final String qty;
+  final double ratio;
+  const _TopItem(this.nama, this.qty, this.ratio);
+}
+
+// ============================ PAGE ============================
 class DashboardOwnerPage extends StatefulWidget {
   const DashboardOwnerPage({super.key});
 
@@ -14,409 +152,606 @@ class DashboardOwnerPage extends StatefulWidget {
 
 class _DashboardOwnerPageState extends State<DashboardOwnerPage> {
   int _navIndex = 0;
-  String _filter = 'Food Cost';
+  int _filterGerak = 0; // 0 Semua, 1 Masuk, 2 Keluar
+  final List<StreamSubscription> _subs = [];
+  Map<String, Ingredient> _ing = {};
+  List<WasteItem> _waste = const [];
+  List<OpnameSession> _sesi = const [];
+  List<QueryDocumentSnapshot<Map<String, dynamic>>> _trx = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    void on<T>(Stream<T> st, void Function(T) f) =>
+        _subs.add(st.listen((v) { if (mounted) setState(() => f(v)); }, onError: (_) {}));
+    on(IngredientService.instance.watchAll(),
+        (List<Ingredient> l) => _ing = {for (final i in l) i.id: i});
+    on(WasteService.instance.watchAll(), (List<WasteItem> l) => _waste = l);
+    on(OpnameService.instance.watchAll(), (List<OpnameSession> l) => _sesi = l);
+    on(TransactionService.instance.watchRecent(),
+        (List<QueryDocumentSnapshot<Map<String, dynamic>>> l) => _trx = l);
+  }
+
+  @override
+  void dispose() {
+    for (final s in _subs) {
+      s.cancel();
+    }
+    super.dispose();
+  }
+
+  DateTime get _awalMinggu {
+    final n = DateTime.now();
+    final d = DateTime(n.year, n.month, n.day);
+    return d.subtract(Duration(days: d.weekday - 1)); // Senin
+  }
+
+  List<_Gerak> _mingguIni(List<_Gerak> all) {
+    final a = _awalMinggu;
+    return all.where((g) => !g.at.isBefore(a)).toList();
+  }
+
+  /// (jumlah masuk, jumlah keluar) per hari Senin..Minggu.
+  List<(int, int)> _hitungHarian(List<_Gerak> week) {
+    final a = _awalMinggu;
+    final r = List.generate(7, (_) => [0, 0]);
+    for (final g in week) {
+      final i = DateTime(g.at.year, g.at.month, g.at.day).difference(a).inDays;
+      if (i < 0 || i > 6) continue;
+      r[i][g.masuk ? 0 : 1]++;
+    }
+    return [for (final x in r) (x[0], x[1])];
+  }
+
+  List<_TopItem> _topTerpakai(List<_Gerak> week) {
+    final m = <String, _Gerak>{};
+    final tot = <String, int>{};
+    for (final g in week.where((g) => !g.masuk)) {
+      final k = g.ingredientId.isNotEmpty ? g.ingredientId : g.nama;
+      m[k] = g;
+      tot[k] = (tot[k] ?? 0) + g.base;
+    }
+    final keys = tot.keys.toList()..sort((a, b) => tot[b]!.compareTo(tot[a]!));
+    final top = keys.take(5).toList();
+    if (top.isEmpty) return const [];
+    final max = tot[top.first]!;
+    return [
+      for (final k in top)
+        _TopItem(m[k]!.nama, _fmtQty(tot[k]!, m[k]!.unitKey), tot[k]! / max),
+    ];
+  }
+
+  void _lihatAktivitas() => Navigator.pushReplacement(
+        context,
+        PageRouteBuilder(
+          pageBuilder: (_, __, ___) => const AktivitasPage(),
+          transitionDuration: Duration.zero,
+          reverseTransitionDuration: Duration.zero,
+        ),
+      );
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      extendBody: true,
       backgroundColor: AppColors.background,
       body: Column(
         children: [
           const DashboardHeader(),
           Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(25, 18, 25, 24),
-              child: Column(
-                children: [
-                  const _TotalStockCard(),
-                  const SizedBox(height: 20),
-                  const Row(
+            child: ListenableBuilder(
+              listenable: Listenable.merge([PoService.instance, KitchenStore.instance, ReceiptService.instance]),
+              builder: (context, _) {
+                final nReq = KitchenStore.instance.requests
+                    .where((r) => r.status == RestockStatus.menunggu)
+                    .length;
+                final nPo = PoService.instance.orders
+                    .where((o) => o.status == PoStatus.menunggu)
+                    .length;
+                final nOp = _sesi.where((s) => s.status == OpnameStatus.menunggu).length;
+                final all = _susunGerakan(ing: _ing, waste: _waste, sesi: _sesi, trx: _trx);
+                final list = all
+                    .where((g) => _filterGerak == 0 || g.masuk == (_filterGerak == 1))
+                    .take(5)
+                    .toList();
+                final week = _mingguIni(all);
+                return SingleChildScrollView(
+                  padding: EdgeInsets.fromLTRB(
+                      20, 20, 20, 24 + OwnerBottomNav.clearance(context)),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Expanded(
-                        child: _StatCard(
-                          title: 'Food Cost',
-                          value: '32,4%',
-                          note: '+ 3,12% dari bulan lalu',
-                          noteColor: AppColors.green,
+                      _ApprovalCard(
+                        request: nReq,
+                        po: nPo,
+                        opname: nOp,
+                        onTap: _lihatAktivitas,
+                      ),
+                      const SizedBox(height: 28),
+                      const _SectionTitle('Ringkasan Mingguan'),
+                      const SizedBox(height: 12),
+                      _WeeklyChart(data: _hitungHarian(week)),
+                      const SizedBox(height: 16),
+                      _TopUsedCard(rows: _topTerpakai(week)),
+                      const SizedBox(height: 28),
+                      _SectionTitle(
+                        'Rincian Pergerakan',
+                        action: 'Lihat Semua',
+                        onAction: () => Navigator.push(
+                          context,
+                          slideFromRightRoute(RincianPergerakanPage(items: all)),
                         ),
                       ),
-                      SizedBox(width: 16),
-                      Expanded(
-                        child: _StatCard(
-                          title: 'Waste',
-                          value: 'Rp 12 jt',
-                          note: '- 3,12% dari bulan lalu',
-                          noteColor: AppColors.red,
-                        ),
+                      const SizedBox(height: 12),
+                      _FilterChips(
+                        selected: _filterGerak,
+                        onChanged: (i) => setState(() => _filterGerak = i),
                       ),
+                      const SizedBox(height: 12),
+                      _GerakCard(items: list),
                     ],
                   ),
-                  const SizedBox(height: 16),
-                  const Row(
-                    children: [
-                      Expanded(
-                        child: _StatCard(
-                          title: 'Variance',
-                          value: '-1,8%',
-                          note: 'Opname terakhir',
-                          noteColor: AppColors.brownDark,
-                          noteBold: true,
-                        ),
-                      ),
-                      SizedBox(width: 16),
-                      Expanded(
-                        child: _StatCard(
-                          title: 'Stok Menipis',
-                          value: '10 bahan',
-                          note: 'Perlu Restock',
-                          noteColor: AppColors.red,
-                          noteBold: true,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 20),
-                  _buildPendingApproval(),
-                  const SizedBox(height: 20),
-                  _buildWeeklySummary(),
-                ],
-              ),
+                );
+              },
             ),
-          ),
-          OwnerBottomNav(
-            currentIndex: _navIndex,
-            onTap: (i) => setState(() => _navIndex = i),
           ),
         ],
       ),
-    );
-  }
-
-  // ---------------- MENUNGGU PERSETUJUAN ----------------
-  Widget _buildPendingApproval() {
-    return const _OutlinedCard(
-      padding: EdgeInsets.fromLTRB(22, 18, 22, 14),
-      child: Column(
-        children: [
-          _SectionHeader(title: 'Menunggu Persetujuan'),
-          SizedBox(height: 14),
-          _ApprovalItem(icon: Icons.sell_outlined, title: 'PO #123'),
-          _ApprovalItem(icon: Icons.assignment_outlined, title: 'Stok Opname'),
-          _ApprovalItem(icon: Icons.sell_outlined, title: 'PO #123'),
-          _ApprovalItem(icon: Icons.assignment_outlined, title: 'Stok Opname'),
-        ],
-      ),
-    );
-  }
-
-  // ---------------- RINGKASAN MINGGUAN ----------------
-  Widget _buildWeeklySummary() {
-    const days = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
-    return _OutlinedCard(
-      padding: const EdgeInsets.fromLTRB(23, 20, 23, 16),
-      child: Column(
-        children: [
-          const _SectionHeader(title: 'Ringkasan Mingguan'),
-          const SizedBox(height: 12),
-          SheetDropdownField<String>(
-            value: _filter,
-            items: const ['Food Cost', 'Waste', 'Variance'],
-            labelOf: (e) => e,
-            sheetTitle: 'Pilih Metrik Mingguan',
-            height: 30,
-            borderRadius: 4,
-            borderColor: AppColors.brown,
-            borderWidth: 0.8,
-            iconColor: AppColors.brown,
-            iconSize: 20,
-            padding: const EdgeInsets.symmetric(horizontal: 10),
-            textStyle: const TextStyle(
-              color: AppColors.brown,
-              fontSize: 13,
-              fontFamily: kFont,
-            ),
-            onChanged: (v) => setState(() => _filter = v),
-          ),
-          const SizedBox(height: 12),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: List.generate(days.length, (i) {
-              final isLast = i == days.length - 1;
-              return Column(
-                children: [
-                  Container(
-                    width: 36,
-                    height: 58,
-                    decoration: BoxDecoration(
-                      color: isLast ? AppColors.barDark : AppColors.barLight,
-                      borderRadius: BorderRadius.circular(7),
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    days[i],
-                    style: const TextStyle(
-                      fontSize: 13,
-                      color: AppColors.brownDark,
-                    ),
-                  ),
-                ],
-              );
-            }),
-          ),
-        ],
+      bottomNavigationBar: OwnerBottomNav(
+        currentIndex: _navIndex,
+        onTap: (i) => setState(() => _navIndex = i),
       ),
     );
   }
 }
 
-// =====================================================
-// TOTAL NILAI STOK
-// =====================================================
-class _TotalStockCard extends StatelessWidget {
-  const _TotalStockCard();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(24, 20, 24, 24),
-      decoration: BoxDecoration(
-        color: AppColors.brown,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          const Icon(Icons.inventory_2_rounded, color: Colors.white, size: 70),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Total Nilai Stok',
-                  style: TextStyle(color: Colors.white, fontSize: 16),
-                ),
-                const SizedBox(height: 2),
-                const Text(
-                  'Rp 12.000.000',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 26,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Container(
-                  width: double.infinity,
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                  child: const Text(
-                    '+ 3,12% dari minggu lalu',
-                    style: TextStyle(
-                      color: AppColors.brownDark,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// =====================================================
-// KARTU STATISTIK (Food Cost, Waste, Variance, Stok Menipis)
-// =====================================================
-class _StatCard extends StatelessWidget {
-  final String title;
-  final String value;
-  final String note;
-  final Color noteColor;
-  final bool noteBold;
-
-  const _StatCard({
-    required this.title,
-    required this.value,
-    required this.note,
-    required this.noteColor,
-    this.noteBold = false,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      height: 124,
-      padding: const EdgeInsets.fromLTRB(25, 20, 12, 12),
-      decoration: BoxDecoration(
-        color: AppColors.cardBg,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.cardBorder),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            title,
-            style: const TextStyle(
-              fontSize: 15,
-              color: AppColors.brownDark,
-            ),
-          ),
-          const SizedBox(height: 6),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(
-              value,
-              style: const TextStyle(
-                fontSize: 26,
-                fontWeight: FontWeight.w600,
-                color: AppColors.orange,
-                height: 1.2,
-              ),
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            note,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 11,
-              color: noteColor,
-              fontWeight: noteBold ? FontWeight.w600 : FontWeight.w400,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// =====================================================
-// KOMPONEN UMUM
-// =====================================================
-class _OutlinedCard extends StatelessWidget {
-  final Widget child;
-  final EdgeInsetsGeometry padding;
-
-  const _OutlinedCard({required this.child, required this.padding});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: padding,
-      decoration: BoxDecoration(
-        color: AppColors.cardHighlight,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.cardBorder),
-      ),
-      child: child,
-    );
-  }
-}
-
-class _SectionHeader extends StatelessWidget {
-  final String title;
-  const _SectionHeader({required this.title});
+// ============================ KOMPONEN ============================
+class _SectionTitle extends StatelessWidget {
+  final String text;
+  final String? action;
+  final VoidCallback? onAction;
+  const _SectionTitle(this.text, {this.action, this.onAction});
 
   @override
   Widget build(BuildContext context) {
     return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(
-          title,
-          style: const TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.w600,
-            color: AppColors.brown,
-          ),
+        Container(
+          width: 5,
+          height: 20,
+          decoration: BoxDecoration(color: KP.orange, borderRadius: BorderRadius.circular(3)),
         ),
-        GestureDetector(
-          onTap: () {},
-          child: const Text(
-            'Lihat Semua',
-            style: TextStyle(
-              fontSize: 13,
-              color: AppColors.orange,
-              fontWeight: FontWeight.w500,
-            ),
+        const SizedBox(width: 10),
+        Expanded(child: Text(text, style: ks(KT.section, w: FontWeight.w800, c: KP.navy))),
+        if (action != null)
+          GestureDetector(
+            onTap: onAction,
+            behavior: HitTestBehavior.opaque,
+            child: Text(action!, style: ks(KT.secondary, w: FontWeight.w700, c: KP.orange)),
           ),
-        ),
       ],
     );
   }
 }
 
-class _ApprovalItem extends StatelessWidget {
-  final IconData icon;
-  final String title;
+class _ApprovalCard extends StatelessWidget {
+  final int request, po, opname;
+  final VoidCallback onTap;
+  const _ApprovalCard({
+    required this.request,
+    required this.po,
+    required this.opname,
+    required this.onTap,
+  });
 
-  const _ApprovalItem({required this.icon, required this.title});
+  Widget _chip(String t) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(8)),
+        child: Text(t, style: ks(KT.caption, w: FontWeight.w700, c: AppColors.brown)),
+      );
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+    final total = request + po + opname;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: AppColors.brown,
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.brown.withValues(alpha: 0.30),
+            blurRadius: 14,
+            offset: const Offset(0, 5),
+          ),
+        ],
+      ),
+      child: Column(
         children: [
-          Container(
-            width: 42,
-            height: 42,
-            decoration: BoxDecoration(
-              color: AppColors.iconBox,
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Icon(icon, color: AppColors.brown, size: 22),
-          ),
-          const SizedBox(width: 18),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.textDark,
-                    height: 1.2,
-                  ),
+          Row(
+            children: [
+              const Icon(Icons.inventory_2_rounded, color: Colors.white, size: 76),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text.rich(TextSpan(children: [
+                      TextSpan(text: '$total ', style: ks(46, w: FontWeight.w800, c: Colors.white, h: 1.1)),
+                      TextSpan(
+                          text: 'menunggu persetujuan',
+                          style: ks(KT.secondary, w: FontWeight.w700, c: Colors.white)),
+                    ])),
+                    const SizedBox(height: 10),
+                    Wrap(spacing: 8, runSpacing: 6, children: [
+                      _chip('$request Request'),
+                      _chip('$po PO'),
+                      _chip('$opname Opname'),
+                    ]),
+                  ],
                 ),
-                const Text(
-                  'oleh Enjeli',
-                  style: TextStyle(
-                    fontSize: 14,
-                    color: AppColors.textDark,
-                    height: 1.3,
-                  ),
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
-          const Text(
-            '24 Nov 2026\n13.59',
-            textAlign: TextAlign.right,
-            style: TextStyle(
-              fontSize: 14,
-              color: AppColors.brown,
-              height: 1.3,
+          const SizedBox(height: 16),
+          GestureDetector(
+            onTap: onTap,
+            child: Container(
+              width: double.infinity,
+              height: 46,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: KP.orange,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Text('Lihat Aktivitas',
+                  style: ks(KT.secondary, w: FontWeight.w700, c: Colors.white)),
             ),
           ),
         ],
       ),
+    );
+  }
+}
+
+class _WeeklyChart extends StatelessWidget {
+  final List<(int, int)> data; // (masuk, keluar) Senin..Minggu
+  const _WeeklyChart({required this.data});
+
+  static const _hari = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
+  static const double _h = 130;
+
+  Widget _legend(Color c, String t) => Row(children: [
+        Container(
+          width: 14,
+          height: 14,
+          decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(3)),
+        ),
+        const SizedBox(width: 8),
+        Text(t, style: ks(KT.secondary, c: KP.ink)),
+      ]);
+
+  int get _max {
+    var m = 0;
+    for (final d in data) {
+      if (d.$1 > m) m = d.$1;
+      if (d.$2 > m) m = d.$2;
+    }
+    return m == 0 ? 1 : m;
+  }
+
+  Widget _bar(Color c, double f) => Container(
+        width: 18,
+        height: _h * f,
+        decoration: BoxDecoration(
+          color: c,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(4)),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(16, 20, 16, 16),
+      decoration: kCardDecoration(),
+      child: Column(
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              for (int i = 0; i < _hari.length; i++)
+                Column(children: [
+                  SizedBox(
+                    height: _h,
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        _bar(_kMasukColor, data[i].$1 / _max),
+                        _bar(_kKeluarColor, data[i].$2 / _max),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(_hari[i],
+                      style: i == DateTime.now().weekday - 1
+                          ? ks(KT.caption, w: FontWeight.w800, c: AppColors.brown)
+                          : ks(KT.caption, w: FontWeight.w600, c: KP.inkSoft)),
+                ]),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Row(children: [
+            _legend(_kMasukColor, 'Masuk'),
+            const SizedBox(width: 20),
+            _legend(_kKeluarColor, 'Keluar'),
+          ]),
+        ],
+      ),
+    );
+  }
+}
+
+class _TopUsedCard extends StatelessWidget {
+  final List<_TopItem> rows;
+  const _TopUsedCard({required this.rows});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: kCardDecoration(),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Paling Banyak Terpakai Minggu Ini',
+              style: ks(KT.section - 2, w: FontWeight.w800, c: KP.navy)),
+          const SizedBox(height: 14),
+          if (rows.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              child: Text('Belum ada pemakaian minggu ini', style: ks(KT.secondary, c: KP.inkSoft)),
+            ),
+          for (int i = 0; i < rows.length; i++)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 7),
+              child: Row(children: [
+                Container(
+                  width: 26,
+                  height: 26,
+                  alignment: Alignment.center,
+                  decoration: const BoxDecoration(color: KP.cream, shape: BoxShape.circle),
+                  child: Text('${i + 1}', style: ks(KT.caption, w: FontWeight.w800, c: KP.brown)),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  flex: 5,
+                  child: Text(rows[i].nama, style: ks(KT.secondary, w: FontWeight.w600, c: KP.ink)),
+                ),
+                Expanded(
+                  flex: 4,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(4),
+                    child: LinearProgressIndicator(
+                      value: rows[i].ratio,
+                      minHeight: 6,
+                      backgroundColor: KP.cream,
+                      valueColor: const AlwaysStoppedAnimation(_kMasukColor),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                SizedBox(
+                  width: 72,
+                  child: Text(rows[i].qty,
+                      textAlign: TextAlign.right,
+                      style: ks(KT.secondary, w: FontWeight.w800, c: KP.ink)),
+                ),
+              ]),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _FilterChips extends StatelessWidget {
+  final int selected;
+  final ValueChanged<int> onChanged;
+  const _FilterChips({required this.selected, required this.onChanged});
+
+  @override
+  Widget build(BuildContext context) {
+    const labels = ['Semua', 'Masuk', 'Keluar'];
+    return Row(children: [
+      for (int i = 0; i < labels.length; i++) ...[
+        if (i > 0) const SizedBox(width: 8),
+        Expanded(
+          child: GestureDetector(
+            onTap: () => onChanged(i),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              height: 40,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: i == selected ? AppColors.barDark : AppColors.filterRowBg,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Text(labels[i],
+                  style: ks(14,
+                      w: FontWeight.w600, c: i == selected ? Colors.white : KP.brown)),
+            ),
+          ),
+        ),
+      ],
+    ]);
+  }
+}
+
+class _GerakRow extends StatelessWidget {
+  final _Gerak g;
+  const _GerakRow(this.g);
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      child: Row(children: [
+        Container(
+          width: 44,
+          height: 44,
+          decoration: BoxDecoration(color: KP.cream, borderRadius: BorderRadius.circular(12)),
+          child: const Icon(Icons.bakery_dining_outlined, color: KP.brown, size: 24),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(g.nama, style: ks(KT.secondary, w: FontWeight.w700, c: KP.ink)),
+            const SizedBox(height: 2),
+            Text(g.sumber, style: ks(KT.caption, c: KP.inkSoft)),
+          ]),
+        ),
+        const SizedBox(width: 8),
+        Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          Text(g.qty,
+              style: ks(KT.secondary,
+                  w: FontWeight.w800, c: g.masuk ? AppColors.green : AppColors.red)),
+          const SizedBox(height: 2),
+          Text(g.waktu, style: ks(KT.caption - 1, c: KP.inkSoft)),
+        ]),
+      ]),
+    );
+  }
+}
+
+class _GerakCard extends StatelessWidget {
+  final List<_Gerak> items;
+  const _GerakCard({required this.items});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+      decoration: kCardDecoration(),
+      child: items.isEmpty
+          ? Padding(
+              padding: const EdgeInsets.symmetric(vertical: 24),
+              child: Center(
+                  child: Text('Belum ada pergerakan', style: ks(KT.secondary, c: KP.inkSoft))),
+            )
+          : Column(children: [
+              for (int i = 0; i < items.length; i++) ...[
+                if (i > 0) const Divider(height: 1, color: KP.line),
+                _GerakRow(items[i]),
+              ],
+            ]),
+    );
+  }
+}
+
+// ============================ HALAMAN RINCIAN PERGERAKAN (log, tidak bisa diklik) ============================
+class RincianPergerakanPage extends StatefulWidget {
+  final List<_Gerak> items;
+  const RincianPergerakanPage({super.key, required this.items});
+
+  @override
+  State<RincianPergerakanPage> createState() => _RincianPergerakanPageState();
+}
+
+class _RincianPergerakanPageState extends State<RincianPergerakanPage> {
+  int _filter = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final list = widget.items
+        .where((g) => _filter == 0 || g.masuk == (_filter == 1))
+        .toList();
+    return Scaffold(
+      backgroundColor: KP.bg,
+      body: Column(
+        children: [
+          const KitchenTopBar(title: 'Rincian Pergerakan'),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(25, 20, 25, 16),
+            child: _FilterChips(selected: _filter, onChanged: (i) => setState(() => _filter = i)),
+          ),
+          Expanded(
+            child: list.isEmpty
+                ? Center(child: Text('Belum ada pergerakan', style: ks(14, c: KP.inkSoft)))
+                : ListView(
+                    padding: EdgeInsets.only(bottom: 16 + MediaQuery.of(context).padding.bottom),
+                    children: [
+                      for (int i = 0; i < list.length; i++) ...[
+                        if (i == 0 || _hariLabel(list[i]) != _hariLabel(list[i - 1]))
+                          Padding(
+                            padding: EdgeInsets.fromLTRB(25, i == 0 ? 0 : 18, 25, 10),
+                            child: Text(_hariLabel(list[i]),
+                                style: ks(17, w: FontWeight.w700, c: KP.ink)),
+                          ),
+                        _LogTile(list[i]),
+                      ],
+                    ],
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+String _hariLabel(_Gerak g) {
+  final n = DateTime.now();
+  final hariIni = g.at.year == n.year && g.at.month == n.month && g.at.day == n.day;
+  return hariIni ? 'Hari Ini' : akTanggalPendek(g.at);
+}
+
+// // Baris log: gaya sama dengan daftar staff (tidak bisa diklik).
+class _LogTile extends StatelessWidget {
+  final _Gerak g;
+  const _LogTile(this.g);
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 25, vertical: 12),
+      decoration: const BoxDecoration(
+        color: KP.bg,
+        border: Border(bottom: BorderSide(color: AppColors.sheetDivider)),
+      ),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Container(
+          width: 48,
+          height: 48,
+          decoration: BoxDecoration(
+              color: AppColors.iconBox, borderRadius: BorderRadius.circular(14)),
+          child: const Icon(Icons.bakery_dining_outlined,
+              color: AppColors.warningStatusText, size: 26),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(g.nama, style: ks(17, w: FontWeight.w600, c: KP.ink)),
+            const SizedBox(height: 2),
+            Text(g.sumber, style: ks(13.5, c: AppColors.neutralText)),
+            const SizedBox(height: 4),
+            Text(g.waktu, style: ks(12, w: FontWeight.w500, c: AppColors.accent)),
+          ]),
+        ),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+          decoration: BoxDecoration(
+            color: g.masuk ? AppColors.safeTagBg : AppColors.exhaustedStatusBg,
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: Text(g.qty,
+              style: ks(12.5,
+                  w: FontWeight.w700, c: g.masuk ? AppColors.green : AppColors.red)),
+        ),
+      ]),
     );
   }
 }

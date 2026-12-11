@@ -9,6 +9,7 @@ import '../../services/po_service.dart';
 import '../../services/opname_service.dart';
 import '../partials/colors.dart';
 import 'aktivitas_common.dart';
+import '../../purchasing/purchase/purchase_widgets.dart' show slideFromRightRoute;
 import 'aktivitas_page.dart' show AkApproveRow;
 import 'detail_aktivitas.dart';
 
@@ -31,7 +32,7 @@ class _RiwayatPersetujuanPageState extends State<RiwayatPersetujuanPage> {
       menunggu: true,
     )
         : DetailPoPage(status: AkStatus.menunggu, po: it.ref as PurchaseOrder?);
-    Navigator.push(context, MaterialPageRoute(builder: (_) => p));
+    Navigator.push(context, slideFromRightRoute(p));
   }
 
   @override
