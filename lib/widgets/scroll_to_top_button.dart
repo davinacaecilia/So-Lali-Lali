@@ -7,6 +7,7 @@ class ScrollToTopButton extends StatefulWidget {
   final Color backgroundColor;
   final Color iconColor;
   final double threshold;
+  final double bottom;
 
   const ScrollToTopButton({
     super.key,
@@ -14,6 +15,7 @@ class ScrollToTopButton extends StatefulWidget {
     required this.backgroundColor,
     this.iconColor = Colors.white,
     this.threshold = 200,
+    this.bottom = 16,
   });
 
   @override
@@ -65,7 +67,7 @@ class _ScrollToTopButtonState extends State<ScrollToTopButton> {
   Widget build(BuildContext context) {
     return Positioned(
       right: 20,
-      bottom: 16,
+      bottom: widget.bottom,
       child: IgnorePointer(
         ignoring: !_visible,
         child: AnimatedOpacity(
