@@ -1004,8 +1004,15 @@ class _FilterSheetState extends State<_FilterSheet> {
                   selected: _sel.contains(o),
                   onTap: () {
                     HapticFeedback.selectionClick();
-                    setState(() =>
-                        _sel.contains(o) ? _sel.remove(o) : _sel.add(o));
+                    setState(() {
+                      if (_waste) {
+                        final wasSelected = _sel.contains(o);
+                        _sel.clear();
+                        if (!wasSelected) _sel.add(o);
+                      } else {
+                        _sel.contains(o) ? _sel.remove(o) : _sel.add(o);
+                      }
+                    });
                   },
                 ),
             ],

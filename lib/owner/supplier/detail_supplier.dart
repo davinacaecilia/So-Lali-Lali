@@ -549,13 +549,29 @@ class _DetailSupplierPageState extends State<DetailSupplierPage> {
         children: [
           _sectionTitle(
             'Bahan yang Disuplai (${bahan.length})',
-            GestureDetector(
-              onTap: () => _tambahBahan(s),
-              behavior: HitTestBehavior.opaque,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 2),
-                child: Text('+ Tambah',
-                    style: ks(13.5, w: FontWeight.w600, c: AppColors.barDark)),
+            Material(
+              color: AppColors.barDark.withValues(alpha: 0.08),
+              borderRadius: BorderRadius.circular(20),
+              child: InkWell(
+                onTap: () => _tambahBahan(s),
+                borderRadius: BorderRadius.circular(20),
+                child: Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.add_rounded,
+                          size: 17, color: AppColors.barDark),
+                      const SizedBox(width: 4),
+                      Text(
+                        'Tambah',
+                        style:
+                            ks(13.5, w: FontWeight.w600, c: AppColors.barDark),
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ),
           ),
