@@ -6,6 +6,7 @@ import '../../kasir/kasir_theme.dart' show ks;
 import '../../kitchen/kitchen_chrome.dart' show KP;
 import '../../models/purchase_order.dart' show PurchaseOrder;
 import '../../models/receipt_data.dart' show PoReceipt;
+import '../../widgets/app_toast.dart';
 import '../purchase/po_draft_state.dart' show formatPoRupiah;
 import '../purchase/purchase_widgets.dart'
     show PressScale, PurchaseTokens, kPurchaseAccent;
@@ -240,14 +241,11 @@ class NotaInfoRow extends StatelessWidget {
                 await Clipboard.setData(ClipboardData(text: value));
                 if (!context.mounted) return;
                 HapticFeedback.selectionClick();
-                ScaffoldMessenger.of(context)
-                  ..hideCurrentSnackBar()
-                  ..showSnackBar(
-                    const SnackBar(
-                      content: Text('Disalin'),
-                      duration: Duration(seconds: 2),
-                    ),
-                  );
+                showSuccessToast(
+                  ScaffoldMessenger.of(context),
+                  'Disalin',
+                  duration: const Duration(seconds: 2),
+                );
               }
             : null,
         borderRadius: BorderRadius.circular(8),

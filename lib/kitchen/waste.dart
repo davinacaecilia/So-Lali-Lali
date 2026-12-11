@@ -20,6 +20,19 @@ class _WastePageState extends State<WastePage> {
   String _query = '';
   WasteFilter _filter = const WasteFilter();
 
+  Future<void> _pickDateRange() async {
+    final now = DateTime.now();
+    final res = await showCustomDateRangeDialog(
+      context,
+      firstDate: DateTime(now.year - 2),
+      lastDate: DateTime(now.year + 1),
+      initial: _filter.periode,
+    );
+    if (res != null && mounted) {
+      setState(() => _filter = _filter.copyWith(periode: res));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final store = KitchenStore.instance;
@@ -53,6 +66,33 @@ class _WastePageState extends State<WastePage> {
                               await showFilterWasteSheet(context, _filter);
                           if (res != null) setState(() => _filter = res);
                         },
+                      ),
+                      const SizedBox(width: 10),
+                      Material(
+                        color:
+                            _filter.periode != null ? KP.cream : Colors.white,
+                        borderRadius: BorderRadius.circular(18),
+                        child: InkWell(
+                          onTap: _pickDateRange,
+                          borderRadius: BorderRadius.circular(18),
+                          child: Container(
+                            width: 52,
+                            height: 52,
+                            decoration: _filter.periode != null
+                                ? BoxDecoration(
+                                    borderRadius: BorderRadius.circular(18),
+                                    border: Border.all(color: KP.orange),
+                                  )
+                                : kCardDecoration(),
+                            child: Icon(
+                              Icons.calendar_month_rounded,
+                              color: _filter.periode != null
+                                  ? KP.orange
+                                  : KP.brown,
+                              size: 24,
+                            ),
+                          ),
+                        ),
                       ),
                     ],
                   ),

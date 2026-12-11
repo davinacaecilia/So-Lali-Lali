@@ -1,6 +1,7 @@
 import '../../kitchen/kitchen_chrome.dart' show KP, KT, KitchenTopBar, KitchenSearchRow, kCardDecoration;
 import '../../kasir/kasir_theme.dart' show ks;
 import 'package:flutter/material.dart';
+import '../../purchasing/purchase/purchase_widgets.dart' show slideFromRightRoute;
 
 import '../../constants/ingredient_options.dart' show cloudinaryResize;
 import '../../constants/menu_options.dart';
@@ -60,7 +61,7 @@ class _InformasiMenuPageState extends State<InformasiMenuPage> {
   Future<void> _editDetail() async {
     final result = await Navigator.push<MenuModel>(
       context,
-      MaterialPageRoute(builder: (_) => EditDetailMenuPage(menu: menu)),
+      slideFromRightRoute<MenuModel>(EditDetailMenuPage(menu: menu)),
     );
     if (result == null) return;
 
@@ -85,7 +86,7 @@ class _InformasiMenuPageState extends State<InformasiMenuPage> {
   Future<void> _editResep() async {
     final result = await Navigator.push<MenuModel>(
       context,
-      MaterialPageRoute(builder: (_) => EditResepMenuPage(menu: menu)),
+      slideFromRightRoute<MenuModel>(EditResepMenuPage(menu: menu)),
     );
     if (result == null) return;
 
@@ -131,7 +132,7 @@ class _InformasiMenuPageState extends State<InformasiMenuPage> {
                   const SizedBox(height: 2),
                   Text(
                     'ID: ${menu.id}',
-                    style: ks(11, c: _grey),
+                    style: ks(12.5, c: _grey),
                   ),
                   const SizedBox(height: 28),
 
@@ -254,14 +255,14 @@ class _InformasiMenuPageState extends State<InformasiMenuPage> {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(label, style: ks(13, c: _label)),
+          Text(label, style: ks(14.5, c: _label)),
           const SizedBox(width: 12),
           Flexible(
             child: Text(
               value,
               textAlign: TextAlign.right,
               overflow: TextOverflow.ellipsis,
-              style: ks(13, w: FontWeight.w700, c: _textDark),
+              style: ks(14.5, w: FontWeight.w700, c: _textDark),
             ),
           ),
         ],
@@ -283,7 +284,7 @@ class _InformasiMenuPageState extends State<InformasiMenuPage> {
         child: Text(
           'Belum ada resep untuk menu ini.',
           textAlign: TextAlign.center,
-          style: ks(13.5, c: _grey),
+          style: ks(15, c: _grey),
         ),
       );
     }
@@ -319,7 +320,7 @@ class _InformasiMenuPageState extends State<InformasiMenuPage> {
                     r.name,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: ks(15, c: _textDark),
+                    style: ks(16, c: _textDark),
                   ),
                 ),
               ),
@@ -335,7 +336,7 @@ class _InformasiMenuPageState extends State<InformasiMenuPage> {
               padding: const EdgeInsets.only(left: 20),
               child: Text(
                 '${_fmtNum(r.qty)} ${r.unit}',
-                style: ks(15, w: FontWeight.w700, c: _brown),
+                style: ks(16, w: FontWeight.w700, c: _brown),
               ),
             ),
           ],

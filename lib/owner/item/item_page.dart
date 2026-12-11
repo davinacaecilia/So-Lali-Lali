@@ -29,10 +29,32 @@ class _ItemPageState extends State<ItemPage> {
 
   int _tab = 0; // 0 = Bahan, 1 = Menu
   int _navIndex = 1; // Item
+  late final PageController _pageCtrl = PageController(initialPage: _tab);
+  final ValueNotifier<VoidCallback?> _bahanFab = ValueNotifier(null);
+  final ValueNotifier<VoidCallback?> _menuFab = ValueNotifier(null);
+
+  @override
+  void dispose() {
+    _pageCtrl.dispose();
+    _bahanFab.dispose();
+    _menuFab.dispose();
+    super.dispose();
+  }
+
+  void _selectTab(int index) {
+    if (_tab == index) return;
+    setState(() => _tab = index);
+    _pageCtrl.animateToPage(
+      index,
+      duration: const Duration(milliseconds: 280),
+      curve: Curves.easeOutCubic,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      extendBody: true,
       backgroundColor: KP.bg,
       body: Column(
         children: [
@@ -42,51 +64,49 @@ class _ItemPageState extends State<ItemPage> {
             child: _buildTabSwitch(),
           ),
           Expanded(child: _buildTabContent()),
-          OwnerBottomNav(
-            currentIndex: _navIndex,
-            onTap: (i) => setState(() => _navIndex = i),
-          ),
         ],
+      ),
+      floatingActionButton: ValueListenableBuilder<VoidCallback?>(
+        valueListenable: _tab == 0 ? _bahanFab : _menuFab,
+        builder: (_, onTap, __) => onTap == null
+            ? const SizedBox.shrink()
+            : SizedBox(
+                width: 54,
+                height: 54,
+                child: FloatingActionButton(
+                  heroTag: null,
+                  onPressed: onTap,
+                  backgroundColor: KP.orange,
+                  elevation: 3,
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14)),
+                  child:
+                      const Icon(Icons.add, color: AppColors.white, size: 26),
+                ),
+              ),
+      ),
+      bottomNavigationBar: OwnerBottomNav(
+        currentIndex: _navIndex,
+        onTap: (i) => setState(() => _navIndex = i),
       ),
     );
   }
 
   // ---------- Isi tab ----------
-  // Widget tab dibuat ulang tiap berpindah tab, jadi pencarian & filter
-  // otomatis kembali ke awal (sama seperti perilaku sebelumnya).
+  // PageView + AutomaticKeepAliveClientMixin menjaga stream Firestore kedua tab
+  // tetap hidup sehingga animasi geser Bahan <-> Menu mulus tanpa macet/reload.
   Widget _buildTabContent() {
-    final isBahan = _tab == 0;
-    return AnimatedSwitcher(
-      duration: const Duration(milliseconds: 280),
-      switchInCurve: Curves.easeOutCubic,
-      switchOutCurve: Curves.easeIn,
-      // Penting: isi tab harus memenuhi ruang & menempel di atas
-      // (bawaan AnimatedSwitcher menaruhnya di tengah).
-      layoutBuilder: (current, previous) => Stack(
-        alignment: Alignment.topCenter,
-        fit: StackFit.expand,
-        children: [...previous, if (current != null) current],
-      ),
-      transitionBuilder: (child, anim) {
-        // Tab baru masuk dari arah geser (Bahan <- kiri, Menu <- kanan).
-        final fromRight = child.key == const ValueKey('menu');
-        return FadeTransition(
-          opacity: anim,
-          child: SlideTransition(
-            position: Tween<Offset>(
-              begin: Offset(fromRight ? 0.12 : -0.12, 0),
-              end: Offset.zero,
-            ).animate(anim),
-            child: child,
-          ),
-        );
-      },
-      child: isBahan
-          ? DaftarBahan(
-              key: const ValueKey('bahan'),
-              openFilter: widget.openFilter,
-            )
-          : const DaftarMenu(key: ValueKey('menu')),
+    return PageView(
+      controller: _pageCtrl,
+      onPageChanged: (i) => setState(() => _tab = i),
+      children: [
+        DaftarBahan(
+          key: const ValueKey('bahan'),
+          openFilter: widget.openFilter,
+          fab: _bahanFab,
+        ),
+        DaftarMenu(key: const ValueKey('menu'), fab: _menuFab),
+      ],
     );
   }
 
@@ -128,7 +148,7 @@ class _ItemPageState extends State<ItemPage> {
     return Expanded(
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: () => setState(() => _tab = index),
+        onTap: () => _selectTab(index),
         child: Center(
           child: AnimatedDefaultTextStyle(
             duration: const Duration(milliseconds: 200),

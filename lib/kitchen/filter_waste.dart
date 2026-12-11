@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../constants/ingredient_options.dart';
-import '../kasir/kasir_widgets.dart' show showCustomDateRangeDialog;
 import '../purchasing/purchase/purchase_widgets.dart' show PurchaseStatusColors;
 import 'kitchen_model.dart';
 import 'kitchen_widgets.dart';
@@ -21,10 +20,7 @@ class WasteFilter {
   bool get isDefault =>
       kategori.isEmpty && periode == null && keterangan == null;
 
-  int get activeCount =>
-      kategori.length +
-      (periode != null ? 1 : 0) +
-      (keterangan != null ? 1 : 0);
+  int get activeCount => kategori.length + (keterangan != null ? 1 : 0);
 
   WasteFilter copyWith({
     Set<String>? kategori,
@@ -79,17 +75,6 @@ class _Sheet extends StatefulWidget {
 class _SheetState extends State<_Sheet> {
   late WasteFilter _draft = widget.initial;
 
-  Future<void> _pilihTanggal() async {
-    final now = DateTime.now();
-    final res = await showCustomDateRangeDialog(
-      context,
-      firstDate: DateTime(now.year - 2),
-      lastDate: DateTime(now.year + 1),
-      initial: _draft.periode,
-    );
-    if (res != null) setState(() => _draft = _draft.copyWith(periode: res));
-  }
-
   int _catCount(List<WasteRecord> all, String? label) {
     return all.where((w) {
       final withoutCat = _draft.copyWith(kategori: const {});
@@ -113,17 +98,14 @@ class _SheetState extends State<_Sheet> {
     final all = KitchenStore.instance.waste;
     final matchCount = all.where(_draft.cocok).length;
     const sc = PurchaseStatusColors.standard;
-    final teks = _draft.periode == null
-        ? 'Pilih tanggal'
-        : '${formatTanggalPanjang(_draft.periode!.start)} - ${formatTanggalPanjang(_draft.periode!.end)}';
 
     return FilterSheetFrame(
       title: 'Filter waste',
       subtitle: 'Pilih kategori (bisa lebih dari 1) dan jenis waste',
-      canReset: !_draft.isDefault,
+      canReset: _draft.kategori.isNotEmpty || _draft.keterangan != null,
       matchCount: matchCount,
       itemUnitLabel: 'waste',
-      onReset: () => setState(() => _draft = const WasteFilter()),
+      onReset: () => setState(() => _draft = WasteFilter(periode: _draft.periode)),
       onApply: () => Navigator.pop(context, _draft),
       children: [
         const FilterSectionLabel('Kategori'),
@@ -153,18 +135,6 @@ class _SheetState extends State<_Sheet> {
                   },
                 ),
             ],
-          ),
-        ),
-        const FilterSectionLabel('Waktu'),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          child: KDropdownField(
-            height: 48,
-            text: teks,
-            isPlaceholder: _draft.periode == null,
-            onTap: _pilihTanggal,
-            leading: const Icon(Icons.calendar_today_outlined,
-                size: 18, color: KP.ink),
           ),
         ),
         const FilterSectionLabel('Keterangan waste'),

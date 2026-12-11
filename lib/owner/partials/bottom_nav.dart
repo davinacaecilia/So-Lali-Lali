@@ -69,6 +69,10 @@ class OwnerBottomNav extends StatelessWidget {
   /// jadi posisi lama disimpan di sini supaya lingkaran bisa meluncur dari tab sebelumnya.
   static int _prevIndex = 0;
 
+  /// Tinggi area yang tertutup nav (untuk padding daftar & tombol melayang).
+  static double clearance(BuildContext context) =>
+      _rise + _barH + 8 + MediaQuery.of(context).viewPadding.bottom;
+
   // --- ukuran (px), sama dengan nav Kitchen ---
   static const double _rise = 34;
   static const double _barH = 66;

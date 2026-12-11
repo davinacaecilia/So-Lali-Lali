@@ -9,6 +9,7 @@ import '../../services/po_service.dart';
 import '../../services/opname_service.dart';
 import '../partials/colors.dart';
 import 'aktivitas_common.dart';
+import '../../purchasing/purchase/purchase_widgets.dart' show slideFromRightRoute;
 import 'aktivitas_page.dart' show AkApproveRow;
 import 'detail_aktivitas.dart';
 
@@ -22,6 +23,8 @@ class RiwayatPersetujuanPage extends StatefulWidget {
 }
 
 class _RiwayatPersetujuanPageState extends State<RiwayatPersetujuanPage> {
+  bool _terbaru = true;
+
   void _buka(AkItem it) {
     final Widget p = widget.type == 1
         ? DetailRequestPage(request: it.ref as RestockRequest?)
@@ -31,7 +34,7 @@ class _RiwayatPersetujuanPageState extends State<RiwayatPersetujuanPage> {
       menunggu: true,
     )
         : DetailPoPage(status: AkStatus.menunggu, po: it.ref as PurchaseOrder?);
-    Navigator.push(context, MaterialPageRoute(builder: (_) => p));
+    Navigator.push(context, slideFromRightRoute(p));
   }
 
   @override
@@ -56,36 +59,93 @@ class _RiwayatPersetujuanPageState extends State<RiwayatPersetujuanPage> {
   Widget _body(BuildContext context, {List<OpnameSession>? realOp}) {
     final store = KitchenStore.instance;
     final realReq = widget.type == 1
-        ? store.requests.where((r) => r.status == RestockStatus.menunggu).toList()
+        ? (store.requests.where((r) => r.status == RestockStatus.menunggu).toList()
+          ..sort((a, b) => _terbaru
+              ? b.waktu.compareTo(a.waktu)
+              : a.waktu.compareTo(b.waktu)))
         : null;
     final realPo = widget.type == 0
-        ? PoService.instance.orders.where((o) => o.status == PoStatus.menunggu).toList()
+        ? (PoService.instance.orders
+            .where((o) => o.status == PoStatus.menunggu)
+            .toList()
+          ..sort((a, b) => _terbaru
+              ? b.createdAt.compareTo(a.createdAt)
+              : a.createdAt.compareTo(b.createdAt)))
         : null;
+    final sortedOp = realOp == null
+        ? null
+        : (List<OpnameSession>.from(realOp)
+          ..sort((a, b) {
+            final da = a.submittedAt ?? a.startDate;
+            final db = b.submittedAt ?? b.startDate;
+            return _terbaru ? db.compareTo(da) : da.compareTo(db);
+          }));
     final list = realPo != null
         ? realPo.map(akDariPo).toList()
         : realReq != null
         ? realReq.map(akDariRequest).toList()
-        : realOp != null
-        ? realOp.map(akDariOpnameSession).toList()
+        : sortedOp != null
+        ? sortedOp.map(akDariOpnameSession).toList()
         : const <AkItem>[];
 
     return Scaffold(
       backgroundColor: KP.bg,
       body: Column(children: [
         const AkTopBar('Menunggu Persetujuan'),
+        if (list.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(25, 16, 25, 4),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    '${list.length} menunggu persetujuan',
+                    style: ak(13.5, FontWeight.w600, KP.inkSoft),
+                  ),
+                ),
+                InkWell(
+                  onTap: () => setState(() => _terbaru = !_terbaru),
+                  borderRadius: BorderRadius.circular(20),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 12, vertical: 7),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: KP.line),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.swap_vert_rounded,
+                            size: 16, color: KP.brown),
+                        const SizedBox(width: 5),
+                        Text(
+                          _terbaru ? 'Terbaru' : 'Terlama',
+                          style: ak(12.5, FontWeight.w600, KP.brown),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
         Expanded(
           child: list.isEmpty
               ? Center(child: Text('Tidak ada yang menunggu', style: ak(14, FontWeight.w400, AppColors.mutedText)))
               : ListView.separated(
-            padding: const EdgeInsets.only(bottom: 24),
+            padding: const EdgeInsets.fromLTRB(25, 12, 25, 24),
             itemCount: list.length,
-            separatorBuilder: (_, __) => const Divider(height: 1, color: AppColors.navDivider),
+            separatorBuilder: (_, __) => const SizedBox(height: 10),
             itemBuilder: (_, i) {
               final it = list[i];
               return InkWell(
                 onTap: () => _buka(it),
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(25, 14, 20, 14),
+                borderRadius: BorderRadius.circular(18),
+                child: Container(
+                  padding: const EdgeInsets.fromLTRB(16, 14, 14, 14),
+                  decoration: kCardDecoration(),
                   child: AkApproveRow(
                     type: widget.type,
                     item: it,
@@ -93,15 +153,15 @@ class _RiwayatPersetujuanPageState extends State<RiwayatPersetujuanPage> {
                         ? () async => PoService.instance.putuskan(realPo[i], setuju: true)
                         : realReq != null
                         ? () async => store.setujuiRequest(realReq[i])
-                        : realOp != null
-                        ? () async => OpnameService.instance.approveOpname(realOp[i].id)
+                        : sortedOp != null
+                        ? () async => OpnameService.instance.approveOpname(sortedOp[i].id)
                         : null,
                     onTolak: realPo != null
                         ? (alasan) async => PoService.instance.putuskan(realPo[i], setuju: false, alasan: alasan)
                         : realReq != null
                         ? (alasan) async => store.tolakRequest(realReq[i], alasan)
-                        : realOp != null
-                        ? (alasan) async => OpnameService.instance.rejectOpname(realOp[i].id, note: alasan)
+                        : sortedOp != null
+                        ? (alasan) async => OpnameService.instance.rejectOpname(sortedOp[i].id, note: alasan)
                         : null,
                   ),
                 ),

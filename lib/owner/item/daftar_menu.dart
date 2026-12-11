@@ -1,4 +1,5 @@
 import '../../purchasing/purchase/purchase_widgets.dart' show slideFromRightRoute;
+import '../partials/bottom_nav.dart' show OwnerBottomNav;
 import '../../kitchen/kitchen_chrome.dart' show KP, KT, kCardDecoration;
 import '../../kitchen/kitchen_widgets.dart'
     show FilterButtonWithBadge, RemovableFilterChip;
@@ -115,13 +116,18 @@ IconData _menuIconFor(String categoryKey) {
 // (dipakai di dalam ItemPage; tidak punya header / bottom nav sendiri)
 // =====================================================
 class DaftarMenu extends StatefulWidget {
-  const DaftarMenu({super.key});
+  final ValueNotifier<VoidCallback?>? fab; // tombol tambah ditaruh di Scaffold ItemPage
+
+  const DaftarMenu({super.key, this.fab});
 
   @override
   State<DaftarMenu> createState() => _DaftarMenuState();
 }
 
-class _DaftarMenuState extends State<DaftarMenu> {
+class _DaftarMenuState extends State<DaftarMenu>
+    with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
   static const _orange = KP.orange;
   static const _peach = AppColors.peach;
   static const _field = AppColors.fieldBg;
@@ -215,12 +221,19 @@ class _DaftarMenuState extends State<DaftarMenu> {
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     final items = _visible;
+
+    final fab = widget.fab;
+    if (fab != null) {
+      final cb = _menu.isNotEmpty ? _goTambah : null;
+      WidgetsBinding.instance.addPostFrameCallback((_) => fab.value = cb);
+    }
 
     return Stack(
       children: [
         SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(25, 0, 25, 100),
+          padding: EdgeInsets.fromLTRB(25, 0, 25, 100 + OwnerBottomNav.clearance(context)),
           child: Column(
             children: [
               _buildSearchRow(),
@@ -229,9 +242,6 @@ class _DaftarMenuState extends State<DaftarMenu> {
             ],
           ),
         ),
-        // Tombol tambah (hanya muncul jika ada data)
-        if (_menu.isNotEmpty)
-          Positioned(right: 16, bottom: 16, child: _buildAddFab()),
       ],
     );
   }
@@ -364,23 +374,6 @@ class _DaftarMenuState extends State<DaftarMenu> {
 
 
   // ---------- Tombol tambah (+) ----------
-  Widget _buildAddFab() {
-    return Material(
-      color: _orange,
-      elevation: 3,
-            borderRadius: BorderRadius.circular(14),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(14),
-        onTap: _goTambah,
-        child: const SizedBox(
-          width: 54,
-          height: 54,
-          child: Icon(Icons.add, color: Colors.white, size: 26),
-        ),
-      ),
-    );
-  }
-
   // ---------- Empty state ----------
   Widget _buildEmptyState({
     required IconData icon,
@@ -419,7 +412,7 @@ class _DaftarMenuState extends State<DaftarMenu> {
             width: 220,
             height: 48,
             child: ElevatedButton.icon(
-              onPressed: _goTambah,
+        onPressed: _goTambah,
               style: ElevatedButton.styleFrom(
                 backgroundColor: _orange,
                 foregroundColor: Colors.white,
@@ -519,11 +512,11 @@ class _MenuTile extends StatelessWidget {
                     item.name,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: ks(16, w: FontWeight.w600, c: KP.ink, h: 1.25),
+                    style: ks(17.5, w: FontWeight.w600, c: KP.ink, h: 1.25),
                   ),
                   Text(
                     item.category,
-                    style: ks(12, c: _subtitle, h: 1.3),
+                    style: ks(14, c: _subtitle, h: 1.3),
                   ),
                 ],
               ),
@@ -552,7 +545,7 @@ class _MenuTile extends StatelessWidget {
     if (item.hasRecipe) {
       return Text(
         '${item.recipe.length} bahan',
-        style: ks(11.5, c: _subtitle),
+        style: ks(13, c: _subtitle),
       );
     }
 
@@ -573,7 +566,7 @@ class _MenuTile extends StatelessWidget {
           SizedBox(width: 4),
           Text(
             'Belum ada resep',
-            style: ks(11.5, w: FontWeight.w600, c: KP.brown),
+            style: ks(13, w: FontWeight.w600, c: KP.brown),
           ),
         ],
       ),

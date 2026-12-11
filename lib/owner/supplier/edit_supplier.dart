@@ -1,4 +1,4 @@
-import '../../kitchen/kitchen_chrome.dart' show KP, KT, KitchenTopBar, KitchenFilterButton, kCardDecoration;
+import '../../kitchen/kitchen_chrome.dart' show KP, KitchenTopBar;
 import '../../kasir/kasir_theme.dart' show ks;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -253,8 +253,8 @@ class _EditSupplierPageState extends State<EditSupplierPage> {
 
   OutlineInputBorder _border({Color? color, double width = 1}) =>
       OutlineInputBorder(
-        borderRadius: BorderRadius.circular(10),
-        borderSide: BorderSide(color: color ?? KP.brown, width: width),
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide(color: color ?? KP.line, width: width),
       );
 
   Widget _field({
@@ -268,7 +268,7 @@ class _EditSupplierPageState extends State<EditSupplierPage> {
     String? errorText,
   }) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 18),
+      padding: const EdgeInsets.only(bottom: 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -283,8 +283,8 @@ class _EditSupplierPageState extends State<EditSupplierPage> {
             minLines: minLines,
             maxLines: maxLines,
             textAlignVertical:
-            maxLines > 1 ? TextAlignVertical.top : TextAlignVertical.center,
-            style: ks(14.5, w: FontWeight.w700, c: KP.ink),
+                maxLines > 1 ? TextAlignVertical.top : TextAlignVertical.center,
+            style: ks(14.5, w: FontWeight.w500, c: KP.ink),
             decoration: InputDecoration(
               hintText: hint,
               hintStyle: ks(14.5, w: FontWeight.w400, c: AppColors.mutedText),
@@ -292,11 +292,11 @@ class _EditSupplierPageState extends State<EditSupplierPage> {
               filled: true,
               fillColor: Colors.white,
               contentPadding:
-              const EdgeInsets.symmetric(horizontal: 16, vertical: 17),
+                  const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
               enabledBorder: _border(),
-              focusedBorder: _border(width: 1.6),
+              focusedBorder: _border(color: KP.brown, width: 1.5),
               errorBorder: _border(color: AppColors.red),
-              focusedErrorBorder: _border(color: AppColors.red, width: 1.6),
+              focusedErrorBorder: _border(color: AppColors.red, width: 1.5),
             ),
           ),
         ],
@@ -307,31 +307,33 @@ class _EditSupplierPageState extends State<EditSupplierPage> {
   Widget _buildTelepon() {
     final err = _errTelp;
     return Padding(
-      padding: const EdgeInsets.only(bottom: 18),
+      padding: const EdgeInsets.only(bottom: 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _label('Nomor Telepon/WhatsApp'),
           Container(
-            height: 56,
+            height: 54,
             clipBehavior: Clip.antiAlias,
             decoration: BoxDecoration(
               color: Colors.white,
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(14),
             ),
-            foregroundDecoration: BoxDecoration(borderRadius: BorderRadius.circular(10), border: Border.all(
-                color: err != null ? AppColors.red : KP.brown)),
+            foregroundDecoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: err != null ? AppColors.red : KP.line),
+            ),
             child: Row(
               children: [
                 Container(
                   width: 58,
                   alignment: Alignment.center,
                   decoration: const BoxDecoration(
-                    color: AppColors.lockedFieldBg,
-                    border: Border(right: BorderSide(color: KP.brown)),
+                    color: KP.cream,
+                    border: Border(right: BorderSide(color: KP.line)),
                   ),
                   child: Text('+62',
-                      style: ks(16, w: FontWeight.w700, c: KP.brown)),
+                      style: ks(14.5, w: FontWeight.w700, c: KP.brown)),
                 ),
                 Expanded(
                   child: TextField(
@@ -339,13 +341,13 @@ class _EditSupplierPageState extends State<EditSupplierPage> {
                     onChanged: (_) => setState(() {}),
                     keyboardType: TextInputType.phone,
                     inputFormatters: [_TelpFormatter()],
-                    style: ks(14.5, c: KP.ink),
+                    style: ks(14.5, w: FontWeight.w500, c: KP.ink),
                     decoration: InputDecoration(
                       hintText: '812-3456-7890',
                       hintStyle: ks(14.5, c: AppColors.mutedText),
                       border: InputBorder.none,
-                      contentPadding:
-                      EdgeInsets.symmetric(horizontal: 14, vertical: 17),
+                      contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 14, vertical: 16),
                     ),
                   ),
                 ),
@@ -355,8 +357,7 @@ class _EditSupplierPageState extends State<EditSupplierPage> {
           if (err != null)
             Padding(
               padding: const EdgeInsets.only(top: 6, left: 4),
-              child: Text(err,
-                  style: ks(12, c: AppColors.red)),
+              child: Text(err, style: ks(12, c: AppColors.red)),
             ),
         ],
       ),
@@ -365,7 +366,7 @@ class _EditSupplierPageState extends State<EditSupplierPage> {
 
   Widget _buildTermin() {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 18),
+      padding: const EdgeInsets.only(bottom: 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -384,12 +385,12 @@ class _EditSupplierPageState extends State<EditSupplierPage> {
                 ? 'Pilih termin pembayaran'
                 : widget.paymentTerm,
             height: 54,
-            borderRadius: 10,
+            borderRadius: 14,
             fillColor: Colors.white,
-            borderColor: KP.brown,
-            iconColor: KP.brown,
-            iconSize: 24,
-            textStyle: ks(14.5, c: KP.brown),
+            borderColor: KP.line,
+            iconColor: KP.navy,
+            iconSize: 22,
+            textStyle: ks(14.5, w: FontWeight.w500, c: KP.ink),
             onChanged: (v) => setState(() => _termin = v),
           ),
         ],
@@ -399,13 +400,13 @@ class _EditSupplierPageState extends State<EditSupplierPage> {
 
   Widget _buildAktif() {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 18),
+      padding: const EdgeInsets.only(bottom: 16),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
         decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: KP.brown),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: KP.line),
         ),
         child: Row(
           children: [
@@ -415,14 +416,17 @@ class _EditSupplierPageState extends State<EditSupplierPage> {
                 children: [
                   Text('Status Supplier',
                       style: ks(14, w: FontWeight.w700, c: KP.ink)),
-                  Text(_aktif ? 'Aktif' : 'Nonaktif',
-                      style: ks(12, c: AppColors.neutralText)),
+                  const SizedBox(height: 2),
+                  Text(
+                    _aktif ? 'Aktif' : 'Nonaktif',
+                    style: ks(12, c: KP.inkSoft),
+                  ),
                 ],
               ),
             ),
             Switch(
               value: _aktif,
-              activeColor: KP.orange,
+              activeThumbColor: KP.orange,
               onChanged: _saving ? null : (v) => setState(() => _aktif = v),
             ),
           ],
@@ -436,7 +440,7 @@ class _EditSupplierPageState extends State<EditSupplierPage> {
       alignment: Alignment.centerLeft,
       child: InkWell(
         onTap: _saving ? null : _hapus,
-        borderRadius: BorderRadius.circular(6),
+        borderRadius: BorderRadius.circular(8),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
           child: Row(
@@ -445,7 +449,7 @@ class _EditSupplierPageState extends State<EditSupplierPage> {
               const Icon(Icons.delete_outline, size: 18, color: AppColors.red),
               const SizedBox(width: 6),
               Text('Hapus supplier',
-                  style: ks(13.5, w: FontWeight.w700, c: AppColors.red)),
+                  style: ks(13.5, w: FontWeight.w600, c: AppColors.red)),
             ],
           ),
         ),
@@ -456,30 +460,33 @@ class _EditSupplierPageState extends State<EditSupplierPage> {
   Widget _buildAturBahan() {
     return Material(
       color: AppColors.filterRowBg,
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: BorderRadius.circular(14),
       child: InkWell(
         onTap: _saving
             ? null
             : () => Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (_) =>
-                EditRincianBahanPage(supplierId: widget.supplierId),
-          ),
-        ),
-        borderRadius: BorderRadius.circular(8),
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) =>
+                        EditRincianBahanPage(supplierId: widget.supplierId),
+                  ),
+                ),
+        borderRadius: BorderRadius.circular(14),
         child: SizedBox(
           width: double.infinity,
-          height: 52,
+          height: 50,
           child: Padding(
-            padding: EdgeInsets.symmetric(horizontal: 18),
+            padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Row(
               children: [
+                const Icon(Icons.inventory_2_outlined,
+                    size: 18, color: KP.brown),
+                const SizedBox(width: 10),
                 Expanded(
                   child: Text('Atur Rincian Bahan yang Disuplai',
-                      style: ks(15, w: FontWeight.w500, c: KP.brown)),
+                      style: ks(14, w: FontWeight.w600, c: KP.brown)),
                 ),
-                Icon(Icons.chevron_right, size: 20, color: KP.brown),
+                const Icon(Icons.chevron_right, size: 20, color: KP.brown),
               ],
             ),
           ),
@@ -549,46 +556,52 @@ class _EditSupplierPageState extends State<EditSupplierPage> {
                 ),
               ),
             ),
-            SafeArea(
-              top: false,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(25, 8, 25, 18),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _buildHapus(),
-                    const SizedBox(height: 10),
-                    _buildAturBahan(),
-                    const SizedBox(height: 20),
-                    SizedBox(
-                      width: double.infinity,
-                      height: 56,
-                      child: ElevatedButton.icon(
-                        onPressed: _saving ? null : _simpan,
-                        style: ElevatedButton.styleFrom(
-                          elevation: 0,
-                          backgroundColor: _valid
-                              ? KP.orange
-                              : AppColors.buttonBg,
-                          foregroundColor:
-                          _valid ? AppColors.white : AppColors.buttonText,
-                          shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(8)),
+            Container(
+              decoration: const BoxDecoration(
+                color: Colors.white,
+                border: Border(top: BorderSide(color: KP.line)),
+              ),
+              child: SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(25, 12, 25, 16),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _buildHapus(),
+                      const SizedBox(height: 10),
+                      _buildAturBahan(),
+                      const SizedBox(height: 12),
+                      SizedBox(
+                        width: double.infinity,
+                        height: 52,
+                        child: ElevatedButton.icon(
+                          onPressed: _saving ? null : _simpan,
+                          style: ElevatedButton.styleFrom(
+                            elevation: 0,
+                            backgroundColor: _valid
+                                ? KP.orange
+                                : AppColors.buttonBg,
+                            foregroundColor:
+                                _valid ? AppColors.white : AppColors.buttonText,
+                            shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(14)),
+                          ),
+                          icon: _saving
+                              ? const SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(
+                                      strokeWidth: 2, color: Colors.white),
+                                )
+                              : const Icon(Icons.check_circle_outline, size: 20),
+                          label: Text('Simpan Perubahan',
+                              style: ks(15, w: FontWeight.w700)),
                         ),
-                        icon: _saving
-                            ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(
-                              strokeWidth: 2, color: Colors.white),
-                        )
-                            : const Icon(Icons.check_circle_outline, size: 20),
-                        label: Text('Simpan Perubahan',
-                            style: ks(16, w: FontWeight.w700)),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),

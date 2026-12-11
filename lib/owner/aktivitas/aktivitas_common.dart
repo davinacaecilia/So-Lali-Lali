@@ -89,8 +89,8 @@ AkItem akDariRequest(RestockRequest r) => AkItem(
 // ---- Purchase Order (data asli) ----
 AkStatus akDariPoStatus(PoStatus s) => switch (s) {
   PoStatus.draft || PoStatus.menunggu => AkStatus.menunggu,
-// Bagi Owner, PO yang sudah di-ACC = selesai (tinggal pengiriman/penerimaan).
-  PoStatus.diproses || PoStatus.diterima => AkStatus.selesai,
+  PoStatus.diproses => AkStatus.diproses,
+  PoStatus.diterima => AkStatus.selesai,
   PoStatus.ditolak => AkStatus.ditolak,
 };
 
@@ -144,16 +144,17 @@ AkItem akDariOpnameSession(OpnameSession s) {
   final isRejectedDraft =
       s.status == OpnameStatus.draft && s.note != null && s.note!.isNotEmpty;
   final status = isRejectedDraft ? AkStatus.ditolak : akDariOpname(s.status);
-  final noteBase = 'Dicatat Oleh: ${s.createdByName}';
-  final fullNote = (s.note != null && s.note!.isNotEmpty && s.status != OpnameStatus.selesai)
-      ? '$noteBase · Alasan ditolak: ${s.note}'
-      : noteBase;
+  final rejectNote = (s.note != null &&
+          s.note!.isNotEmpty &&
+          s.status != OpnameStatus.selesai)
+      ? 'Alasan ditolak: ${s.note}'
+      : null;
   return AkItem(
     s.dateRangeLabel,
-    '${s.sesuaiCount} Sesuai · ${s.selisihCount} Selisih',
-    '${s.countedCount}/${s.totalCount} Bahan',
+    '${s.countedCount}/${s.totalCount} bahan · ${s.sesuaiCount} sesuai, ${s.selisihCount} selisih',
+    '',
     status,
-    note: fullNote,
+    note: rejectNote,
     ref: s,
   );
 }
@@ -234,7 +235,7 @@ class AkBadge extends StatelessWidget {
 
 class AkButton extends StatelessWidget {
   final String label;
-  final VoidCallback onTap;
+  final VoidCallback? onTap; // null = nonaktif
   final bool danger; // outlined merah
   const AkButton(this.label, this.onTap, {super.key, this.danger = false});
 
@@ -248,12 +249,16 @@ class AkButton extends StatelessWidget {
         elevation: 0,
         backgroundColor: danger ? Colors.white : KP.orange,
         foregroundColor: danger ? AppColors.red : Colors.white,
+        disabledBackgroundColor: const Color(0xFFE3E8F0),
+        disabledForegroundColor: const Color(0xFF6B7A94),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(8),
           side: danger ? const BorderSide(color: AppColors.red) : BorderSide.none,
         ),
       ),
-      child: Text(label, style: ak(16, FontWeight.w700, danger ? AppColors.red : Colors.white)),
+      child: Text(label,
+          style: ak(16, FontWeight.w700,
+              onTap == null ? const Color(0xFF6B7A94) : (danger ? AppColors.red : Colors.white))),
     ),
   );
 }

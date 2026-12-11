@@ -1,6 +1,7 @@
 import '../../kitchen/kitchen_chrome.dart' show KP, KT, KitchenTopBar, KitchenSearchRow, kCardDecoration;
 import '../../kasir/kasir_theme.dart' show ks;
 import 'package:flutter/material.dart';
+import '../../purchasing/purchase/purchase_widgets.dart' show slideFromRightRoute;
 
 import '../../constants/ingredient_options.dart';
 import '../../models/ingredient.dart';
@@ -87,8 +88,8 @@ class _InformasiBahanPageState extends State<InformasiBahanPage> {
   Future<void> _edit(Ingredient ing) async {
     final result = await Navigator.push<EditBahanResult>(
       context,
-      MaterialPageRoute(
-        builder: (_) => EditInformasiBahanPage(ingredient: ing),
+      slideFromRightRoute<EditBahanResult>(
+        EditInformasiBahanPage(ingredient: ing),
       ),
     );
     // Bahan dihapus -> tutup halaman detail, kembali ke daftar.
@@ -135,7 +136,7 @@ class _InformasiBahanPageState extends State<InformasiBahanPage> {
     return Center(
       child: Text(
         text,
-        style: ks(14, c: AppColors.neutralText),
+        style: ks(15, c: AppColors.neutralText),
       ),
     );
   }
@@ -155,7 +156,7 @@ class _InformasiBahanPageState extends State<InformasiBahanPage> {
           const SizedBox(height: 2),
           Text(
             'ID: ${ing.code}',
-            style: ks(11, c: _C.grey),
+            style: ks(12.5, c: _C.grey),
           ),
           const SizedBox(height: 28),
           _buildDetailHeader(ing),
@@ -277,7 +278,7 @@ class _InformasiBahanPageState extends State<InformasiBahanPage> {
                     const SizedBox(width: 4),
                     Text(
                       label,
-                      style: ks(11, w: FontWeight.w600, c: fg),
+                      style: ks(12.5, w: FontWeight.w600, c: fg),
                     ),
                   ],
                 ),
@@ -293,7 +294,7 @@ class _InformasiBahanPageState extends State<InformasiBahanPage> {
   Widget _sectionTitle(String text) {
     return Text(
       text,
-      style: ks(18, w: FontWeight.w700, c: AppColors.barDark),
+      style: ks(19, w: FontWeight.w700, c: AppColors.barDark),
     );
   }
 
@@ -355,14 +356,14 @@ class _InformasiBahanPageState extends State<InformasiBahanPage> {
                 children: [
                   Text(
                     rows[i][0],
-                    style: ks(13, c: _C.label),
+                    style: ks(14.5, c: _C.label),
                   ),
                   const SizedBox(width: 12),
                   Flexible(
                     child: Text(
                       rows[i][1],
                       textAlign: TextAlign.right,
-                      style: ks(13, w: FontWeight.w700, c: KP.ink),
+                      style: ks(14.5, w: FontWeight.w700, c: KP.ink),
                     ),
                   ),
                 ],
@@ -405,12 +406,12 @@ class _InformasiBahanPageState extends State<InformasiBahanPage> {
         children: [
           Text(
             'Total ${formatQty(ing.totalStock, ing.unit)} dalam ${list.length} batch',
-            style: ks(16, w: FontWeight.w700, c: KP.ink),
+            style: ks(17, w: FontWeight.w700, c: KP.ink),
           ),
           const SizedBox(height: 2),
           Text(
             'Diurutkan dari tanggal kadaluwarsa terdekat',
-            style: ks(11, c: _C.summarySub),
+            style: ks(12.5, c: _C.summarySub),
           ),
         ],
       ),
@@ -431,12 +432,12 @@ class _InformasiBahanPageState extends State<InformasiBahanPage> {
           SizedBox(height: 10),
           Text(
             'Belum ada batch persediaan',
-            style: ks(14, w: FontWeight.w600, c: KP.ink),
+            style: ks(15, w: FontWeight.w600, c: KP.ink),
           ),
           SizedBox(height: 2),
           Text(
             'Stok akan muncul setelah barang diterima.',
-            style: ks(12, c: _C.subtitle),
+            style: ks(13.5, c: _C.subtitle),
           ),
         ],
       ),
@@ -450,11 +451,11 @@ class _InformasiBahanPageState extends State<InformasiBahanPage> {
       children: [
         Text(
           label,
-          style: ks(14, c: AppColors.neutralSubtitle),
+          style: ks(15, c: AppColors.neutralSubtitle),
         ),
         Text(
           value,
-          style: ks(14, w: FontWeight.w700, c: KP.ink),
+          style: ks(15, w: FontWeight.w700, c: KP.ink),
         ),
       ],
     );
@@ -475,7 +476,7 @@ class _InformasiBahanPageState extends State<InformasiBahanPage> {
             children: [
               Text(
                 b.label,
-                style: ks(16, w: FontWeight.w700, c: KP.ink),
+                style: ks(17, w: FontWeight.w700, c: KP.ink),
               ),
               if (warning)
                 Container(
@@ -498,7 +499,7 @@ class _InformasiBahanPageState extends State<InformasiBahanPage> {
                       const SizedBox(width: 4),
                       Text(
                         expired ? 'Kadaluwarsa' : 'Akan Kadaluwarsa',
-                        style: ks(11, w: FontWeight.w600, c: KP.brown),
+                        style: ks(12.5, w: FontWeight.w600, c: KP.brown),
                       ),
                     ],
                   ),
@@ -543,13 +544,13 @@ class _InformasiBahanPageState extends State<InformasiBahanPage> {
                               : days == 0
                               ? 'Kadaluwarsa hari ini'
                               : 'Kadaluwarsa dalam $days hari',
-                          style: ks(12, w: FontWeight.w700, c: KP.brown),
+                          style: ks(13.5, w: FontWeight.w700, c: KP.brown),
                         ),
                         Text(
                           expired
                               ? 'Jangan digunakan, segera buang batch ini.'
                               : 'Gunakan batch ini lebih dulu.',
-                          style: ks(12, c: _C.subtitle),
+                          style: ks(13.5, c: _C.subtitle),
                         ),
                       ],
                     ),
