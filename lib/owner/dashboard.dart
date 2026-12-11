@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
-import '../constants/ingredient_options.dart' show unitByKey;
+import '../constants/ingredient_options.dart' show cloudinaryResize, unitByKey;
 import '../models/ingredient.dart' show Ingredient;
 import '../models/waste_data.dart' show WasteItem;
 import '../services/ingredient_service.dart';
@@ -38,8 +38,9 @@ class _Gerak {
   final String ingredientId;
   final int base; // jumlah satuan dasar (positif)
   final String unitKey;
+  final String? photoUrl;
   const _Gerak(this.nama, this.sumber, this.qty, this.at, this.masuk,
-      this.ingredientId, this.base, this.unitKey);
+      this.ingredientId, this.base, this.unitKey, this.photoUrl);
 
   String get waktu => akWaktu(at);
 }
@@ -78,6 +79,7 @@ List<_Gerak> _susunGerakan({
           l.ingredientId,
           base,
           i?.unitKey ?? 'pcs',
+          i?.photoUrl,
         ));
       }
     }
@@ -94,6 +96,7 @@ List<_Gerak> _susunGerakan({
       w.ingredientId,
       w.quantity,
       w.unitKey,
+      ing[w.ingredientId]?.photoUrl,
     ));
   }
 
@@ -112,6 +115,7 @@ List<_Gerak> _susunGerakan({
         it.ingredientId,
         it.diff.abs(),
         it.unitKey,
+        ing[it.ingredientId]?.photoUrl,
       ));
     }
   }
@@ -127,7 +131,7 @@ List<_Gerak> _susunGerakan({
       if (base <= 0) continue;
       final unitKey = ing[id]?.unitKey ?? 'pcs';
       out.add(_Gerak((e['name'] ?? '') as String, 'Transaksi · ${data['code'] ?? ''}',
-          _fmtQty(base, unitKey, sign: '-'), at, false, id, base, unitKey));
+          _fmtQty(base, unitKey, sign: '-'), at, false, id, base, unitKey, ing[id]?.photoUrl));
     }
   }
 
@@ -591,6 +595,49 @@ class _FilterChips extends StatelessWidget {
   }
 }
 
+class _GerakThumb extends StatelessWidget {
+  final String? photoUrl;
+  final double size;
+  final double radius;
+  final Color bg;
+  final Color iconColor;
+  const _GerakThumb(
+    this.photoUrl, {
+    this.size = 44,
+    this.radius = 12,
+    this.bg = KP.cream,
+    this.iconColor = KP.brown,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final fallback = Icon(Icons.bakery_dining_outlined,
+        color: iconColor, size: size * 0.54);
+    final url = photoUrl;
+    return Container(
+      width: size,
+      height: size,
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(radius),
+      ),
+      alignment: Alignment.center,
+      child: (url == null || url.isEmpty)
+          ? fallback
+          : Image.network(
+              cloudinaryResize(url, width: 120, height: 120),
+              width: size,
+              height: size,
+              fit: BoxFit.cover,
+              loadingBuilder: (_, child, progress) =>
+                  progress == null ? child : fallback,
+              errorBuilder: (_, __, ___) => fallback,
+            ),
+    );
+  }
+}
+
 class _GerakRow extends StatelessWidget {
   final _Gerak g;
   const _GerakRow(this.g);
@@ -600,12 +647,7 @@ class _GerakRow extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 12),
       child: Row(children: [
-        Container(
-          width: 44,
-          height: 44,
-          decoration: BoxDecoration(color: KP.cream, borderRadius: BorderRadius.circular(12)),
-          child: const Icon(Icons.bakery_dining_outlined, color: KP.brown, size: 24),
-        ),
+        _GerakThumb(g.photoUrl),
         const SizedBox(width: 12),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -723,13 +765,12 @@ class _LogTile extends StatelessWidget {
         border: Border(bottom: BorderSide(color: AppColors.sheetDivider)),
       ),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Container(
-          width: 48,
-          height: 48,
-          decoration: BoxDecoration(
-              color: AppColors.iconBox, borderRadius: BorderRadius.circular(14)),
-          child: const Icon(Icons.bakery_dining_outlined,
-              color: AppColors.warningStatusText, size: 26),
+        _GerakThumb(
+          g.photoUrl,
+          size: 48,
+          radius: 14,
+          bg: AppColors.iconBox,
+          iconColor: AppColors.warningStatusText,
         ),
         const SizedBox(width: 12),
         Expanded(

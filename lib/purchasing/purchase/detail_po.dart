@@ -5,6 +5,7 @@ import '../../kitchen/kitchen_chrome.dart' show KP, KitchenTopBar;
 import '../../models/purchase_order.dart' show PoStatus, PurchaseOrder, poWaktu;
 import '../../services/po_service.dart' show PoService;
 import '../../services/receipt_service.dart' show ReceiptService;
+import '../../widgets/app_toast.dart';
 import '../partials/colors.dart';
 import '../terima/detail_terima.dart' show DetailTerimaPage;
 import '../terima/terima_common.dart' show terimaDariPo;
@@ -241,9 +242,7 @@ class DetailPoPage extends StatelessWidget {
       }
     }
     if (ok == true) {
-      messenger.showSnackBar(
-        const SnackBar(content: Text('PO diajukan ke Owner')),
-      );
+      showSuccessToast(messenger, 'PO diajukan ke Owner');
       nav.maybePop();
     }
   }

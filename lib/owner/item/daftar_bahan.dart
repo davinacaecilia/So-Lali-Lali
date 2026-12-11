@@ -122,7 +122,10 @@ class DaftarBahan extends StatefulWidget {
   State<DaftarBahan> createState() => _DaftarBahanState();
 }
 
-class _DaftarBahanState extends State<DaftarBahan> {
+class _DaftarBahanState extends State<DaftarBahan>
+    with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
   // Warna khusus halaman ini (diambil dari desain)
   static const _orange = KP.orange;
   static const _peach = AppColors.peach;
@@ -238,6 +241,7 @@ class _DaftarBahanState extends State<DaftarBahan> {
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     final items = _visible;
 
     final fab = widget.fab;
@@ -501,16 +505,16 @@ class _BahanTile extends StatelessWidget {
           children: [
             // Foto / ikon bahan
             Container(
-              width: 63,
-              height: 63,
+              width: 56,
+              height: 56,
               clipBehavior: Clip.antiAlias,
               decoration: BoxDecoration(
                 color: _peach,
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(10),
               ),
               child: _buildThumb(),
             ),
-            const SizedBox(width: 15),
+            const SizedBox(width: 14),
             // Nama + kategori
             Expanded(
               child: Column(
@@ -520,11 +524,11 @@ class _BahanTile extends StatelessWidget {
                     item.name,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: ks(17.5, w: FontWeight.w600, c: KP.ink, h: 1.25),
+                    style: ks(16, w: FontWeight.w700, c: KP.ink, h: 1.3),
                   ),
                   Text(
                     item.category,
-                    style: ks(14, c: _subtitle, h: 1.3),
+                    style: ks(12, c: _subtitle, h: 1.3),
                   ),
                 ],
               ),
@@ -537,7 +541,7 @@ class _BahanTile extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 8,
-                    vertical: 2,
+                    vertical: 3,
                   ),
                   decoration: BoxDecoration(
                     color: style.bg,
@@ -546,19 +550,19 @@ class _BahanTile extends StatelessWidget {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(style.icon, size: 13, color: style.fg),
+                      Icon(style.icon, size: 12, color: style.fg),
                       const SizedBox(width: 4),
                       Text(
                         style.label,
-                        style: ks(13, w: FontWeight.w600, c: style.fg),
+                        style: ks(11.5, w: FontWeight.w600, c: style.fg),
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: 4),
                 Text(
                   item.quantity,
-                  style: ks(17.5, w: FontWeight.w600, c: style.qtyColor),
+                  style: ks(15, w: FontWeight.w700, c: style.qtyColor),
                 ),
               ],
             ),

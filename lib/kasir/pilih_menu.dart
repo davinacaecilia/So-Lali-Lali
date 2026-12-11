@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../kitchen/kitchen_chrome.dart' show KP, KT, kCardDecoration;
+import '../widgets/app_toast.dart';
 import 'filter_menu.dart';
 import 'kasir_model.dart';
 import 'kasir_theme.dart';
@@ -29,12 +30,11 @@ class _PilihMenuPageState extends State<PilihMenuPage> {
   void _tambah() {
     final m = _selected!;
     _store.addToCart(m, _qty);
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(
-        duration: const Duration(seconds: 1),
-        content: Text('$_qty × ${m.nama} ditambahkan ke keranjang'),
-      ));
+    showSuccessToast(
+      ScaffoldMessenger.of(context),
+      '$_qty × ${m.nama} ditambahkan ke keranjang',
+      duration: const Duration(seconds: 1),
+    );
     setState(() {
       _selected = null;
       _qty = 1;

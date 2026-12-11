@@ -1,4 +1,4 @@
-import '../../kitchen/kitchen_chrome.dart' show KP, KT, KitchenTopBar, KitchenFilterButton, kCardDecoration;
+import '../../kitchen/kitchen_chrome.dart' show KP, KitchenTopBar, kCardDecoration;
 import '../../kasir/kasir_theme.dart' show ks;
 import 'dart:async';
 
@@ -300,16 +300,14 @@ class _DetailSupplierPageState extends State<DetailSupplierPage> {
     final bahan = _bahan;
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(12, 18, 12, 16),
+      padding: const EdgeInsets.fromLTRB(25, 18, 25, 28),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _buildProfil(s),
+          _buildProfilCard(s),
           const SizedBox(height: 16),
-          _buildTombolKontak(s),
-          const SizedBox(height: 22),
           _buildInfoKontak(s),
-          const SizedBox(height: 22),
+          const SizedBox(height: 16),
           _buildBahan(s, bahan),
         ],
       ),
@@ -323,63 +321,113 @@ class _DetailSupplierPageState extends State<DetailSupplierPage> {
     );
   }
 
-  // ===== Profil =====
-  Widget _buildProfil(SupplierData s) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 13),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
+  // ===== Profil + Tombol Kontak =====
+  Widget _buildProfilCard(SupplierData s) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: kCardDecoration(),
+      child: Column(
         children: [
-          Container(
-            width: 48,
-            height: 48,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: AppColors.iconBox,
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: Text(supplierInitials(s.name),
-                style: ks(19, w: FontWeight.w600, c: AppColors.warningStatusText)),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(s.name,
-                    style: ks(18, w: FontWeight.w700, c: KP.ink)),
-                const SizedBox(height: 2),
-                Text('PIC: ${s.pic} · ${s.phone}',
-                    style: ks(14, c: AppColors.neutralText)),
-                const SizedBox(height: 4),
-                Container(
-                  padding:
-                  const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: s.isActive
-                        ? AppColors.safeTagBg
-                        : AppColors.exhaustedStatusBg,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(s.isActive ? Icons.check : Icons.close,
-                          size: 11,
-                          color:
-                          s.isActive ? AppColors.green : AppColors.red),
-                      const SizedBox(width: 3),
-                      Text(s.isActive ? 'Aktif' : 'Nonaktif',
-                          style: ks(12.5, w: FontWeight.w600, c: s.isActive
-                              ? AppColors.green
-                              : AppColors.red)),
-                    ],
-                  ),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Container(
+                width: 52,
+                height: 52,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: AppColors.iconBox,
+                  borderRadius: BorderRadius.circular(14),
                 ),
-              ],
-            ),
+                child: Text(
+                  supplierInitials(s.name),
+                  style: ks(18, w: FontWeight.w700, c: AppColors.warningStatusText),
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      s.name,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: ks(16.5, w: FontWeight.w700, c: KP.ink, h: 1.25),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '${s.code.isNotEmpty ? '${s.code} · ' : ''}${s.pic}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: ks(12.5, c: KP.inkSoft),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: s.isActive
+                      ? AppColors.safeTagBg
+                      : AppColors.exhaustedStatusBg,
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      s.isActive ? Icons.check : Icons.close,
+                      size: 11,
+                      color: s.isActive ? AppColors.green : AppColors.red,
+                    ),
+                    const SizedBox(width: 3),
+                    Text(
+                      s.isActive ? 'Aktif' : 'Nonaktif',
+                      style: ks(
+                        11.5,
+                        w: FontWeight.w600,
+                        c: s.isActive ? AppColors.green : AppColors.red,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              _tombolKontak(Icons.call, 'Telepon', () => _telepon(s)),
+              const SizedBox(width: 10),
+              _tombolKontak(Icons.chat, 'WhatsApp', () => _whatsapp(s)),
+            ],
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _tombolKontak(IconData icon, String label, VoidCallback onTap) {
+    return Expanded(
+      child: SizedBox(
+        height: 44,
+        child: ElevatedButton.icon(
+          onPressed: onTap,
+          icon: Icon(icon, size: 18, color: AppColors.white),
+          label: Text(
+            label,
+            style: ks(14, w: FontWeight.w600, c: AppColors.white),
+          ),
+          style: ElevatedButton.styleFrom(
+            backgroundColor: AppColors.barDark,
+            elevation: 0,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -418,39 +466,6 @@ class _DetailSupplierPageState extends State<DetailSupplierPage> {
         'Tidak bisa membuka WhatsApp. Pastikan aplikasinya terpasang.');
   }
 
-  Widget _buildTombolKontak(SupplierData s) {
-    Widget tombol(IconData icon, String label, VoidCallback onTap) {
-      return Expanded(
-        child: SizedBox(
-          height: 48,
-          child: ElevatedButton.icon(
-            onPressed: onTap,
-            icon: Icon(icon, size: 20, color: AppColors.white),
-            label: Text(label,
-                style: ks(16, w: FontWeight.w600, c: AppColors.white)),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.barDark,
-              elevation: 0,
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8)),
-            ),
-          ),
-        ),
-      );
-    }
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 13),
-      child: Row(
-        children: [
-          tombol(Icons.call, 'Telepon', () => _telepon(s)),
-          const SizedBox(width: 12),
-          tombol(Icons.chat, 'WhatsApp', () => _whatsapp(s)),
-        ],
-      ),
-    );
-  }
-
   // ===== Judul section dengan garis =====
   Widget _sectionTitle(String title, Widget trailing) {
     return Column(
@@ -459,12 +474,12 @@ class _DetailSupplierPageState extends State<DetailSupplierPage> {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Text(title,
-                style: ks(19, w: FontWeight.w700, c: AppColors.barDark)),
+                style: ks(15.5, w: FontWeight.w700, c: AppColors.barDark)),
             trailing,
           ],
         ),
-        const SizedBox(height: 6),
-        Container(height: 1, color: AppColors.cardBorder),
+        const SizedBox(height: 10),
+        const Divider(height: 1, color: KP.line),
       ],
     );
   }
@@ -478,32 +493,25 @@ class _DetailSupplierPageState extends State<DetailSupplierPage> {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(label, style: ks(14.5, c: AppColors.warmLabel)),
-              const SizedBox(width: 24),
+              Text(label, style: ks(13, c: KP.inkSoft)),
+              const SizedBox(width: 20),
               Expanded(
-                child: Text(value,
-                    textAlign: TextAlign.right,
-                    style: ks(14.5, w: FontWeight.w700, c: KP.ink)),
+                child: Text(
+                  value.isEmpty ? '-' : value,
+                  textAlign: TextAlign.right,
+                  style: ks(13.5, w: FontWeight.w600, c: KP.ink),
+                ),
               ),
             ],
           ),
         ),
-        if (!last) Container(height: 1, color: AppColors.rowDivider),
+        if (!last) const Divider(height: 1, color: KP.line),
       ],
     );
 
     return Container(
-      padding: const EdgeInsets.fromLTRB(12, 14, 12, 4),
-      decoration: BoxDecoration(
-        color: AppColors.white,
-        borderRadius: BorderRadius.circular(8),
-        boxShadow: const [
-          BoxShadow(
-              color: AppColors.subtleShadow,
-              blurRadius: 6,
-              offset: Offset(0, 1)),
-        ],
-      ),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 6),
+      decoration: kCardDecoration(),
       child: Column(
         children: [
           _sectionTitle(
@@ -514,7 +522,7 @@ class _DetailSupplierPageState extends State<DetailSupplierPage> {
               child: const Padding(
                 padding: EdgeInsets.all(4),
                 child: Icon(Icons.edit_outlined,
-                    size: 22, color: AppColors.barDark),
+                    size: 20, color: AppColors.barDark),
               ),
             ),
           ),
@@ -534,19 +542,24 @@ class _DetailSupplierPageState extends State<DetailSupplierPage> {
     final perluDipesan =
         bahan.where((b) => b.status != StatusStok.aman).length;
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
+      decoration: kCardDecoration(),
       child: Column(
         children: [
           _sectionTitle(
             'Bahan yang Disuplai (${bahan.length})',
             GestureDetector(
               onTap: () => _tambahBahan(s),
-              child: Text('+ Tambah',
-                  style: ks(15, w: FontWeight.w500, c: AppColors.barDark)),
+              behavior: HitTestBehavior.opaque,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 2),
+                child: Text('+ Tambah',
+                    style: ks(13.5, w: FontWeight.w600, c: AppColors.barDark)),
+              ),
             ),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
           if (bahan.isNotEmpty) ...[
             if (perluDipesan > 0) _buildBannerInfo(perluDipesan),
             ...bahan.asMap().entries.map((e) => _BahanTile(
@@ -569,14 +582,14 @@ class _DetailSupplierPageState extends State<DetailSupplierPage> {
       decoration: BoxDecoration(
         color: AppColors.infoBg,
         border: Border.all(color: AppColors.infoBorder),
-        borderRadius: BorderRadius.circular(6),
+        borderRadius: BorderRadius.circular(10),
       ),
       child: Row(
         children: [
-          const Icon(Icons.info_outline, size: 18, color: AppColors.infoText),
+          const Icon(Icons.info_outline, size: 17, color: AppColors.infoText),
           const SizedBox(width: 8),
           Text('$jumlah bahan perlu dipesan',
-              style: ks(14.5, c: AppColors.infoText)),
+              style: ks(13, w: FontWeight.w500, c: AppColors.infoText)),
         ],
       ),
     );
@@ -649,8 +662,7 @@ class _BahanTile extends StatelessWidget {
         decoration: BoxDecoration(
           border: isLast
               ? null
-              : const Border(
-              bottom: BorderSide(color: AppColors.rowDivider, width: 1.5)),
+              : const Border(bottom: BorderSide(color: KP.line, width: 1)),
         ),
         child: Row(
           children: [
@@ -663,33 +675,35 @@ class _BahanTile extends StatelessWidget {
                       Flexible(
                         child: Text(bahan.nama,
                             overflow: TextOverflow.ellipsis,
-                            style: ks(15.5, w: FontWeight.w700, c: KP.ink)),
+                            style: ks(14.5, w: FontWeight.w700, c: KP.ink)),
                       ),
                       if (bahan.utama) ...[
-                        const SizedBox(width: 8),
+                        const SizedBox(width: 6),
                         Container(
                           padding: const EdgeInsets.symmetric(
-                              horizontal: 6, vertical: 1),
+                              horizontal: 6, vertical: 2),
                           decoration: BoxDecoration(
                             color: AppColors.chipBg,
-                            borderRadius: BorderRadius.circular(2),
+                            borderRadius: BorderRadius.circular(6),
                           ),
                           child: Text('Utama',
-                              style: ks(12, c: AppColors.warmSubtitle)),
+                              style: ks(10.5,
+                                  w: FontWeight.w600,
+                                  c: AppColors.warmSubtitle)),
                         ),
                       ],
                     ],
                   ),
-                  const SizedBox(height: 3),
+                  const SizedBox(height: 2),
                   Text('${formatRupiah(bahan.harga)} / ${bahan.satuan}',
-                      style: ks(14, c: AppColors.summarySubtitle)),
+                      style: ks(12.5, c: KP.inkSoft)),
                 ],
               ),
             ),
+            const SizedBox(width: 8),
             _StatusPill(bahan: bahan),
             const SizedBox(width: 4),
-            const Icon(Icons.chevron_right,
-                size: 18, color: KP.ink),
+            const Icon(Icons.chevron_right, size: 18, color: KP.inkSoft),
           ],
         ),
       ),
@@ -733,15 +747,15 @@ class _StatusPill extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
         color: bg,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(20),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 13, color: fg),
+          Icon(icon, size: 12, color: fg),
           const SizedBox(width: 4),
           Text('$label (${bahan.stokLabel})',
-              style: ks(13, w: FontWeight.w600, c: fg)),
+              style: ks(11.5, w: FontWeight.w600, c: fg)),
         ],
       ),
     );
