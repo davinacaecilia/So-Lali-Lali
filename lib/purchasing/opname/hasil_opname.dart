@@ -7,6 +7,7 @@ import '../../models/opname_data.dart';
 import '../../services/cloudinary_service.dart';
 import '../../services/ingredient_service.dart' show ServiceException;
 import '../../services/opname_service.dart';
+import '../../widgets/adaptive_layout.dart';
 import '../../widgets/opname_photo.dart';
 import '../../widgets/success_view_widgets.dart';
 import '../dashboard.dart';
@@ -20,11 +21,13 @@ class HasilOpnamePage extends StatefulWidget {
   final String? sessionId;
   final bool review;
   final bool waiting;
+  final bool embedded;
   const HasilOpnamePage({
     super.key,
     this.sessionId,
     this.review = false,
     this.waiting = false,
+    this.embedded = false,
   });
 
   @override
@@ -151,6 +154,74 @@ class _HasilOpnamePageState extends State<HasilOpnamePage> {
 
   @override
   Widget build(BuildContext context) {
+    final content = widget.sessionId == null
+        ? Center(
+            child: Text(
+              'Silakan buka detail dari halaman Opname.',
+              style: ts(13, FontWeight.w500, AppColors.subText),
+            ),
+          )
+        : StreamBuilder<OpnameSession?>(
+            stream: OpnameService.instance.watchOne(widget.sessionId!),
+            builder: (context, snapshot) {
+              if (snapshot.connectionState == ConnectionState.waiting &&
+                  !snapshot.hasData) {
+                return const Center(
+                  child: CircularProgressIndicator(color: AppColors.primary),
+                );
+              }
+
+              final session = snapshot.data;
+              if (session == null) {
+                return Center(
+                  child: Text(
+                    'Data opname tidak ditemukan.',
+                    style: ts(13, FontWeight.w500, AppColors.subText),
+                  ),
+                );
+              }
+
+              final isWaiting =
+                  widget.waiting || session.status == OpnameStatus.menunggu;
+              final isEditablePhoto =
+                  widget.review && session.status == OpnameStatus.draft;
+
+              return Column(
+                children: [
+                  Expanded(
+                    child: HasilOpnameView(
+                      session: session,
+                      banner: !widget.review && isWaiting,
+                      localPhotoFile: _fotoFile,
+                      editablePhoto: isEditablePhoto,
+                      onPickPhoto: _pilihFoto,
+                      onRemovePhoto: () => setState(() => _fotoFile = null),
+                    ),
+                  ),
+                  if (widget.review)
+                    Padding(
+                      padding: EdgeInsets.fromLTRB(
+                        20,
+                        8,
+                        20,
+                        MediaQuery.of(context).padding.bottom + 16,
+                      ),
+                      child: TButton(
+                        _submitting ? 'Mengirim...' : 'Kirim Hasil Opname',
+                        onTap: (_submitting ||
+                                session.totalCount == 0 ||
+                                session.countedCount < session.totalCount)
+                            ? null
+                            : () => _kirim(session),
+                      ),
+                    ),
+                ],
+              );
+            },
+          );
+
+    if (widget.embedded) return content;
+
     return Scaffold(
       backgroundColor: AppColors.background,
       body: Column(
@@ -159,71 +230,7 @@ class _HasilOpnamePageState extends State<HasilOpnamePage> {
             title: widget.review ? 'Review Hasil Opname' : 'Detail Hasil Opname',
           ),
           Expanded(
-            child: widget.sessionId == null
-                ? Center(
-                    child: Text(
-                      'Silakan buka detail dari halaman Opname.',
-                      style: ts(13, FontWeight.w500, AppColors.subText),
-                    ),
-                  )
-                : StreamBuilder<OpnameSession?>(
-                    stream: OpnameService.instance.watchOne(widget.sessionId!),
-                    builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting &&
-                    !snapshot.hasData) {
-                  return const Center(
-                    child: CircularProgressIndicator(color: AppColors.primary),
-                  );
-                }
-
-                final session = snapshot.data;
-                if (session == null) {
-                  return Center(
-                    child: Text(
-                      'Data opname tidak ditemukan.',
-                      style: ts(13, FontWeight.w500, AppColors.subText),
-                    ),
-                  );
-                }
-
-                final isWaiting =
-                    widget.waiting || session.status == OpnameStatus.menunggu;
-                final isEditablePhoto =
-                    widget.review && session.status == OpnameStatus.draft;
-
-                return Column(
-                  children: [
-                    Expanded(
-                      child: HasilOpnameView(
-                        session: session,
-                        banner: !widget.review && isWaiting,
-                        localPhotoFile: _fotoFile,
-                        editablePhoto: isEditablePhoto,
-                        onPickPhoto: _pilihFoto,
-                        onRemovePhoto: () => setState(() => _fotoFile = null),
-                      ),
-                    ),
-                    if (widget.review)
-                      Padding(
-                        padding: EdgeInsets.fromLTRB(
-                          20,
-                          8,
-                          20,
-                          MediaQuery.of(context).padding.bottom + 16,
-                        ),
-                        child: TButton(
-                          _submitting ? 'Mengirim...' : 'Kirim Hasil Opname',
-                          onTap: (_submitting ||
-                                  session.totalCount == 0 ||
-                                  session.countedCount < session.totalCount)
-                              ? null
-                              : () => _kirim(session),
-                        ),
-                      ),
-                  ],
-                );
-              },
-            ),
+            child: AdaptiveCenteredPane(maxWidth: 820, child: content),
           ),
         ],
       ),

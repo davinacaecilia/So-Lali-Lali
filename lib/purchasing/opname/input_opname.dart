@@ -15,6 +15,7 @@ import '../../kitchen/kitchen_widgets.dart'
 import '../../models/opname_data.dart';
 import '../../services/ingredient_service.dart' show ServiceException;
 import '../../services/opname_service.dart';
+import '../../widgets/adaptive_layout.dart';
 import '../partials/colors.dart';
 import '../purchase/purchase_widgets.dart'
     show PurchaseSheetHeader, PurchaseTokens;
@@ -51,7 +52,8 @@ class _InputOpnamePageState extends State<InputOpnamePage> {
         children: [
           const TerimaTopBar(title: 'Input Stock Opname'),
           Expanded(
-            child: StreamBuilder<OpnameSession?>(
+            child: AdaptiveCenteredPane(
+              child: StreamBuilder<OpnameSession?>(
               stream: OpnameService.instance.watchOne(widget.sessionId),
               builder: (context, snapshot) {
                 if (snapshot.connectionState == ConnectionState.waiting &&
@@ -380,6 +382,7 @@ class _InputOpnamePageState extends State<InputOpnamePage> {
                   ],
                 );
               },
+            ),
             ),
           ),
         ],

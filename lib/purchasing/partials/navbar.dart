@@ -1,8 +1,9 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import '../../kasir/kasir_theme.dart' show ks;
 import '../../kitchen/kitchen_chrome.dart' show KP, KT;
+import '../../widgets/adaptive_layout.dart';
+import 'header.dart';
 import '../dashboard.dart';
 import '../stok/stokpage.dart';
 import '../purchase/purchase_page.dart';
@@ -20,6 +21,14 @@ class AppBottomNav extends StatelessWidget {
     this.onTap,
   });
 
+  static const List<KasirNavItem> navItems = [
+    (icon: Icons.home_outlined, activeIcon: Icons.home, label: 'Beranda'),
+    (icon: Icons.inventory_2_outlined, activeIcon: Icons.inventory_2, label: 'Stok'),
+    (icon: Icons.shopping_bag_outlined, activeIcon: Icons.shopping_bag, label: 'Purchase'),
+    (icon: Icons.volunteer_activism_outlined, activeIcon: Icons.volunteer_activism, label: 'Terima'),
+    (icon: Icons.assignment_outlined, activeIcon: Icons.assignment, label: 'Opname'),
+  ];
+
   static const _items = [
     (Icons.home_outlined, Icons.home, 'Beranda'),
     (Icons.inventory_2_outlined, Icons.inventory_2, 'Stok'),
@@ -31,6 +40,11 @@ class AppBottomNav extends StatelessWidget {
   /// Tab terakhir yang ditampilkan agar lingkaran oranye meluncur dari tab sebelumnya.
   static int _prevIndex = 0;
 
+  static double clearance(BuildContext context) =>
+      KasirAdaptive.of(context).useSideRail
+          ? 0
+          : _rise + _barH + 8 + MediaQuery.of(context).viewPadding.bottom;
+
   // --- ukuran (px), sama dengan nav Kitchen & Owner ---
   static const double _rise = 34;
   static const double _barH = 66;
@@ -39,11 +53,16 @@ class AppBottomNav extends StatelessWidget {
   static const double _cyOff = 2;
   static const double _circleR = 28;
 
-  void _handleTap(BuildContext context, int index) {
+  static void navigateToTab(
+    BuildContext context,
+    int currentIndex,
+    int index, {
+    ValueChanged<int>? onTap,
+  }) {
     if (index == currentIndex) return;
 
     if (onTap != null) {
-      onTap!(index);
+      onTap(index);
       return;
     }
 
@@ -71,6 +90,9 @@ class AppBottomNav extends StatelessWidget {
       ),
     );
   }
+
+  void _handleTap(BuildContext context, int index) =>
+      navigateToTab(context, currentIndex, index, onTap: onTap);
 
   @override
   Widget build(BuildContext context) {
@@ -270,4 +292,54 @@ class _NotchPainter extends CustomPainter {
   @override
   bool shouldRepaint(_NotchPainter old) =>
       old.cx != cx || old.rise != rise || old.barH != barH || old.side != side;
+}
+
+/// Kerangka halaman utama Purchasing yang adaptif (mengikuti pola Kasir & Owner).
+class PurchasingPageScaffold extends StatelessWidget {
+  final int currentIndex;
+  final ValueChanged<int>? onTabTap;
+  final Color backgroundColor;
+  final Widget? floatingActionButton;
+  final Widget body;
+
+  const PurchasingPageScaffold({
+    super.key,
+    required this.currentIndex,
+    required this.body,
+    this.onTabTap,
+    this.backgroundColor = KP.bg,
+    this.floatingActionButton,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final layout = KasirAdaptive.of(context);
+    return Scaffold(
+      extendBody: !layout.useSideRail,
+      backgroundColor: backgroundColor,
+      floatingActionButton: floatingActionButton,
+      body: Column(
+        children: [
+          const AppHeader(),
+          Expanded(
+            child: AdaptiveRoleBody(
+              index: currentIndex,
+              navItems: AppBottomNav.navItems,
+              onNavTap: (i) => AppBottomNav.navigateToTab(
+                context,
+                currentIndex,
+                i,
+                onTap: onTabTap,
+              ),
+              child: body,
+            ),
+          ),
+        ],
+      ),
+      bottomNavigationBar: adaptiveBottomNav(
+        context,
+        AppBottomNav(currentIndex: currentIndex, onTap: onTabTap),
+      ),
+    );
+  }
 }

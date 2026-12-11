@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../../kasir/kasir_model.dart' show formatTanggal;
-import '../../kasir/kasir_theme.dart' show ks;
 import '../../kasir/kasir_widgets.dart' show showCustomDateRangeDialog;
 import '../../kitchen/kitchen_chrome.dart'
     show KP, KitchenSearchField, kCardDecoration;
@@ -10,8 +9,8 @@ import '../../kitchen/kitchen_model.dart'
     show KitchenStore, RestockRequest, RestockStatus;
 import '../../models/purchase_order.dart';
 import '../../services/po_service.dart';
+import '../../widgets/adaptive_layout.dart';
 import '../partials/colors.dart';
-import '../partials/header.dart';
 import '../partials/navbar.dart';
 import 'buat_po.dart';
 import 'detail_po.dart';
@@ -41,6 +40,7 @@ class _PurchasePageState extends State<PurchasePage> {
   late int _selectedFilter;
   String _query = '';
   DateTimeRange? _range;
+  String? _selectedPoCode;
 
   Future<void> _pickRange() async {
     final now = DateTime.now();
@@ -108,167 +108,201 @@ class _PurchasePageState extends State<PurchasePage> {
         .toList();
     final visibleRequests =
         requests.length > 5 ? requests.take(5).toList() : requests;
+    final layout = KasirAdaptive.of(context);
 
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      body: Column(
-        children: [
-          const AppHeader(),
-          Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: KitchenSearchField(
-                          hint: 'Cari nomor PO atau supplier',
-                          onChanged: (v) => setState(() => _query = v),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Material(
-                        color: _range != null ? KP.cream : Colors.white,
-                        borderRadius: BorderRadius.circular(18),
-                        child: InkWell(
-                          onTap: _pickRange,
+    final searchAndRequests = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: KitchenSearchField(
+                hint: 'Cari nomor PO atau supplier',
+                onChanged: (v) => setState(() => _query = v),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Material(
+              color: _range != null ? KP.cream : Colors.white,
+              borderRadius: BorderRadius.circular(18),
+              child: InkWell(
+                onTap: _pickRange,
+                borderRadius: BorderRadius.circular(18),
+                child: Container(
+                  width: 52,
+                  height: 52,
+                  decoration: _range != null
+                      ? BoxDecoration(
                           borderRadius: BorderRadius.circular(18),
-                          child: Container(
-                            width: 52,
-                            height: 52,
-                            decoration: _range != null
-                                ? BoxDecoration(
-                                    borderRadius: BorderRadius.circular(18),
-                                    border: Border.all(color: KP.orange),
-                                  )
-                                : kCardDecoration(),
-                            child: Icon(
-                              Icons.calendar_month_rounded,
-                              color: _range != null ? KP.orange : KP.brown,
-                              size: 24,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
+                          border: Border.all(color: KP.orange),
+                        )
+                      : kCardDecoration(),
+                  child: Icon(
+                    Icons.calendar_month_rounded,
+                    color: _range != null ? KP.orange : KP.brown,
+                    size: 24,
                   ),
-                  if (_range != null) ...[
-                    const SizedBox(height: 10),
-                    RemovableFilterChip(
-                      label:
-                          '${formatTanggal(_range!.start)} - ${formatTanggal(_range!.end)}',
-                      onRemove: () => setState(() => _range = null),
-                    ),
-                  ],
-                  const SizedBox(height: 20),
+                ),
+              ),
+            ),
+          ],
+        ),
+        if (_range != null) ...[
+          const SizedBox(height: 10),
+          RemovableFilterChip(
+            label:
+                '${formatTanggal(_range!.start)} - ${formatTanggal(_range!.end)}',
+            onRemove: () => setState(() => _range = null),
+          ),
+        ],
+        const SizedBox(height: 20),
 
-                  // ---------- BAGIAN 1: PERLU DIBUATKAN PO ----------
-                  _SectionHeader(
-                    title: 'Perlu dibuatkan PO',
-                    badgeCount: requests.length,
-                    trailing: requests.length > 5
-                        ? TextButton(
-                            onPressed: () => Navigator.push(
-                              context,
-                              slideFromRightRoute(
-                                const SemuaRequestRestockPage(),
-                              ),
-                            ),
-                            style: TextButton.styleFrom(
-                              minimumSize: const Size(44, 36),
-                              padding:
-                                  const EdgeInsets.symmetric(horizontal: 8),
-                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                            ),
-                            child: Text(
-                              'Lihat semua',
-                              style: ks(13, w: FontWeight.w700, c: KP.navy),
-                            ),
-                          )
-                        : null,
-                  ),
-                  const SizedBox(height: 12),
-                  if (visibleRequests.isEmpty)
-                    const _SectionEmpty(
-                      text: 'Semua request restock sudah dibuatkan PO.',
-                    )
-                  else
-                    for (final r in visibleRequests) ...[
-                      RequestCard(
-                        code: r.kode,
-                        doneCount: r.items
-                            .where((it) =>
-                                PoService.instance
-                                    .supplierUntuk(r.kode, it.bahan.nama) !=
-                                null)
-                            .length,
-                        totalCount: r.items.length,
-                        onTap: () => _openRequest(r),
-                      ),
-                      const SizedBox(height: 12),
-                    ],
-                  const SizedBox(height: 16),
-
-                  // ---------- BAGIAN 2: PURCHASE ORDER ----------
-                  _SectionHeader(
-                    title: 'Purchase Order',
-                    trailing: Tooltip(
-                      message: 'Buat PO baru',
-                      child: Material(
-                        color: kPurchaseAccent,
-                        borderRadius:
-                            BorderRadius.circular(PurchaseTokens.buttonRadius),
-                        child: InkWell(
-                          onTap: _openBuatPoManual,
-                          borderRadius: BorderRadius.circular(
-                              PurchaseTokens.buttonRadius),
-                          child: const SizedBox(
-                            width: 44,
-                            height: 44,
-                            child: Icon(
-                              Icons.add_rounded,
-                              color: Colors.white,
-                              size: 24,
-                              semanticLabel: 'Buat PO baru',
-                            ),
-                          ),
-                        ),
-                      ),
+        // ---------- BAGIAN 1: PERLU DIBUATKAN PO ----------
+        _SectionHeader(
+          title: 'Perlu dibuatkan PO',
+          badgeCount: requests.length,
+          trailing: requests.length > 5
+              ? TextButton(
+                  onPressed: () => Navigator.push(
+                    context,
+                    slideFromRightRoute(
+                      const SemuaRequestRestockPage(),
                     ),
                   ),
-                  const SizedBox(height: 12),
-                  _FilterChips(
-                    selected: _selectedFilter,
-                    onChanged: (i) => setState(() => _selectedFilter = i),
+                  style: TextButton.styleFrom(
+                    minimumSize: const Size(44, 36),
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   ),
-                  const SizedBox(height: 12),
-                  if (items.isEmpty)
-                    _SectionEmpty(
-                      text:
-                          'Belum ada Purchase Order. Buat PO dari request di atas.',
-                      actionLabel: 'Buat PO',
-                      onAction: _openBuatPoManual,
-                    )
-                  else
-                    for (final po in items) ...[
-                      PoCard(
-                        po: po,
-                        onTap: () => Navigator.push(
-                          context,
-                          slideFromRightRoute(DetailPoPage(po: po)),
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                    ],
-                ],
+                  child: Text(
+                    'Lihat semua',
+                    style: ks(13, w: FontWeight.w700, c: KP.navy),
+                  ),
+                )
+              : null,
+        ),
+        const SizedBox(height: 12),
+        if (visibleRequests.isEmpty)
+          const _SectionEmpty(
+            text: 'Semua request restock sudah dibuatkan PO.',
+          )
+        else
+          for (final r in visibleRequests) ...[
+            RequestCard(
+              code: r.kode,
+              doneCount: r.items
+                  .where((it) =>
+                      PoService.instance.supplierUntuk(r.kode, it.bahan.nama) !=
+                      null)
+                  .length,
+              totalCount: r.items.length,
+              onTap: () => _openRequest(r),
+            ),
+            const SizedBox(height: 12),
+          ],
+        const SizedBox(height: 16),
+
+        // ---------- BAGIAN 2: PURCHASE ORDER ----------
+        _SectionHeader(
+          title: 'Purchase Order',
+          trailing: Tooltip(
+            message: 'Buat PO baru',
+            child: Material(
+              color: kPurchaseAccent,
+              borderRadius: BorderRadius.circular(PurchaseTokens.buttonRadius),
+              child: InkWell(
+                onTap: _openBuatPoManual,
+                borderRadius:
+                    BorderRadius.circular(PurchaseTokens.buttonRadius),
+                child: const SizedBox(
+                  width: 44,
+                  height: 44,
+                  child: Icon(
+                    Icons.add_rounded,
+                    color: Colors.white,
+                    size: 24,
+                    semanticLabel: 'Buat PO baru',
+                  ),
+                ),
               ),
             ),
           ),
-          const AppBottomNav(currentIndex: 2),
-        ],
-      ),
+        ),
+        const SizedBox(height: 12),
+        _FilterChips(
+          selected: _selectedFilter,
+          onChanged: (i) => setState(() => _selectedFilter = i),
+        ),
+        const SizedBox(height: 12),
+      ],
+    );
+
+    Widget body;
+    if (layout.isTablet) {
+      final padH = layout.horizontalPadding;
+      body = SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(
+            padH, 20, padH, 24 + AppBottomNav.clearance(context)),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            searchAndRequests,
+            if (items.isEmpty)
+              _SectionEmpty(
+                text: 'Belum ada Purchase Order. Buat PO dari request di atas.',
+                actionLabel: 'Buat PO',
+                onAction: _openBuatPoManual,
+              )
+            else
+              AdaptiveCardGrid(
+                children: [
+                  for (final po in items)
+                    PoCard(
+                      po: po,
+                      onTap: () => Navigator.push(
+                        context,
+                        slideFromRightRoute(DetailPoPage(po: po)),
+                      ),
+                    ),
+                ],
+              ),
+          ],
+        ),
+      );
+    } else {
+      body = SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(
+            20, 20, 20, 24 + AppBottomNav.clearance(context)),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            searchAndRequests,
+            if (items.isEmpty)
+              _SectionEmpty(
+                text: 'Belum ada Purchase Order. Buat PO dari request di atas.',
+                actionLabel: 'Buat PO',
+                onAction: _openBuatPoManual,
+              )
+            else
+              for (final po in items) ...[
+                PoCard(
+                  po: po,
+                  onTap: () => Navigator.push(
+                    context,
+                    slideFromRightRoute(DetailPoPage(po: po)),
+                  ),
+                ),
+                const SizedBox(height: 12),
+              ],
+          ],
+        ),
+      );
+    }
+
+    return PurchasingPageScaffold(
+      currentIndex: 2,
+      backgroundColor: AppColors.background,
+      body: body,
     );
   }
 }

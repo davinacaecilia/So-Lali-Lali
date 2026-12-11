@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../../kasir/kasir_model.dart' show formatTanggal;
-import '../../kasir/kasir_theme.dart' show ks;
 import '../../kasir/kasir_widgets.dart' show showCustomDateRangeDialog;
 import '../../kitchen/kitchen_chrome.dart'
     show KP, KitchenSearchField, kCardDecoration;
@@ -9,8 +8,8 @@ import '../../kitchen/kitchen_widgets.dart' show RemovableFilterChip;
 import '../../models/purchase_order.dart' show PoStatus;
 import '../../services/po_service.dart';
 import '../../services/receipt_service.dart';
+import '../../widgets/adaptive_layout.dart';
 import '../partials/colors.dart';
-import '../partials/header.dart';
 import '../partials/navbar.dart';
 import '../purchase/purchase_widgets.dart'
     show
@@ -43,6 +42,7 @@ class _TerimaPageState extends State<TerimaPage> {
   int _sel = 0;
   String _query = '';
   DateTimeRange? _range;
+  String? _selectedCode;
 
   Future<void> _pickRange() async {
     final now = DateTime.now();
@@ -89,123 +89,144 @@ class _TerimaPageState extends State<TerimaPage> {
             e.code.toLowerCase().contains(q) ||
             e.supplier.toLowerCase().contains(q))
         .toList();
+    final layout = KasirAdaptive.of(context);
 
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      body: Column(
-        children: [
-          const AppHeader(),
-          Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: KitchenSearchField(
-                          hint: 'Cari nomor PO atau supplier',
-                          onChanged: (v) => setState(() => _query = v),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Material(
-                        color: _range != null ? KP.cream : Colors.white,
-                        borderRadius: BorderRadius.circular(18),
-                        child: InkWell(
-                          onTap: _pickRange,
-                          borderRadius: BorderRadius.circular(18),
-                          child: Container(
-                            width: 52,
-                            height: 52,
-                            decoration: _range != null
-                                ? BoxDecoration(
-                                    borderRadius: BorderRadius.circular(18),
-                                    border: Border.all(color: KP.orange),
-                                  )
-                                : kCardDecoration(),
-                            child: Icon(
-                              Icons.calendar_month_rounded,
-                              color: _range != null ? KP.orange : KP.brown,
-                              size: 24,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  if (_range != null) ...[
-                    const SizedBox(height: 10),
-                    RemovableFilterChip(
-                      label:
-                          '${formatTanggal(_range!.start)} - ${formatTanggal(_range!.end)}',
-                      onRemove: () => setState(() => _range = null),
-                    ),
-                  ],
-                  const SizedBox(height: 20),
-                  Row(
-                    children: [
-                      Expanded(child: sectionTitle('Penerimaan Barang')),
-                      if (list.isNotEmpty)
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: KP.cream,
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Text(
-                            '${list.length}',
-                            style: ks(12, w: FontWeight.w700, c: KP.brown),
-                          ),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  _Chips(
-                    selected: _sel,
-                    onChanged: (i) => setState(() => _sel = i),
-                  ),
-                  const SizedBox(height: 12),
-                  if (list.isEmpty)
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.symmetric(
-                        vertical: 24,
-                        horizontal: 16,
-                      ),
-                      decoration: PurchaseTokens.card(),
-                      child: Column(
-                        children: [
-                          const Icon(
-                            Icons.inventory_2_outlined,
-                            size: 36,
-                            color: KP.inkSoft,
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            'Belum ada PO yang perlu diterima.',
-                            textAlign: TextAlign.center,
-                            style: ks(13, w: FontWeight.w400, c: KP.inkSoft),
-                          ),
-                        ],
-                      ),
-                    )
-                  else
-                    for (final po in list) ...[
-                      _PoCard(po: po),
-                      const SizedBox(height: 12),
-                    ],
-                ],
+    final filterSection = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: KitchenSearchField(
+                hint: 'Cari nomor PO atau supplier',
+                onChanged: (v) => setState(() => _query = v),
               ),
             ),
+            const SizedBox(width: 10),
+            Material(
+              color: _range != null ? KP.cream : Colors.white,
+              borderRadius: BorderRadius.circular(18),
+              child: InkWell(
+                onTap: _pickRange,
+                borderRadius: BorderRadius.circular(18),
+                child: Container(
+                  width: 52,
+                  height: 52,
+                  decoration: _range != null
+                      ? BoxDecoration(
+                          borderRadius: BorderRadius.circular(18),
+                          border: Border.all(color: KP.orange),
+                        )
+                      : kCardDecoration(),
+                  child: Icon(
+                    Icons.calendar_month_rounded,
+                    color: _range != null ? KP.orange : KP.brown,
+                    size: 24,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+        if (_range != null) ...[
+          const SizedBox(height: 10),
+          RemovableFilterChip(
+            label:
+                '${formatTanggal(_range!.start)} - ${formatTanggal(_range!.end)}',
+            onRemove: () => setState(() => _range = null),
           ),
-          const AppBottomNav(currentIndex: 3),
+        ],
+        const SizedBox(height: 20),
+        Row(
+          children: [
+            Expanded(child: sectionTitle('Penerimaan Barang')),
+            if (list.isNotEmpty)
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 8,
+                  vertical: 2,
+                ),
+                decoration: BoxDecoration(
+                  color: KP.cream,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Text(
+                  '${list.length}',
+                  style: ks(12, w: FontWeight.w700, c: KP.brown),
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        _Chips(
+          selected: _sel,
+          onChanged: (i) => setState(() => _sel = i),
+        ),
+        const SizedBox(height: 12),
+      ],
+    );
+
+    final emptyCard = Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(
+        vertical: 24,
+        horizontal: 16,
+      ),
+      decoration: PurchaseTokens.card(),
+      child: Column(
+        children: [
+          const Icon(
+            Icons.inventory_2_outlined,
+            size: 36,
+            color: KP.inkSoft,
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Belum ada PO yang perlu diterima.',
+            textAlign: TextAlign.center,
+            style: ks(13, w: FontWeight.w400, c: KP.inkSoft),
+          ),
         ],
       ),
+    );
+
+    Widget body;
+    if (layout.isTablet) {
+      final clear = AppBottomNav.clearance(context);
+      body = AdaptiveStickyListLayout(
+        bottomPadding: 24 + clear,
+        scrollToTopBottom: 16 + clear,
+        header: filterSection,
+        body: list.isEmpty
+            ? emptyCard
+            : AdaptiveCardGrid(
+                children: [for (final po in list) _PoCard(po: po)],
+              ),
+      );
+    } else {
+      body = SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(
+            20, 20, 20, 24 + AppBottomNav.clearance(context)),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            filterSection,
+            if (list.isEmpty)
+              emptyCard
+            else
+              for (final po in list) ...[
+                _PoCard(po: po),
+                const SizedBox(height: 12),
+              ],
+          ],
+        ),
+      );
+    }
+
+    return PurchasingPageScaffold(
+      currentIndex: 3,
+      backgroundColor: AppColors.background,
+      body: body,
     );
   }
 }
@@ -256,7 +277,9 @@ class _Chips extends StatelessWidget {
 
 class _PoCard extends StatelessWidget {
   final TerimaPo po;
-  const _PoCard({required this.po});
+  final bool selected;
+  final VoidCallback? onTap;
+  const _PoCard({required this.po, this.selected = false, this.onTap});
 
   void _open(BuildContext c) {
     final Widget page = po.status == TerimaStatus.selesai
@@ -274,11 +297,17 @@ class _PoCard extends StatelessWidget {
         po.supplier.trim().isEmpty ? 'Supplier belum ditentukan' : po.supplier;
 
     return PressScale(
-      onTap: () => _open(context),
+      onTap: onTap ?? () => _open(context),
       child: Container(
         width: double.infinity,
         padding: const EdgeInsets.all(16),
-        decoration: PurchaseTokens.card(),
+        decoration: selected
+            ? BoxDecoration(
+                color: KP.cream,
+                borderRadius: BorderRadius.circular(PurchaseTokens.cardRadius),
+                border: Border.all(color: KP.orange, width: 1.5),
+              )
+            : PurchaseTokens.card(),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -369,6 +398,96 @@ class _PoCard extends StatelessWidget {
             ],
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _CompletedTerimaPreview extends StatelessWidget {
+  final TerimaPo po;
+  final VoidCallback onOpenNota;
+
+  const _CompletedTerimaPreview({
+    required this.po,
+    required this.onOpenNota,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final supplierName =
+        po.supplier.trim().isEmpty ? 'Supplier belum ditentukan' : po.supplier;
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(po.code, style: ks(20, w: FontWeight.w700, c: KP.ink)),
+                    const SizedBox(height: 4),
+                    Text(supplierName, style: ks(14, c: KP.inkSoft)),
+                  ],
+                ),
+              ),
+              TBadge.status(po.status),
+            ],
+          ),
+          const SizedBox(height: 20),
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: KP.bg,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: KP.line),
+            ),
+            child: Column(
+              children: [
+                for (var i = 0; i < po.items.length; i++) ...[
+                  if (i > 0) const Divider(height: 18, color: KP.line),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          po.items[i].name,
+                          style: ks(14, w: FontWeight.w600, c: KP.ink),
+                        ),
+                      ),
+                      Text(
+                        '${fmtQ(po.items[i].already)} / ${po.items[i].orderedText}',
+                        style: ks(13.5, w: FontWeight.w600, c: KP.brown),
+                      ),
+                    ],
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: 24),
+          SizedBox(
+            height: 48,
+            child: ElevatedButton.icon(
+              onPressed: onOpenNota,
+              icon: const Icon(Icons.receipt_long_outlined, size: 18),
+              label: Text(
+                'Lihat Detail Nota',
+                style: ks(15, w: FontWeight.w700, c: Colors.white),
+              ),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: KP.navy,
+                foregroundColor: Colors.white,
+                elevation: 0,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

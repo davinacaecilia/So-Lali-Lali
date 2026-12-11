@@ -18,6 +18,7 @@ import '../../kitchen/kitchen_widgets.dart'
         RemovableFilterChip;
 import '../../models/purchase_order.dart' show poWaktu;
 import '../../services/po_service.dart' show PoService;
+import '../../widgets/adaptive_layout.dart';
 import '../partials/status_badge.dart';
 import 'detail_request.dart';
 
@@ -78,7 +79,11 @@ class _RiwayatRestockPageState extends State<RiwayatRestockPage> {
           return Column(
             children: [
               const KitchenTopBar(title: 'Riwayat Request Restock'),
-              Padding(
+              Expanded(
+                child: AdaptiveCenteredPane(
+                  child: Column(
+                    children: [
+                      Padding(
                 padding: const EdgeInsets.fromLTRB(20, 18, 20, 10),
                 child: Row(
                   children: [
@@ -155,6 +160,10 @@ class _RiwayatRestockPageState extends State<RiwayatRestockPage> {
                         separatorBuilder: (_, __) => const SizedBox(height: 10),
                         itemBuilder: (context, i) => _RiwayatCard(req: list[i]),
                       ),
+              ),
+                    ],
+                  ),
+                ),
               ),
             ],
           );
