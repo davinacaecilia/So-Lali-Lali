@@ -133,7 +133,7 @@ class _EditInformasiBahanPageState extends State<EditInformasiBahanPage> {
               ),
               title: Text(
                 'Ambil foto',
-                style: ks(15),
+                style: ks(16),
               ),
               onTap: () => Navigator.pop(ctx, _FotoAksi.kamera),
             ),
@@ -144,7 +144,7 @@ class _EditInformasiBahanPageState extends State<EditInformasiBahanPage> {
               ),
               title: Text(
                 'Pilih dari galeri',
-                style: ks(15),
+                style: ks(16),
               ),
               onTap: () => Navigator.pop(ctx, _FotoAksi.galeri),
             ),
@@ -153,7 +153,7 @@ class _EditInformasiBahanPageState extends State<EditInformasiBahanPage> {
                 leading: const Icon(Icons.delete_outline, color: AppColors.red),
                 title: Text(
                   'Hapus foto',
-                  style: ks(15, c: AppColors.red),
+                  style: ks(16, c: AppColors.red),
                 ),
                 onTap: () => Navigator.pop(ctx, _FotoAksi.hapus),
               ),
@@ -438,7 +438,7 @@ class _EditInformasiBahanPageState extends State<EditInformasiBahanPage> {
                             SizedBox(width: 8),
                             Text(
                               'Hapus bahan',
-                              style: ks(13, w: FontWeight.w700, c: AppColors.red),
+                              style: ks(14.5, w: FontWeight.w700, c: AppColors.red),
                             ),
                           ],
                         ),
@@ -478,7 +478,7 @@ class _EditInformasiBahanPageState extends State<EditInformasiBahanPage> {
                             SizedBox(width: 8),
                             Text(
                               'Simpan Perubahan',
-                              style: ks(15, w: FontWeight.w600),
+                              style: ks(16, w: FontWeight.w600),
                             ),
                           ],
                         ),
@@ -498,7 +498,7 @@ class _EditInformasiBahanPageState extends State<EditInformasiBahanPage> {
   Widget _buildHeader(BuildContext context) {
     return KitchenTopBar(
       title: 'Edit Informasi Bahan',
-      onBack: () => _saving ? null : () => Navigator.maybePop(context),
+      onBack: _saving ? null : () => Navigator.maybePop(context),
     );
   }
 
@@ -538,12 +538,12 @@ class _EditInformasiBahanPageState extends State<EditInformasiBahanPage> {
                 SizedBox(height: 12),
                 Text(
                   'Ambil foto atau pilih dari galeri',
-                  style: ks(13, w: FontWeight.w700, c: KP.ink),
+                  style: ks(14.5, w: FontWeight.w700, c: KP.ink),
                 ),
                 SizedBox(height: 2),
                 Text(
                   'Maks. 5 MB',
-                  style: ks(12, c: _C.helper),
+                  style: ks(13.5, c: _C.helper),
                 ),
               ],
             ),
@@ -554,7 +554,7 @@ class _EditInformasiBahanPageState extends State<EditInformasiBahanPage> {
   }
 
   // ================= KOMPONEN KECIL =================
-  static final _inputStyle = ks(14, w: FontWeight.w700, c: KP.ink);
+  static final _inputStyle = ks(15, w: FontWeight.w700, c: KP.ink);
 
   Widget _label(String text) {
     return Row(
@@ -562,11 +562,11 @@ class _EditInformasiBahanPageState extends State<EditInformasiBahanPage> {
       children: [
         Text(
           text,
-          style: ks(13, w: FontWeight.w700, c: KP.ink),
+          style: ks(14.5, w: FontWeight.w700, c: KP.ink),
         ),
         Text(
           '*Wajib',
-          style: ks(12, w: FontWeight.w600, c: AppColors.red),
+          style: ks(13.5, w: FontWeight.w600, c: AppColors.red),
         ),
       ],
     );
@@ -575,7 +575,7 @@ class _EditInformasiBahanPageState extends State<EditInformasiBahanPage> {
   Widget _helper(String text) {
     return Text(
       text,
-      style: ks(13, c: _C.helper, h: 1.35),
+      style: ks(14.5, c: _C.helper, h: 1.35),
     );
   }
 
@@ -591,8 +591,8 @@ class _EditInformasiBahanPageState extends State<EditInformasiBahanPage> {
       filled: true,
       fillColor: Colors.white,
       hintText: hint,
-      hintStyle: ks(14, c: _C.hint),
-      errorStyle: ks(11),
+      hintStyle: ks(15, c: _C.hint),
+      errorStyle: ks(12.5),
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
       enabledBorder: _border(),
       focusedBorder: _border(w: 1.5),
@@ -618,7 +618,7 @@ class _EditInformasiBahanPageState extends State<EditInformasiBahanPage> {
         children: [
           Text(
             text,
-            style: ks(14, c: KP.brown),
+            style: ks(15, c: KP.brown),
           ),
           if (!fullWidth) const SizedBox(width: 4),
           const Icon(Icons.lock_outline, size: 15, color: KP.brown),
@@ -686,8 +686,8 @@ class _DeleteBahanDialog extends StatelessWidget {
 
   const _DeleteBahanDialog({required this.name, required this.recipeCount});
 
-  static final _body = ks(14, c: KP.ink, h: 1.4);
-  static final _accent = ks(14, c: AppColors.accent, h: 1.4);
+  static final _body = ks(15, c: KP.ink, h: 1.4);
+  static final _accent = ks(15, c: AppColors.accent, h: 1.4);
 
   @override
   Widget build(BuildContext context) {
@@ -783,7 +783,7 @@ class _DeleteBahanDialog extends StatelessWidget {
                         ),
                         child: Text(
                           'Batal',
-                          style: ks(14, w: FontWeight.w700),
+                          style: ks(15, w: FontWeight.w700),
                         ),
                       ),
                     ),
@@ -804,7 +804,7 @@ class _DeleteBahanDialog extends StatelessWidget {
                         ),
                         child: Text(
                           'Hapus',
-                          style: ks(14, w: FontWeight.w700),
+                          style: ks(15, w: FontWeight.w700),
                         ),
                       ),
                     ),

@@ -7,7 +7,7 @@ import 'package:flutter/material.dart';
 import '../partials/bottom_nav.dart';
 import '../partials/colors.dart';
 import '../partials/header.dart';
-import '../../purchasing/purchase/purchase_widgets.dart' show SheetDropdownField;
+import '../../purchasing/purchase/purchase_widgets.dart' show SheetDropdownField, slideFromRightRoute;
 import '../../kitchen/kitchen_model.dart' show KitchenStore, RestockRequest, RestockStatus;
 import '../../models/opname_data.dart';
 import '../../models/purchase_order.dart' show PoStatus, PurchaseOrder;
@@ -158,12 +158,13 @@ class _AktivitasPageState extends State<AktivitasPage> {
     final opYears = [for (var y = nowYear; y >= nowYear - 2; y--) '$y'];
 
     return Scaffold(
+      extendBody: true,
       backgroundColor: KP.bg,
       body: Column(children: [
         const DashboardHeader(),
         Expanded(
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(25, 22, 25, 24),
+            padding: EdgeInsets.fromLTRB(25, 22, 25, 24 + OwnerBottomNav.clearance(context)),
             children: [
               Text('Aktivitas', style: ak(20, FontWeight.w700, KP.brown)),
               const SizedBox(height: 12),
@@ -226,7 +227,8 @@ class _AktivitasPageState extends State<AktivitasPage> {
                       if (i > 0) const SizedBox(width: 8),
                       GestureDetector(
                         onTap: () => setState(() => _terimaChip = i),
-                        child: Container(
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 200),
                           height: 40,
                           padding: const EdgeInsets.symmetric(horizontal: 20),
                           alignment: Alignment.center,
@@ -357,7 +359,7 @@ void _bukaDetail(BuildContext c, int t, AkItem it) {
         waste: it.ref as WasteItem?,
       );
   }
-  Navigator.push(c, MaterialPageRoute(builder: (_) => p));
+  Navigator.push(c, slideFromRightRoute(p));
 }
 
 class _Pending extends StatelessWidget {
@@ -390,7 +392,7 @@ class _Pending extends StatelessWidget {
           if (realCount == null || realCount > 3)
             InkWell(
               onTap: () => Navigator.push(
-                  context, MaterialPageRoute(builder: (_) => RiwayatPersetujuanPage(type: type))),
+                  context, slideFromRightRoute(RiwayatPersetujuanPage(type: type))),
               borderRadius: BorderRadius.circular(6),
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),

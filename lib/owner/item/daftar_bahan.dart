@@ -1,4 +1,5 @@
 import '../../purchasing/purchase/purchase_widgets.dart' show slideFromRightRoute;
+import '../partials/bottom_nav.dart' show OwnerBottomNav;
 import '../../kitchen/kitchen_chrome.dart' show KP, KT, kCardDecoration;
 import '../../kitchen/kitchen_widgets.dart'
     show FilterButtonWithBadge, RemovableFilterChip;
@@ -113,7 +114,9 @@ class DaftarBahan extends StatefulWidget {
   /// Sheet filter yang dipakai. Bawaan: filter owner.
   final BahanFilterOpener openFilter;
 
-  const DaftarBahan({super.key, this.openFilter = showFilterBahanSheet});
+  final ValueNotifier<VoidCallback?>? fab; // tombol tambah ditaruh di Scaffold ItemPage
+
+  const DaftarBahan({super.key, this.openFilter = showFilterBahanSheet, this.fab});
 
   @override
   State<DaftarBahan> createState() => _DaftarBahanState();
@@ -237,10 +240,16 @@ class _DaftarBahanState extends State<DaftarBahan> {
   Widget build(BuildContext context) {
     final items = _visible;
 
+    final fab = widget.fab;
+    if (fab != null) {
+      final cb = _bahan.isNotEmpty ? _goTambah : null;
+      WidgetsBinding.instance.addPostFrameCallback((_) => fab.value = cb);
+    }
+
     return Stack(
       children: [
         SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(25, 0, 25, 100),
+          padding: EdgeInsets.fromLTRB(25, 0, 25, 100 + OwnerBottomNav.clearance(context)),
           child: Column(
             children: [
               _buildSearchRow(),
@@ -249,9 +258,6 @@ class _DaftarBahanState extends State<DaftarBahan> {
             ],
           ),
         ),
-        // Tombol tambah (hanya muncul jika ada data)
-        if (_bahan.isNotEmpty)
-          Positioned(right: 16, bottom: 16, child: _buildAddFab()),
       ],
     );
   }
@@ -387,23 +393,6 @@ class _DaftarBahanState extends State<DaftarBahan> {
 
 
   // ---------- Tombol tambah (+) ----------
-  Widget _buildAddFab() {
-    return Material(
-      color: _orange,
-      elevation: 3,
-            borderRadius: BorderRadius.circular(14),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(14),
-        onTap: _goTambah,
-        child: const SizedBox(
-          width: 54,
-          height: 54,
-          child: Icon(Icons.add, color: Colors.white, size: 26),
-        ),
-      ),
-    );
-  }
-
   // ---------- Empty state ----------
   Widget _buildEmptyState({
     required IconData icon,
@@ -442,7 +431,7 @@ class _DaftarBahanState extends State<DaftarBahan> {
             width: 220,
             height: 48,
             child: ElevatedButton.icon(
-              onPressed: _goTambah,
+        onPressed: _goTambah,
               style: ElevatedButton.styleFrom(
                 backgroundColor: _orange,
                 foregroundColor: Colors.white,
@@ -531,11 +520,11 @@ class _BahanTile extends StatelessWidget {
                     item.name,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: ks(16, w: FontWeight.w600, c: KP.ink, h: 1.25),
+                    style: ks(17.5, w: FontWeight.w600, c: KP.ink, h: 1.25),
                   ),
                   Text(
                     item.category,
-                    style: ks(12, c: _subtitle, h: 1.3),
+                    style: ks(14, c: _subtitle, h: 1.3),
                   ),
                 ],
               ),
@@ -561,7 +550,7 @@ class _BahanTile extends StatelessWidget {
                       const SizedBox(width: 4),
                       Text(
                         style.label,
-                        style: ks(11.5, w: FontWeight.w600, c: style.fg),
+                        style: ks(13, w: FontWeight.w600, c: style.fg),
                       ),
                     ],
                   ),
@@ -569,7 +558,7 @@ class _BahanTile extends StatelessWidget {
                 const SizedBox(height: 6),
                 Text(
                   item.quantity,
-                  style: ks(16, w: FontWeight.w600, c: style.qtyColor),
+                  style: ks(17.5, w: FontWeight.w600, c: style.qtyColor),
                 ),
               ],
             ),

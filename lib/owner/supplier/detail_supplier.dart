@@ -319,7 +319,7 @@ class _DetailSupplierPageState extends State<DetailSupplierPage> {
   Widget _pesanTengah(String teks) {
     return Center(
       child: Text(teks,
-          style: ks(14, c: AppColors.mutedText)),
+          style: ks(15, c: AppColors.mutedText)),
     );
   }
 
@@ -339,7 +339,7 @@ class _DetailSupplierPageState extends State<DetailSupplierPage> {
               borderRadius: BorderRadius.circular(14),
             ),
             child: Text(supplierInitials(s.name),
-                style: ks(18, w: FontWeight.w600, c: AppColors.warningStatusText)),
+                style: ks(19, w: FontWeight.w600, c: AppColors.warningStatusText)),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -347,10 +347,10 @@ class _DetailSupplierPageState extends State<DetailSupplierPage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(s.name,
-                    style: ks(17, w: FontWeight.w700, c: KP.ink)),
+                    style: ks(18, w: FontWeight.w700, c: KP.ink)),
                 const SizedBox(height: 2),
                 Text('PIC: ${s.pic} · ${s.phone}',
-                    style: ks(12.5, c: AppColors.neutralText)),
+                    style: ks(14, c: AppColors.neutralText)),
                 const SizedBox(height: 4),
                 Container(
                   padding:
@@ -370,7 +370,7 @@ class _DetailSupplierPageState extends State<DetailSupplierPage> {
                           s.isActive ? AppColors.green : AppColors.red),
                       const SizedBox(width: 3),
                       Text(s.isActive ? 'Aktif' : 'Nonaktif',
-                          style: ks(11, w: FontWeight.w600, c: s.isActive
+                          style: ks(12.5, w: FontWeight.w600, c: s.isActive
                               ? AppColors.green
                               : AppColors.red)),
                     ],
@@ -427,7 +427,7 @@ class _DetailSupplierPageState extends State<DetailSupplierPage> {
             onPressed: onTap,
             icon: Icon(icon, size: 20, color: AppColors.white),
             label: Text(label,
-                style: ks(15, w: FontWeight.w600, c: AppColors.white)),
+                style: ks(16, w: FontWeight.w600, c: AppColors.white)),
             style: ElevatedButton.styleFrom(
               backgroundColor: AppColors.barDark,
               elevation: 0,
@@ -459,39 +459,43 @@ class _DetailSupplierPageState extends State<DetailSupplierPage> {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Text(title,
-                style: ks(16, w: FontWeight.w600, c: AppColors.sectionText)),
+                style: ks(19, w: FontWeight.w700, c: AppColors.barDark)),
             trailing,
           ],
         ),
-        const SizedBox(height: 8),
-        Container(height: 2, color: AppColors.buttonBg),
+        const SizedBox(height: 6),
+        Container(height: 1, color: AppColors.cardBorder),
       ],
     );
   }
 
   // ===== Informasi Kontak =====
   Widget _buildInfoKontak(SupplierData s) {
-    Widget baris(String label, String value) => Padding(
-      padding: const EdgeInsets.only(bottom: 14),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(label,
-              style: ks(14, c: AppColors.neutralText)),
-          const SizedBox(width: 24),
-          Expanded(
-            child: Text(value,
-                textAlign: TextAlign.right,
-                style: ks(14, c: KP.ink)),
+    Widget baris(String label, String value, {bool last = false}) => Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(label, style: ks(14.5, c: AppColors.warmLabel)),
+              const SizedBox(width: 24),
+              Expanded(
+                child: Text(value,
+                    textAlign: TextAlign.right,
+                    style: ks(14.5, w: FontWeight.w700, c: KP.ink)),
+              ),
+            ],
           ),
-        ],
-      ),
+        ),
+        if (!last) Container(height: 1, color: AppColors.rowDivider),
+      ],
     );
 
     return Container(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 2),
+      padding: const EdgeInsets.fromLTRB(12, 14, 12, 4),
       decoration: BoxDecoration(
-        color: KP.bg,
+        color: AppColors.white,
         borderRadius: BorderRadius.circular(8),
         boxShadow: const [
           BoxShadow(
@@ -510,16 +514,16 @@ class _DetailSupplierPageState extends State<DetailSupplierPage> {
               child: const Padding(
                 padding: EdgeInsets.all(4),
                 child: Icon(Icons.edit_outlined,
-                    size: 22, color: AppColors.sectionText),
+                    size: 22, color: AppColors.barDark),
               ),
             ),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 4),
           baris('PIC', s.pic),
           baris('Telepon', s.phone),
           baris('Email', s.email),
           baris('Alamat', s.address),
-          baris('Termin Pembayaran', s.paymentTerm),
+          baris('Termin Pembayaran', s.paymentTerm, last: true),
         ],
       ),
     );
@@ -539,7 +543,7 @@ class _DetailSupplierPageState extends State<DetailSupplierPage> {
             GestureDetector(
               onTap: () => _tambahBahan(s),
               child: Text('+ Tambah',
-                  style: ks(13.5, w: FontWeight.w500, c: AppColors.sectionText)),
+                  style: ks(15, w: FontWeight.w500, c: AppColors.barDark)),
             ),
           ),
           const SizedBox(height: 14),
@@ -572,7 +576,7 @@ class _DetailSupplierPageState extends State<DetailSupplierPage> {
           const Icon(Icons.info_outline, size: 18, color: AppColors.infoText),
           const SizedBox(width: 8),
           Text('$jumlah bahan perlu dipesan',
-              style: ks(13, c: AppColors.infoText)),
+              style: ks(14.5, c: AppColors.infoText)),
         ],
       ),
     );
@@ -602,19 +606,19 @@ class _DetailSupplierPageState extends State<DetailSupplierPage> {
           const SizedBox(height: 18),
           Text('Belum ada bahan yang disuplai',
               textAlign: TextAlign.center,
-              style: ks(14, w: FontWeight.w700, c: KP.ink)),
+              style: ks(15, w: FontWeight.w700, c: KP.ink)),
           const SizedBox(height: 8),
           Text(
             'Tambahkan bahan baku yang dipasok oleh supplier ini untuk mulai mengelola stok.',
             textAlign: TextAlign.center,
-            style: ks(12.5, c: AppColors.photoHint, h: 1.4),
+            style: ks(14, c: AppColors.photoHint, h: 1.4),
           ),
           const SizedBox(height: 18),
           OutlinedButton.icon(
             onPressed: () => _tambahBahan(s),
             icon: const Icon(Icons.add, size: 18, color: AppColors.barDark),
             label: Text('Tambah Bahan',
-                style: ks(13.5, w: FontWeight.w600, c: AppColors.barDark)),
+                style: ks(15, w: FontWeight.w600, c: AppColors.barDark)),
             style: OutlinedButton.styleFrom(
               minimumSize: const Size(142, 40),
               side: const BorderSide(color: AppColors.barDark),
@@ -659,7 +663,7 @@ class _BahanTile extends StatelessWidget {
                       Flexible(
                         child: Text(bahan.nama,
                             overflow: TextOverflow.ellipsis,
-                            style: ks(14.5, w: FontWeight.w700, c: KP.ink)),
+                            style: ks(15.5, w: FontWeight.w700, c: KP.ink)),
                       ),
                       if (bahan.utama) ...[
                         const SizedBox(width: 8),
@@ -671,14 +675,14 @@ class _BahanTile extends StatelessWidget {
                             borderRadius: BorderRadius.circular(2),
                           ),
                           child: Text('Utama',
-                              style: ks(10, c: AppColors.warmSubtitle)),
+                              style: ks(12, c: AppColors.warmSubtitle)),
                         ),
                       ],
                     ],
                   ),
                   const SizedBox(height: 3),
                   Text('${formatRupiah(bahan.harga)} / ${bahan.satuan}',
-                      style: ks(12.5, c: AppColors.summarySubtitle)),
+                      style: ks(14, c: AppColors.summarySubtitle)),
                 ],
               ),
             ),
@@ -737,7 +741,7 @@ class _StatusPill extends StatelessWidget {
           Icon(icon, size: 13, color: fg),
           const SizedBox(width: 4),
           Text('$label (${bahan.stokLabel})',
-              style: ks(11.5, w: FontWeight.w600, c: fg)),
+              style: ks(13, w: FontWeight.w600, c: fg)),
         ],
       ),
     );

@@ -112,7 +112,8 @@ class _DaftarStaffPageState extends State<DaftarStaffPage> {
         .toList();
 
     return Scaffold(
-      backgroundColor: Colors.white,
+      extendBody: true,
+      backgroundColor: KP.bg,
       body: Column(
         children: [
           const DashboardHeader(),
@@ -144,7 +145,8 @@ class _DaftarStaffPageState extends State<DaftarStaffPage> {
                   if (i > 0) const SizedBox(width: 8),
                   GestureDetector(
                     onTap: () => setState(() => _role = i),
-                    child: Container(
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 200),
                       height: 40,
                       padding: const EdgeInsets.symmetric(horizontal: 20),
                       alignment: Alignment.center,
@@ -195,7 +197,7 @@ class _DaftarStaffPageState extends State<DaftarStaffPage> {
               style: _t(14, FontWeight.w400, AppColors.mutedText)));
     }
     return ListView.separated(
-      padding: const EdgeInsets.only(bottom: 90),
+      padding: EdgeInsets.only(bottom: 90 + OwnerBottomNav.clearance(context)),
       separatorBuilder: (_, __) => const SizedBox.shrink(),
       itemCount: list.length,
       itemBuilder: (_, i) =>
@@ -235,8 +237,8 @@ class _StaffTile extends StatelessWidget {
       ),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 25, vertical: 12),
-        decoration: const BoxDecoration(
-          color: Colors.white,
+        decoration: BoxDecoration(
+          color: KP.bg,
           border: Border(bottom: BorderSide(color: AppColors.sheetDivider)),
         ),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -283,30 +285,30 @@ class _StatusDialog extends StatelessWidget {
   Widget build(BuildContext context) {
     final Color main = aktifkan ? const Color(0xFF2E7D32) : const Color(0xFFD32F2F);
     final Color soft = aktifkan ? const Color(0xFFD8EFD6) : const Color(0xFFFFDDDD);
-    final base = _t(11, FontWeight.w400, KP.brown, h: 1.4);
+    final base = _t(14, FontWeight.w400, KP.brown, h: 1.45);
     return Dialog(
       backgroundColor: Colors.white,
       surfaceTintColor: Colors.transparent,
-      insetPadding: const EdgeInsets.symmetric(horizontal: 36),
+      insetPadding: const EdgeInsets.symmetric(horizontal: 28),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 20, 20, 20),
+        padding: const EdgeInsets.fromLTRB(22, 24, 22, 22),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           Container(
-            width: 56,
-            height: 56,
+            width: 64,
+            height: 64,
             decoration: BoxDecoration(color: soft, borderRadius: BorderRadius.circular(8)),
-            child: Icon(Icons.do_not_disturb_alt_outlined, color: main, size: 28),
+            child: Icon(Icons.do_not_disturb_alt_outlined, color: main, size: 32),
           ),
           const SizedBox(height: 14),
           Text.rich(
             TextSpan(
-              style: _t(16, FontWeight.w700, KP.ink, h: 1.35),
+              style: _t(19, FontWeight.w700, KP.ink, h: 1.35),
               children: [
                 TextSpan(text: aktifkan ? 'Aktifkan Akun\n' : 'Nonaktifkan Akun\n'),
                 TextSpan(
                     text: nama.replaceAll(' ', ''),
-                    style: _t(16, FontWeight.w700, KP.orange, h: 1.35)),
+                    style: _t(19, FontWeight.w700, KP.orange, h: 1.35)),
                 const TextSpan(text: '?'),
               ],
             ),
@@ -320,7 +322,7 @@ class _StatusDialog extends StatelessWidget {
                     const TextSpan(text: 'Akun yang tidak aktif '),
                     TextSpan(
                         text: 'tidak akan bisa masuk',
-                        style: _t(11, FontWeight.w700, KP.brown, h: 1.4)),
+                        style: _t(14, FontWeight.w700, KP.brown, h: 1.45)),
                     const TextSpan(
                         text: ' kedalam aplikasi.\n\nAnda masih bisa mengubah\npengaturan ini kemudian.'),
                   ]),
@@ -349,8 +351,8 @@ class _Btn extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(6),
         child: Container(
-          height: 32,
-          padding: const EdgeInsets.symmetric(horizontal: 22),
+          height: 42,
+          padding: const EdgeInsets.symmetric(horizontal: 24),
           alignment: Alignment.center,
           decoration: BoxDecoration(
             color: fill ?? Colors.white,
@@ -358,7 +360,7 @@ class _Btn extends StatelessWidget {
             border: fill == null ? Border.all(color: KP.brown) : null,
           ),
           child: Text(label,
-              style: _t(12, FontWeight.w600, fill == null ? KP.brown : Colors.white)),
+              style: _t(15, FontWeight.w600, fill == null ? KP.brown : Colors.white)),
         ),
       );
 }

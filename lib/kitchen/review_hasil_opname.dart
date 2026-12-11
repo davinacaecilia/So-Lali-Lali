@@ -215,12 +215,12 @@ class _HasilOpnameViewState extends State<HasilOpnameView> {
                   children: [
                     Text(
                       s.title,
-                      style: ks(KT.section, w: FontWeight.w800, c: KP.brown),
+                      style: ks(18, w: FontWeight.w800, c: KP.brown),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       s.dateRangeLabel,
-                      style: ks(KT.secondary, c: KP.inkSoft),
+                      style: ks(15.5, c: KP.inkSoft),
                     ),
                     const SizedBox(height: 6),
                     Container(
@@ -234,7 +234,7 @@ class _HasilOpnameViewState extends State<HasilOpnameView> {
                       ),
                       child: Text(
                         '${s.countedCount}/${s.totalCount} Bahan',
-                        style: ks(KT.caption, w: FontWeight.w700, c: KP.brown),
+                        style: ks(13.5, w: FontWeight.w700, c: KP.brown),
                       ),
                     ),
                   ],
@@ -253,12 +253,12 @@ class _HasilOpnameViewState extends State<HasilOpnameView> {
                 children: [
                   Text(
                     'Dicatat oleh',
-                    style: ks(KT.caption, w: FontWeight.w500, c: KP.inkSoft),
+                    style: ks(13.5, w: FontWeight.w500, c: KP.inkSoft),
                   ),
                   const Spacer(),
                   Text(
                     s.createdByName,
-                    style: ks(KT.secondary, w: FontWeight.w700, c: KP.ink),
+                    style: ks(15.5, w: FontWeight.w700, c: KP.ink),
                   ),
                 ],
               ),
@@ -267,7 +267,7 @@ class _HasilOpnameViewState extends State<HasilOpnameView> {
                 children: [
                   Text(
                     'Tanggal & waktu',
-                    style: ks(KT.caption, w: FontWeight.w500, c: KP.inkSoft),
+                    style: ks(13.5, w: FontWeight.w500, c: KP.inkSoft),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -277,7 +277,7 @@ class _HasilOpnameViewState extends State<HasilOpnameView> {
                           : '${s.createdAt.day}/${s.createdAt.month}/${s.createdAt.year} '
                               '${s.createdAt.hour.toString().padLeft(2, '0')}:${s.createdAt.minute.toString().padLeft(2, '0')}',
                       textAlign: TextAlign.right,
-                      style: ks(KT.secondary, w: FontWeight.w700, c: KP.ink),
+                      style: ks(15.5, w: FontWeight.w700, c: KP.ink),
                     ),
                   ),
                 ],
@@ -299,7 +299,7 @@ class _HasilOpnameViewState extends State<HasilOpnameView> {
                 Expanded(
                   child: Text(
                     'Hasil opname sedang menunggu persetujuan Owner.',
-                    style: ks(KT.secondary,
+                    style: ks(15.5,
                         w: FontWeight.w600, c: KP.brown, h: 1.4),
                   ),
                 ),
@@ -345,7 +345,7 @@ class _HasilOpnameViewState extends State<HasilOpnameView> {
             const SizedBox(width: 10),
             Text(
               _showSesuai ? 'Detail Sesuai' : 'Detail Selisih',
-              style: ks(KT.section, w: FontWeight.w800, c: KP.navy),
+              style: ks(18, w: FontWeight.w800, c: KP.navy),
             ),
           ],
         ),
@@ -358,7 +358,7 @@ class _HasilOpnameViewState extends State<HasilOpnameView> {
               child: Center(
                 child: Text(
                   'Tidak ada bahan yang sesuai',
-                  style: ks(KT.secondary, c: KP.inkSoft),
+                  style: ks(15.5, c: KP.inkSoft),
                 ),
               ),
             )
@@ -382,77 +382,116 @@ class _HasilOpnameViewState extends State<HasilOpnameView> {
               ),
             ),
         ] else ...[
-          Container(
-            padding: const EdgeInsets.all(4),
-            decoration: BoxDecoration(
-              color: KP.cream,
-              borderRadius: BorderRadius.circular(14),
+          _tabSwitch(kurang.length, berlebih.length),
+          const SizedBox(height: 12),
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 280),
+            switchInCurve: Curves.easeOutCubic,
+            switchOutCurve: Curves.easeIn,
+            layoutBuilder: (current, previous) => Stack(
+              alignment: Alignment.topCenter,
+              children: [...previous, if (current != null) current],
             ),
-            child: Row(
-              children: [
-                _tab('Kurang (${kurang.length})', _kurang,
-                    () => setState(() => _kurang = true)),
-                _tab('Berlebih (${berlebih.length})', !_kurang,
-                    () => setState(() => _kurang = false)),
-              ],
+            transitionBuilder: (child, anim) {
+              // Kurang <- kiri, Berlebih <- kanan (sama seperti tab Bahan/Menu).
+              final fromRight = child.key == const ValueKey('berlebih');
+              return FadeTransition(
+                opacity: anim,
+                child: SlideTransition(
+                  position: Tween<Offset>(
+                    begin: Offset(fromRight ? 0.12 : -0.12, 0),
+                    end: Offset.zero,
+                  ).animate(anim),
+                  child: child,
+                ),
+              );
+            },
+            child: SizedBox(
+              key: ValueKey(_kurang ? 'kurang' : 'berlebih'),
+              width: double.infinity,
+              child: list.isEmpty
+                  ? Container(
+                      padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 16),
+                      decoration: kCardDecoration(),
+                      child: Center(
+                        child: Text(
+                          _kurang
+                              ? 'Tidak ada bahan yang kurang'
+                              : 'Tidak ada bahan yang berlebih',
+                          style: ks(15.5, c: KP.inkSoft),
+                        ),
+                      ),
+                    )
+                  : Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                      decoration: kCardDecoration(),
+                      child: Column(
+                        children: [
+                          for (var i = 0; i < list.length; i++) ...[
+                            if (i > 0) const Divider(height: 1, color: KP.line),
+                            _OpnameItemRow(
+                              item: list[i],
+                              trailingText:
+                                  list[i].formatQty(list[i].diff, withSign: true),
+                              trailingColor:
+                                  list[i].diff < 0 ? KColors.red : KColors.green,
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
             ),
           ),
-          const SizedBox(height: 12),
-          if (list.isEmpty)
-            Container(
-              padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 16),
-              decoration: kCardDecoration(),
-              child: Center(
-                child: Text(
-                  _kurang
-                      ? 'Tidak ada bahan yang kurang'
-                      : 'Tidak ada bahan yang berlebih',
-                  style: ks(KT.secondary, c: KP.inkSoft),
-                ),
-              ),
-            )
-          else
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-              decoration: kCardDecoration(),
-              child: Column(
-                children: [
-                  for (var i = 0; i < list.length; i++) ...[
-                    if (i > 0) const Divider(height: 1, color: KP.line),
-                    _OpnameItemRow(
-                      item: list[i],
-                      trailingText:
-                          list[i].formatQty(list[i].diff, withSign: true),
-                      trailingColor:
-                          list[i].diff < 0 ? KColors.red : KColors.green,
-                    ),
-                  ],
-                ],
-              ),
-            ),
         ],
       ],
     );
   }
 
-  Widget _tab(String label, bool aktif, VoidCallback onTap) {
+  // Toggle Kurang / Berlebih: gaya & warna sama seperti tab Bahan / Menu.
+  Widget _tabSwitch(int nKurang, int nBerlebih) {
+    return Container(
+      height: 42,
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFF1D2),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Stack(
+        children: [
+          AnimatedAlign(
+            duration: const Duration(milliseconds: 280),
+            curve: Curves.easeOutCubic,
+            alignment: _kurang ? Alignment.centerLeft : Alignment.centerRight,
+            child: FractionallySizedBox(
+              widthFactor: 0.5,
+              heightFactor: 1,
+              child: Container(
+                decoration: BoxDecoration(
+                  color: const Color(0xFF2F4366),
+                  borderRadius: BorderRadius.circular(9),
+                ),
+              ),
+            ),
+          ),
+          Row(children: [
+            _tabItem('Kurang ($nKurang)', _kurang, () => setState(() => _kurang = true)),
+            _tabItem('Berlebih ($nBerlebih)', !_kurang, () => setState(() => _kurang = false)),
+          ]),
+        ],
+      ),
+    );
+  }
+
+  Widget _tabItem(String label, bool aktif, VoidCallback onTap) {
     return Expanded(
       child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
         onTap: onTap,
-        child: Container(
-          height: 38,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: aktif ? KP.navy : Colors.transparent,
-            borderRadius: BorderRadius.circular(11),
-          ),
-          child: Text(
-            label,
-            style: ks(
-              KT.secondary,
-              w: FontWeight.w700,
-              c: aktif ? Colors.white : KP.brown,
-            ),
+        child: Center(
+          child: AnimatedDefaultTextStyle(
+            duration: const Duration(milliseconds: 200),
+            style: ks(15, w: aktif ? FontWeight.w700 : FontWeight.w600, c: aktif ? Colors.white : KP.ink),
+            child: Text(label),
           ),
         ),
       ),
@@ -484,12 +523,12 @@ class _OpnameItemRow extends StatelessWidget {
               children: [
                 Text(
                   item.name,
-                  style: ks(KT.secondary, w: FontWeight.w700, c: KP.ink),
+                  style: ks(15.5, w: FontWeight.w700, c: KP.ink),
                 ),
                 const SizedBox(height: 3),
                 Text(
                   'Sistem: ${item.formatQty(item.systemStock)}  ·  Audit: ${item.formatQty(auditQty)}',
-                  style: ks(KT.caption, c: KP.inkSoft),
+                  style: ks(13.5, c: KP.inkSoft),
                 ),
               ],
             ),
@@ -497,7 +536,7 @@ class _OpnameItemRow extends StatelessWidget {
           const SizedBox(width: 12),
           Text(
             trailingText,
-            style: ks(KT.secondary, w: FontWeight.w800, c: trailingColor),
+            style: ks(15.5, w: FontWeight.w800, c: trailingColor),
           ),
         ],
       ),
@@ -536,7 +575,7 @@ class _StatBox extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(label, style: ks(KT.secondary, w: FontWeight.w700, c: KP.ink)),
+            Text(label, style: ks(15.5, w: FontWeight.w700, c: KP.ink)),
             const SizedBox(height: 4),
             Text('$nilai', style: ks(28, w: FontWeight.w800, c: fg, h: 1.1)),
           ],

@@ -234,7 +234,7 @@ class AkBadge extends StatelessWidget {
 
 class AkButton extends StatelessWidget {
   final String label;
-  final VoidCallback onTap;
+  final VoidCallback? onTap; // null = nonaktif
   final bool danger; // outlined merah
   const AkButton(this.label, this.onTap, {super.key, this.danger = false});
 
@@ -248,12 +248,16 @@ class AkButton extends StatelessWidget {
         elevation: 0,
         backgroundColor: danger ? Colors.white : KP.orange,
         foregroundColor: danger ? AppColors.red : Colors.white,
+        disabledBackgroundColor: const Color(0xFFE3E8F0),
+        disabledForegroundColor: const Color(0xFF6B7A94),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(8),
           side: danger ? const BorderSide(color: AppColors.red) : BorderSide.none,
         ),
       ),
-      child: Text(label, style: ak(16, FontWeight.w700, danger ? AppColors.red : Colors.white)),
+      child: Text(label,
+          style: ak(16, FontWeight.w700,
+              onTap == null ? const Color(0xFF6B7A94) : (danger ? AppColors.red : Colors.white))),
     ),
   );
 }

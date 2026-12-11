@@ -92,6 +92,7 @@ class _DaftarSupplierPageState extends State<DaftarSupplierPage> {
         textTheme: theme.textTheme.apply(fontFamily: kFont),
       ),
       child: Scaffold(
+        extendBody: true,
         backgroundColor: KP.bg,
         body: Column(
           children: [
@@ -130,7 +131,7 @@ class _DaftarSupplierPageState extends State<DaftarSupplierPage> {
     if (_error != null) {
       return Center(
         child: Text(_error!,
-            style: ks(14, c: AppColors.mutedText)),
+            style: ks(15, c: AppColors.mutedText)),
       );
     }
     if (_suppliers.isEmpty) {
@@ -140,7 +141,7 @@ class _DaftarSupplierPageState extends State<DaftarSupplierPage> {
           child: Text(
             'Belum ada supplier.\nTekan tombol + untuk menambahkan.',
             textAlign: TextAlign.center,
-            style: ks(14, c: AppColors.mutedText, h: 1.5),
+            style: ks(15, c: AppColors.mutedText, h: 1.5),
           ),
         ),
       );
@@ -148,13 +149,13 @@ class _DaftarSupplierPageState extends State<DaftarSupplierPage> {
     if (list.isEmpty) {
       return Center(
         child: Text('Supplier tidak ditemukan',
-            style: ks(14, c: AppColors.mutedText)),
+            style: ks(15, c: AppColors.mutedText)),
       );
     }
 
     return ListView.separated(
       // ruang bawah agar item terakhir tidak tertutup tombol +
-      padding: const EdgeInsets.only(bottom: 90),
+      padding: EdgeInsets.only(bottom: 90 + OwnerBottomNav.clearance(context)),
       itemCount: list.length,
       separatorBuilder: (_, __) => const SizedBox.shrink(),
       itemBuilder: (_, i) => _SupplierTile(
@@ -219,7 +220,7 @@ class _SupplierTile extends StatelessWidget {
                 borderRadius: BorderRadius.circular(14),
               ),
               child: Text(supplierInitials(supplier.name),
-                  style: ks(18, w: FontWeight.w600, c: AppColors.warningStatusText)),
+                  style: ks(19, w: FontWeight.w600, c: AppColors.warningStatusText)),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -227,10 +228,36 @@ class _SupplierTile extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(supplier.name,
-                      style: ks(17, w: FontWeight.w600, c: KP.ink)),
+                      style: ks(18, w: FontWeight.w600, c: KP.ink)),
                   const SizedBox(height: 2),
                   Text('PIC: ${supplier.pic} · ${supplier.phone}',
-                      style: ks(13.5, c: AppColors.neutralText)),
+                      style: ks(15, c: AppColors.neutralText)),
+                  const SizedBox(height: 6),
+                  Container(
+                    padding:
+                    const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: supplier.isActive
+                          ? AppColors.safeTagBg
+                          : AppColors.exhaustedStatusBg,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(supplier.isActive ? Icons.check : Icons.close,
+                            size: 12,
+                            color: supplier.isActive
+                                ? AppColors.green
+                                : AppColors.red),
+                        const SizedBox(width: 3),
+                        Text(supplier.isActive ? 'Aktif' : 'Nonaktif',
+                            style: ks(12.5, w: FontWeight.w600, c: supplier.isActive
+                                ? AppColors.green
+                                : AppColors.red)),
+                      ],
+                    ),
+                  ),
                 ],
               ),
             ),
