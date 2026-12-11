@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -55,10 +57,15 @@ class KasirAdaptive {
 
   factory KasirAdaptive.of(BuildContext context) {
     final size = MediaQuery.sizeOf(context);
+    final pad = MediaQuery.paddingOf(context);
     final w = size.width;
+    final fullShortestSide = math.min(
+      w + pad.horizontal,
+      size.height + pad.vertical,
+    );
     final KasirSizeClass sc;
-    // Gunakan shortestSide < 600 agar HP (baik portrait maupun landscape) tetap memakai layout HP.
-    if (size.shortestSide < 600) {
+    // HP memiliki shortestSide <= 450dp; Small_Tablet 7" Android 14/15 terpotong bar sistem hingga ~544-592dp.
+    if (fullShortestSide < 520) {
       sc = KasirSizeClass.compact;
     } else if (w <= 1024) {
       sc = KasirSizeClass.medium;
