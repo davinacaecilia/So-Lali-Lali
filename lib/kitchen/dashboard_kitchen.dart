@@ -29,7 +29,7 @@ class DashboardKitchenPage extends StatelessWidget {
             Row(
               children: [
                 _QuickAction(
-                  icon: Icons.photo_camera_outlined,
+                  icon: Icons.delete_outline,
                   label: 'Catat\nWaste',
                   color: KP.orange,
                   onTap: () => Navigator.push(
@@ -59,30 +59,33 @@ class DashboardKitchenPage extends StatelessWidget {
             const SizedBox(height: 28),
             const _SectionTitle('Ringkasan Stok'),
             const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: _StatCard(
-                    label: 'Stock Menipis',
-                    value: '${inv.jumlahMenipis}',
-                    caption: 'di bawah minimum',
-                    icon: Icons.warning_amber_rounded,
-                    accent: KP.orange,
-                    tint: KP.yellow.withOpacity(0.45),
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(
+                    child: _StatCard(
+                      label: 'Stock Menipis',
+                      value: '${inv.jumlahMenipis}',
+                      caption: 'di bawah minimum',
+                      icon: Icons.warning_amber_rounded,
+                      accent: KP.orange,
+                      tint: KP.yellow.withOpacity(0.45),
+                    ),
                   ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: _StatCard(
-                    label: 'Hampir Expired',
-                    value: '${inv.jumlahHampirExpired}',
-                    caption: 'dalam 7 hari',
-                    icon: Icons.timer_outlined,
-                    accent: KP.brown,
-                    tint: KP.sand,
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: _StatCard(
+                      label: 'Hampir Expired',
+                      value: '${inv.jumlahHampirExpired}',
+                      caption: 'dalam 7 hari',
+                      icon: Icons.timer_outlined,
+                      accent: KP.brown,
+                      tint: KP.sand,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
             const SizedBox(height: 28),
             const _SectionTitle('Aktivitas Terbaru'),
@@ -220,9 +223,9 @@ class _StatCard extends StatelessWidget {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(label,
-                    maxLines: 1,
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: ks(KT.secondary, w: FontWeight.w700, c: KP.ink)),
+                    style: ks(KT.secondary, w: FontWeight.w700, c: KP.ink, h: 1.2)),
               ),
             ],
           ),
