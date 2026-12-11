@@ -13,6 +13,7 @@ class SupplierData {
   final bool isActive;
   final bool isDeleted;
   final List<String> categoryKeys; // kategori bahan yang disuplai
+  final DateTime? createdAt;
 
   const SupplierData({
     required this.id,
@@ -26,6 +27,7 @@ class SupplierData {
     this.isActive = true,
     this.isDeleted = false,
     this.categoryKeys = const [],
+    this.createdAt,
   });
 
   factory SupplierData.fromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
@@ -44,6 +46,7 @@ class SupplierData {
       categoryKeys: ((d['categoryKeys'] as List?) ?? const [])
           .map((e) => e.toString())
           .toList(),
+      createdAt: (d['createdAt'] as Timestamp?)?.toDate(),
     );
   }
 }

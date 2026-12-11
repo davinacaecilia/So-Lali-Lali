@@ -46,12 +46,32 @@ class OpnameService {
     try {
       final (monday, sunday) = weekRangeFor(DateTime.now());
       await CompanyService.instance.ensureLoaded();
-      final docId = CompanyService.instance.prefixed(
-          'week_${monday.year}-${monday.month.toString().padLeft(2, '0')}-${monday.day.toString().padLeft(2, '0')}');
+      if (!CompanyService.instance.ready) return null;
+
+      final weekKey =
+          'week_${monday.year}-${monday.month.toString().padLeft(2, '0')}-${monday.day.toString().padLeft(2, '0')}';
+      final docId = CompanyService.instance.prefixed(weekKey);
       final docRef = _col.doc(docId);
 
       final existing = await docRef.get();
       if (existing.exists) return docId;
+
+      // Cegah duplikasi jika sesi minggu berjalan sudah ada (termasuk ID lama
+      // tanpa prefix ownerId atau perbedaan zona waktu).
+      final now = DateTime.now();
+      final today = DateTime(now.year, now.month, now.day);
+      final companySessions = await CompanyService.instance.scope(_col).get();
+      for (final d in companySessions.docs) {
+        final data = d.data();
+        final start = (data['startDate'] as Timestamp?)?.toDate().toLocal();
+        final end = (data['endDate'] as Timestamp?)?.toDate().toLocal();
+        if (start == null || end == null) continue;
+        final startDay = DateTime(start.year, start.month, start.day);
+        final endDay = DateTime(end.year, end.month, end.day);
+        if (!today.isBefore(startDay) && !today.isAfter(endDay)) {
+          return d.id;
+        }
+      }
 
       final ingSnap =
       await CompanyService.instance.scope(_ingredientsCol).get();

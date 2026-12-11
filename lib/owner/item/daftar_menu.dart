@@ -124,7 +124,10 @@ class DaftarMenu extends StatefulWidget {
   State<DaftarMenu> createState() => _DaftarMenuState();
 }
 
-class _DaftarMenuState extends State<DaftarMenu> {
+class _DaftarMenuState extends State<DaftarMenu>
+    with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
   static const _orange = KP.orange;
   static const _peach = AppColors.peach;
   static const _field = AppColors.fieldBg;
@@ -218,6 +221,7 @@ class _DaftarMenuState extends State<DaftarMenu> {
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     final items = _visible;
 
     final fab = widget.fab;

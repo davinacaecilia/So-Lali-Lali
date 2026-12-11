@@ -1,13 +1,23 @@
 import '../../constants/ingredient_options.dart' show kCategories;
-import '../../kitchen/kitchen_chrome.dart' show KP, KT, KitchenTopBar, kCardDecoration;
-import '../../kasir/kasir_theme.dart' show ks;
+import '../../kitchen/kitchen_chrome.dart' show KP, kCardDecoration;
+import '../../kitchen/kitchen_widgets.dart'
+    show
+        FilterButtonWithBadge,
+        FilterChipX,
+        FilterSectionLabel,
+        FilterSheetFrame,
+        PurchaseTokens,
+        RemovableFilterChip,
+        SortOptionTile;
 import '../../kasir/kasir_widgets.dart' show showCustomDateRangeDialog;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../partials/bottom_nav.dart';
 import '../partials/colors.dart';
 import '../partials/header.dart';
-import '../../purchasing/purchase/purchase_widgets.dart' show SheetDropdownField, slideFromRightRoute;
+import '../../purchasing/purchase/purchase_widgets.dart'
+    show PurchaseStatusColors, SheetDropdownField, slideFromRightRoute;
 import '../../kitchen/kitchen_model.dart' show KitchenStore, RestockRequest, RestockStatus;
 import '../../models/opname_data.dart';
 import '../../models/purchase_order.dart' show PoStatus, PurchaseOrder;
@@ -49,17 +59,34 @@ class AktivitasPage extends StatefulWidget {
 }
 
 class _AktivitasPageState extends State<AktivitasPage> {
-  int _t = 0;
+  int _t = 1; // Default: Request Restock
   int _terimaChip = 0; // 0 Semua, 1 Diterima Sebagian, 2 Selesai
   AkFilter _filter = const AkFilter();
+  DateTimeRange? _range;
   late int _opYear = DateTime.now().year;
   late int _opMonth = DateTime.now().month;
 
   bool get _hasPending => _t <= 2;
 
-  Future<void> _openFilter() async {
-    final r = await showFilterAktivitas(context, type: _t, selected: _filter);
+  Future<void> _openFilter(List<AkItem> allTabItems) async {
+    final r = await showFilterAktivitas(
+      context,
+      type: _t,
+      selected: _filter,
+      items: allTabItems,
+    );
     if (r != null) setState(() => _filter = r);
+  }
+
+  Future<void> _pickDateRange() async {
+    final now = DateTime.now();
+    final r = await showCustomDateRangeDialog(
+      context,
+      firstDate: DateTime(now.year - 2),
+      lastDate: DateTime(now.year + 1),
+      initial: _range,
+    );
+    if (r != null && mounted) setState(() => _range = r);
   }
 
   @override
@@ -121,37 +148,46 @@ class _AktivitasPageState extends State<AktivitasPage> {
             (s.endDate.year == _opYear && s.endDate.month == _opMonth)))
         .toList();
 
+    // Semua item di tab aktif (sebelum filter status/kategori) untuk hitung jumlah di modal filter.
+    final baseList = _t == 0
+        ? riwayatPo.map(akDariPo).toList()
+        : _t == 1
+            ? riwayatReq.map(akDariRequest).toList()
+            : _t == 2
+                ? riwayatOp.map(akDariOpnameSession).toList()
+                : _t == 3
+                    ? trxs.map(akDariTransaksi).toList()
+                    : _t == 4
+                        ? riwayatTerima
+                            .map((o) => akDariTerima(o, rc.of(o.code)))
+                            .toList()
+                        : wastes.map(akDariWaste).toList();
+
     // Filter kategori bahan hanya berlaku di tab Waste (indeks 0 = Semua Kategori).
     final catKey = _filter.cat > 0 ? kCategories[_filter.cat - 1].key : null;
 
-    var list = _t == 0
-        ? riwayatPo.map(akDariPo).toList()
-        : _t == 1
-        ? riwayatReq.map(akDariRequest).toList()
-        : _t == 2
-        ? riwayatOp.map(akDariOpnameSession).toList()
-        : _t == 3
-        ? trxs.map(akDariTransaksi).toList()
-        : _t == 4
-        ? riwayatTerima.map((o) => akDariTerima(o, rc.of(o.code))).toList()
-        : wastes
-        .where((w) => catKey == null || w.categoryKey == catKey)
-        .map(akDariWaste)
-        .toList();
+    var list = _t == 5 && catKey != null
+        ? baseList
+            .where((e) => (e.ref as WasteItem).categoryKey == catKey)
+            .toList()
+        : List<AkItem>.from(baseList);
     if (_filter.status.isNotEmpty) {
       list = list.where((e) => _filter.status.contains(akLabel(e.status))).toList();
     }
-    final range = _filter.range;
-    if (range != null) {
+    if (_t != 2 && _range != null) {
+      final range = _range!;
       final mulai = DateTime(range.start.year, range.start.month, range.start.day);
       final akhir = DateTime(range.end.year, range.end.month, range.end.day + 1);
       list = list.where((e) {
-        final w = _waktuItem(e);
+        final w = _waktuItem(e, receiptOf: _t == 4 ? rc.of : null)?.toLocal();
         return w == null || (!w.isBefore(mulai) && w.isBefore(akhir));
       }).toList();
     }
     if (_t == 4 && _terimaChip > 0) {
       list = list.where((e) => e.status == (_terimaChip == 1 ? AkStatus.sebagian : AkStatus.selesai)).toList();
+    }
+    if (!_filter.terbaru) {
+      list = list.reversed.toList();
     }
 
     final nowYear = DateTime.now().year;
@@ -172,30 +208,37 @@ class _AktivitasPageState extends State<AktivitasPage> {
                 Expanded(
                   child: _Drop(
                     value: _types[_t],
-                    items: _types,
+                    items: const [
+                      'Request Restock',
+                      'Purchase Order',
+                      'Stock Opname',
+                      'Transaksi',
+                      'Terima',
+                      'Waste',
+                    ],
                     sheetTitle: 'Pilih Jenis Aktivitas',
                     onChanged: (v) => setState(() {
                       _t = _types.indexOf(v);
                       _filter = const AkFilter();
+                      _range = null;
                       _terimaChip = 0;
                     }),
                   ),
                 ),
-                if (_t != 2 && _t != 4) ...[
+                const SizedBox(width: 10),
+                FilterButtonWithBadge(
+                  activeCount: _filter.activeCount,
+                  onTap: () => _openFilter(baseList),
+                ),
+                if (_t != 2) ...[
                   const SizedBox(width: 10),
-                  InkWell(
-                    onTap: _openFilter,
-                    borderRadius: BorderRadius.circular(12),
-                    child: Container(
-                      width: 52,
-                      height: 52,
-                      decoration: kCardDecoration(),
-                      child: Icon(Icons.tune_rounded,
-                          color: _filter.kosong ? KP.brown : KP.orange),
-                    ),
-                  ),
+                  _buildDateButton(),
                 ],
               ]),
+              if (!_filter.kosong || (_t != 2 && _range != null)) ...[
+                const SizedBox(height: 10),
+                _buildActiveFilterChips(),
+              ],
               if (_t == 2) ...[
                 const SizedBox(height: 10),
                 Row(children: [
@@ -258,15 +301,45 @@ class _AktivitasPageState extends State<AktivitasPage> {
                   reqs: _t == 1 ? pendingReq : null,
                   opnames: _t == 2 ? pendingOp : null,
                 ),
-              if (!(_t == 3 && list.isNotEmpty)) ...[
-                Text(_t == 2 ? 'Riwayat Opname' : 'Hari Ini',
-                    style: ak(17, FontWeight.w700, KP.ink)),
+              if (_t == 2 || !(_t == 3 && list.isNotEmpty)) ...[
+                Text(
+                  _t == 2
+                      ? 'Riwayat Opname'
+                      : (_range == null ? 'Hari Ini' : 'Riwayat'),
+                  style: ak(17, FontWeight.w700, KP.ink),
+                ),
                 const SizedBox(height: 10),
               ],
               if (list.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 30),
-                  child: Center(child: Text('Belum ada aktivitas', style: ak(14, FontWeight.w400, AppColors.mutedText))),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(vertical: 34, horizontal: 20),
+                  decoration: kCardDecoration(),
+                  child: Column(
+                    children: [
+                      Container(
+                        width: 48,
+                        height: 48,
+                        decoration: BoxDecoration(
+                          color: AppColors.peach,
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: const Icon(Icons.receipt_long_outlined,
+                            size: 24, color: KP.brown),
+                      ),
+                      const SizedBox(height: 10),
+                      Text(
+                        'Belum ada aktivitas',
+                        style: ak(14, FontWeight.w600, KP.ink),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'Data aktivitas yang sesuai akan tampil di sini.',
+                        textAlign: TextAlign.center,
+                        style: ak(12, FontWeight.w400, KP.inkSoft),
+                      ),
+                    ],
+                  ),
                 ),
               for (var i = 0; i < list.length; i++) ...[
                 // Transaksi dikelompokkan per hari ("Hari Ini", "28 Nov 2026", ...).
@@ -285,12 +358,127 @@ class _AktivitasPageState extends State<AktivitasPage> {
       bottomNavigationBar: const OwnerBottomNav(currentIndex: 4),
     );
   }
+
+  Widget _buildDateButton() {
+    final active = _range != null;
+    return Material(
+      color: active ? KP.cream : Colors.white,
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        onTap: _pickDateRange,
+        borderRadius: BorderRadius.circular(18),
+        child: Container(
+          width: 52,
+          height: 52,
+          decoration: active
+              ? BoxDecoration(
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: KP.orange),
+                )
+              : kCardDecoration(),
+          child: Icon(
+            Icons.calendar_month_rounded,
+            color: active ? KP.orange : KP.brown,
+            size: 24,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildActiveFilterChips() {
+    final chips = <Widget>[];
+    if (_t != 2 && _range != null) {
+      final r = _range!;
+      final sameDay = r.start.year == r.end.year &&
+          r.start.month == r.end.month &&
+          r.start.day == r.end.day;
+      chips.add(RemovableFilterChip(
+        label: sameDay
+            ? akTanggalPendek(r.start)
+            : '${akTanggalPendek(r.start)} - ${akTanggalPendek(r.end)}',
+        onRemove: () => setState(() => _range = null),
+      ));
+    }
+    if (_t == 5 && _filter.cat > 0) {
+      chips.add(RemovableFilterChip(
+        label: kCategories[_filter.cat - 1].label.split(' & ').first,
+        onRemove: () => setState(() => _filter = AkFilter(
+              status: _filter.status,
+              terbaru: _filter.terbaru,
+            )),
+      ));
+    }
+    for (final s in _filter.status) {
+      chips.add(RemovableFilterChip(
+        label: s,
+        onRemove: () => setState(() => _filter = AkFilter(
+              status: Set<String>.from(_filter.status)..remove(s),
+              cat: _filter.cat,
+              terbaru: _filter.terbaru,
+            )),
+      ));
+    }
+    if (!_filter.terbaru) {
+      chips.add(RemovableFilterChip(
+        label: 'Terlama',
+        onRemove: () => setState(() => _filter = AkFilter(
+              status: _filter.status,
+              cat: _filter.cat,
+              terbaru: true,
+            )),
+      ));
+    }
+
+    return SizedBox(
+      height: 34,
+      child: Row(
+        children: [
+          Expanded(
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: chips.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 8),
+              itemBuilder: (_, i) => chips[i],
+            ),
+          ),
+          TextButton(
+            onPressed: () => setState(() {
+              _filter = const AkFilter();
+              _range = null;
+            }),
+            style: TextButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              minimumSize: Size.zero,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            child: Text(
+              'Reset',
+              style: ak(12.5, FontWeight.w600, KP.orange),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
-DateTime? _waktuItem(AkItem it) {
+DateTime? _waktuItem(
+  AkItem it, {
+  List<dynamic> Function(String poCode)? receiptOf,
+}) {
   final r = it.ref;
   if (r is RestockRequest) return r.waktu;
-  if (r is PurchaseOrder) return r.createdAt;
+  if (r is PurchaseOrder) {
+    if (receiptOf != null) {
+      final receipts = receiptOf(r.code);
+      if (receipts.isNotEmpty) {
+        return (receipts.last as dynamic).createdAt as DateTime;
+      }
+    }
+    return r.createdAt;
+  }
+  if (r is OpnameSession) return r.submittedAt ?? r.startDate;
   if (r is TransactionData) return r.createdAt;
   if (r is WasteItem) return r.createdAt;
   return null;
@@ -384,31 +572,58 @@ class _Pending extends StatelessWidget {
         : const <AkItem>[];
     return Container(
       margin: const EdgeInsets.only(bottom: 18),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(color: AppColors.selectedBg, borderRadius: BorderRadius.circular(12)),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.selectedBg,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: KP.orange.withValues(alpha: 0.25)),
+      ),
       child: Column(children: [
         Row(children: [
-          Expanded(child: Text('Menunggu Persetujuan', style: ak(14.5, FontWeight.w700, AppColors.deepBrown))),
+          const Icon(Icons.pending_actions_rounded,
+              size: 18, color: AppColors.deepBrown),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              'Menunggu Persetujuan',
+              style: ak(14.5, FontWeight.w700, AppColors.deepBrown),
+            ),
+          ),
           if (realCount == null || realCount > 3)
             InkWell(
               onTap: () => Navigator.push(
                   context, slideFromRightRoute(RiwayatPersetujuanPage(type: type))),
-              borderRadius: BorderRadius.circular(6),
+              borderRadius: BorderRadius.circular(20),
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                decoration: BoxDecoration(color: AppColors.accent, borderRadius: BorderRadius.circular(6)),
-                child: Text('Lihat semua (${realCount ?? 5}) >', style: ak(11.5, FontWeight.w700, AppColors.deepBrown)),
+                decoration: BoxDecoration(
+                  color: AppColors.barDark,
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text('Lihat semua (${realCount ?? 5})',
+                    style: ak(11.5, FontWeight.w600, Colors.white)),
               ),
             ),
         ]),
-        const SizedBox(height: 10),
+        const SizedBox(height: 12),
         for (var i = 0; i < list.length; i++) ...[
+          if (i > 0) const SizedBox(height: 8),
           InkWell(
             onTap: () => _bukaDetail(context, type, list[i]),
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(14),
             child: Container(
               padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
-              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(10)),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(14),
+                boxShadow: const [
+                  BoxShadow(
+                    color: Color(0x0A000000),
+                    blurRadius: 6,
+                    offset: Offset(0, 2),
+                  ),
+                ],
+              ),
               child: AkApproveRow(
                 type: type,
                 item: list[i],
@@ -429,7 +644,6 @@ class _Pending extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(height: 8),
         ],
       ]),
     );
@@ -444,14 +658,19 @@ class _Card extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final waste = type == 5;
+    final hasRightSub = item.r1 != null || item.r2 != null;
     return InkWell(
       onTap: () => _bukaDetail(context, type, item),
-      borderRadius: BorderRadius.circular(10),
+      borderRadius: BorderRadius.circular(18),
       child: Container(
         padding: const EdgeInsets.all(14),
         decoration: kCardDecoration(),
         child: Column(children: [
-          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(
+            crossAxisAlignment: hasRightSub
+                ? CrossAxisAlignment.start
+                : CrossAxisAlignment.center,
+            children: [
             if (waste) ...[
               if (item.ref is WasteItem &&
                   (item.ref as WasteItem).photoUrl != null &&
@@ -515,8 +734,22 @@ class _Card extends StatelessWidget {
             Container(
               width: double.infinity,
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-              decoration: BoxDecoration(color: AppColors.selectedBg, borderRadius: BorderRadius.circular(6)),
-              child: Text(item.note!, style: ak(11.5, FontWeight.w500, AppColors.warmSubtitle)),
+              decoration: BoxDecoration(
+                color: item.status == AkStatus.ditolak
+                    ? const Color(0xFFFEE2E2)
+                    : AppColors.selectedBg,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Text(
+                item.note!,
+                style: ak(
+                  11.5,
+                  FontWeight.w600,
+                  item.status == AkStatus.ditolak
+                      ? const Color(0xFFC62828)
+                      : AppColors.warmSubtitle,
+                ),
+              ),
             ),
           ],
         ]),
@@ -543,19 +776,29 @@ class AkApproveRow extends StatelessWidget {
     return Row(children: [
       Expanded(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            Flexible(
-              child: Text(item.code,
-                  overflow: TextOverflow.ellipsis,
-                  style: ak(15, FontWeight.w700, AppColors.warmSubtitle)),
-            ),
-            const SizedBox(width: 6),
-            AkBadge(item.status),
-          ]),
-          Text(item.l1, style: ak(13.5, FontWeight.w600, KP.ink)),
-          Text(item.l2, style: ak(12, FontWeight.w400, AppColors.neutralText)),
+          Text(
+            item.code,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: ak(14.5, FontWeight.w700, AppColors.warmSubtitle),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            item.l1,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: ak(13.5, FontWeight.w600, KP.ink),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            item.l2,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: ak(12, FontWeight.w400, KP.inkSoft),
+          ),
         ]),
       ),
+      const SizedBox(width: 10),
       _Circle(Icons.check, AppColors.green, () async {
         final ok = await akSetuju(context,
             prefix: _pre, highlight: _hi, done: 'Berhasil disetujui', kirim: onSetuju);
@@ -598,29 +841,48 @@ class _Circle extends StatelessWidget {
 
 class AkFilter {
   final Set<String> status;
-  final DateTimeRange? range;
   final int cat;
-  const AkFilter({this.status = const {}, this.range, this.cat = 0});
+  final bool terbaru;
+  const AkFilter({
+    this.status = const {},
+    this.cat = 0,
+    this.terbaru = true,
+  });
 
-  bool get kosong => status.isEmpty && range == null && cat == 0;
+  bool get kosong => status.isEmpty && cat == 0 && terbaru;
+
+  int get activeCount =>
+      (status.isNotEmpty ? 1 : 0) +
+      (cat > 0 ? 1 : 0) +
+      (!terbaru ? 1 : 0);
 }
 
 // ============================ SHEET FILTER AKTIVITAS ============================
-Future<AkFilter?> showFilterAktivitas(BuildContext context,
-    {required int type, required AkFilter selected}) {
+Future<AkFilter?> showFilterAktivitas(
+  BuildContext context, {
+  required int type,
+  required AkFilter selected,
+  required List<AkItem> items,
+}) {
   return showModalBottomSheet<AkFilter>(
     context: context,
     isScrollControlled: true,
-    backgroundColor: Colors.white,
-    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-    builder: (_) => _FilterSheet(type: type, selected: selected),
+    backgroundColor: KP.bg,
+    shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+    builder: (_) => _FilterSheet(type: type, selected: selected, items: items),
   );
 }
 
 class _FilterSheet extends StatefulWidget {
   final int type;
   final AkFilter selected;
-  const _FilterSheet({required this.type, required this.selected});
+  final List<AkItem> items;
+  const _FilterSheet({
+    required this.type,
+    required this.selected,
+    required this.items,
+  });
 
   @override
   State<_FilterSheet> createState() => _FilterSheetState();
@@ -628,168 +890,164 @@ class _FilterSheet extends StatefulWidget {
 
 class _FilterSheetState extends State<_FilterSheet> {
   late final Set<String> _sel = {...widget.selected.status};
-  late DateTimeRange? _range = widget.selected.range;
   late int _cat = widget.selected.cat;
+  late bool _terbaru = widget.selected.terbaru;
 
   bool get _waste => widget.type == 5;
-  List<String> get _opts => _waste
-      ? ['Rusak', 'Tumpah', 'Expired']
-      : (widget.type == 3 ? ['Selesai', 'Diproses', 'Dibatalkan'] : ['Selesai', 'Diproses', 'Ditolak']);
+  List<String> get _opts => switch (widget.type) {
+        2 => ['Selesai', 'Ditolak'],
+        3 => ['Selesai', 'Diproses', 'Dibatalkan'],
+        4 => ['Selesai', 'Diterima Sebagian'],
+        5 => ['Rusak', 'Tumpah', 'Expired'],
+        _ => ['Selesai', 'Diproses', 'Ditolak'],
+      };
 
-  Future<void> _pickRange() async {
-    final r = await showCustomDateRangeDialog(
-      context,
-      firstDate: DateTime(2024),
-      lastDate: DateTime.now().add(const Duration(days: 365)),
-      initial: _range,
-    );
-    if (r != null) setState(() => _range = r);
+  bool _matchCat(AkItem e, int catIndex) {
+    if (!_waste || catIndex == 0) return true;
+    final key = kCategories[catIndex - 1].key;
+    return (e.ref as WasteItem).categoryKey == key;
   }
 
-  String _d(DateTime d) => '${d.day}/${d.month}/${d.year}';
+  int _catCount(int catIndex) => widget.items
+      .where((e) =>
+          _matchCat(e, catIndex) &&
+          (_sel.isEmpty || _sel.contains(akLabel(e.status))))
+      .length;
+
+  int _statusCount(String? statusLabel) => widget.items
+      .where((e) =>
+          _matchCat(e, _cat) &&
+          (statusLabel == null || akLabel(e.status) == statusLabel))
+      .length;
+
+  int get _matchCount => widget.items
+      .where((e) =>
+          _matchCat(e, _cat) &&
+          (_sel.isEmpty || _sel.contains(akLabel(e.status))))
+      .length;
+
+  Color? _dotColor(String label) {
+    const sc = PurchaseStatusColors.standard;
+    return switch (label) {
+      'Selesai' => sc.receivedFg,
+      'Diproses' || 'Diterima Sebagian' || 'Tumpah' => sc.waitingFg,
+      'Ditolak' || 'Dibatalkan' || 'Expired' => sc.rejectedFg,
+      'Rusak' => AppColors.sectionText,
+      _ => null,
+    };
+  }
 
   @override
   Widget build(BuildContext context) {
     final cats = ['Semua Kategori', ...kCategories.map((c) => c.label)];
-    return Padding(
-      padding: EdgeInsets.fromLTRB(25, 10, 25, MediaQuery.of(context).padding.bottom + 20),
-      child: SingleChildScrollView(
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Center(
-            child: Container(
-              width: 44, height: 4,
-              decoration: BoxDecoration(color: AppColors.sheetHandle, borderRadius: BorderRadius.circular(2)),
-            ),
-          ),
-          const SizedBox(height: 16),
-          Row(children: [
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(_waste ? 'Filter Waste' : 'Filter Aktivitas', style: ak(20, FontWeight.w700, KP.ink)),
-                Text(_waste ? 'Pilih kategori bahan dan jenis waste' : 'Pilih kategori untuk menyaring aktivitas',
-                    style: ak(12.5, FontWeight.w400, AppColors.neutralText)),
-              ]),
-            ),
-            InkWell(
-              onTap: () => Navigator.pop(context),
-              borderRadius: BorderRadius.circular(12),
-              child: Container(
-                width: 44, height: 44,
-                decoration: BoxDecoration(color: AppColors.buttonBg, borderRadius: BorderRadius.circular(12)),
-                child: const Icon(Icons.close_rounded, color: KP.brown),
-              ),
-            ),
-          ]),
-          if (_waste) ...[
-            const SizedBox(height: 14),
-            for (int i = 0; i < cats.length; i++)
-              InkWell(
-                onTap: () => setState(() => _cat = i),
-                child: Container(
-                  margin: const EdgeInsets.only(bottom: 6),
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-                  decoration: BoxDecoration(
-                    color: i == _cat ? AppColors.selectedBg : AppColors.sheetBg,
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Row(children: [
-                    Icon(i == _cat ? Icons.radio_button_checked : Icons.radio_button_unchecked,
-                        size: 20, color: i == _cat ? KP.orange : AppColors.sheetRadioOff),
-                    const SizedBox(width: 10),
-                    Text(cats[i], style: ak(14, FontWeight.w500, KP.ink)),
-                  ]),
-                ),
-              ),
-          ],
-          const SizedBox(height: 14),
-          Text('Waktu', style: ak(14, FontWeight.w700, KP.brown)),
-          const SizedBox(height: 8),
-          InkWell(
-            onTap: _pickRange,
-            borderRadius: BorderRadius.circular(10),
-            child: Container(
-              height: 52,
-              padding: const EdgeInsets.symmetric(horizontal: 14),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: KP.brown),
-              ),
-              child: Row(children: [
-                Container(
-                  width: 20, height: 20,
-                  decoration: BoxDecoration(
-                      border: Border.all(color: KP.brown, width: 1.8),
-                      borderRadius: BorderRadius.circular(4)),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(_range == null ? 'Pilih Tanggal' : '${_d(_range!.start)} - ${_d(_range!.end)}',
-                      style: ak(14, FontWeight.w400, KP.brown)),
-                ),
-                const Icon(Icons.keyboard_arrow_down_rounded, color: KP.brown),
-              ]),
-            ),
-          ),
-          const SizedBox(height: 16),
-          Text(_waste ? 'Keterangan Waste' : 'Status', style: ak(14, FontWeight.w700, KP.brown)),
-          const SizedBox(height: 8),
-          Wrap(spacing: 8, runSpacing: 8, children: [
-            for (final o in _opts)
-              GestureDetector(
-                onTap: () => setState(() => _sel.contains(o) ? _sel.remove(o) : _sel.add(o)),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-                  decoration: BoxDecoration(
-                    color: _sel.contains(o) ? KP.orange : AppColors.filterRowBg,
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Text(o,
-                      style: ak(12.5, FontWeight.w600, _sel.contains(o) ? Colors.white : KP.brown)),
-                ),
-              ),
-          ]),
-          const SizedBox(height: 22),
-          Row(children: [
-            Expanded(
-              child: SizedBox(
-                height: 52,
-                child: ElevatedButton.icon(
-                  onPressed: () => setState(() {
-                    _sel.clear();
-                    _range = null;
-                    _cat = 0;
-                  }),
-                  icon: const Icon(Icons.refresh, size: 18, color: KP.brown),
-                  label: Text('Reset', style: ak(15, FontWeight.w700, KP.brown)),
-                  style: ElevatedButton.styleFrom(
-                    elevation: 0,
-                    backgroundColor: AppColors.buttonBg,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              flex: 2,
-              child: SizedBox(
-                height: 52,
-                child: ElevatedButton.icon(
-                  onPressed: () => Navigator.pop(
-                      context, AkFilter(status: {..._sel}, range: _range, cat: _cat)),
-                  icon: const Icon(Icons.check, size: 18, color: Colors.white),
-                  label: Text('Terapkan Filter', style: ak(15, FontWeight.w700, Colors.white)),
-                  style: ElevatedButton.styleFrom(
-                    elevation: 2,
-                    backgroundColor: KP.orange,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                  ),
-                ),
-              ),
-            ),
-          ]),
-        ]),
+    final canReset = _sel.isNotEmpty || _cat != 0 || !_terbaru;
+
+    return FilterSheetFrame(
+      title: _waste ? 'Filter Waste' : 'Filter ${_types[widget.type]}',
+      subtitle: 'Saring aktivitas berdasarkan status dan urutan',
+      canReset: canReset,
+      matchCount: _matchCount,
+      itemUnitLabel: 'aktivitas',
+      onReset: () => setState(() {
+        _sel.clear();
+        _cat = 0;
+        _terbaru = true;
+      }),
+      onApply: () => Navigator.pop(
+        context,
+        AkFilter(status: _sel, cat: _cat, terbaru: _terbaru),
       ),
+      children: [
+        if (_waste) ...[
+          const FilterSectionLabel('Kategori Bahan'),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (int i = 0; i < cats.length; i++)
+                  FilterChipX(
+                    label: i == 0 ? 'Semua' : cats[i].split(' & ').first,
+                    count: _catCount(i),
+                    selected: _cat == i,
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      setState(() => _cat = i);
+                    },
+                  ),
+              ],
+            ),
+          ),
+        ],
+        FilterSectionLabel(_waste ? 'Keterangan Waste' : 'Status'),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              FilterChipX(
+                label: 'Semua',
+                count: _statusCount(null),
+                selected: _sel.isEmpty,
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  setState(() => _sel.clear());
+                },
+              ),
+              for (final o in _opts)
+                FilterChipX(
+                  label: o,
+                  count: _statusCount(o),
+                  dotColor: _dotColor(o),
+                  selected: _sel.contains(o),
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    setState(() {
+                      if (_waste) {
+                        final wasSelected = _sel.contains(o);
+                        _sel.clear();
+                        if (!wasSelected) _sel.add(o);
+                      } else {
+                        _sel.contains(o) ? _sel.remove(o) : _sel.add(o);
+                      }
+                    });
+                  },
+                ),
+            ],
+          ),
+        ),
+        const FilterSectionLabel('Urutkan'),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          child: Container(
+            decoration: PurchaseTokens.card(),
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              children: [
+                SortOptionTile(
+                  label: 'Terbaru',
+                  selected: _terbaru,
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    setState(() => _terbaru = true);
+                  },
+                ),
+                const Divider(height: 1, color: KP.line),
+                SortOptionTile(
+                  label: 'Terlama',
+                  selected: !_terbaru,
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    setState(() => _terbaru = false);
+                  },
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

@@ -154,23 +154,13 @@ class OpnameSessionCard extends StatelessWidget {
                     color: bg,
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: Row(
-                    children: [
-                      if (rejected) ...[
-                        Icon(Icons.close_rounded, size: 16, color: fg),
-                        const SizedBox(width: 6),
-                      ],
-                      Expanded(
-                        child: Text(
-                          session.statusNote!,
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: fg,
-                          ),
-                        ),
-                      ),
-                    ],
+                  child: Text(
+                    session.statusNote!,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: fg,
+                    ),
                   ),
                 ),
               ],

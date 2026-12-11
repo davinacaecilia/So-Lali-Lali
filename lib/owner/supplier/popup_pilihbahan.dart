@@ -1,5 +1,17 @@
-import '../../kitchen/kitchen_chrome.dart' show KP, KT, KitchenTopBar, KitchenFilterButton, kCardDecoration;
+import '../../kitchen/kitchen_chrome.dart'
+    show KP, KitchenSearchField, kCardDecoration;
+import '../../kitchen/kitchen_widgets.dart'
+    show
+        FilterButtonWithBadge,
+        FilterChipX,
+        FilterSectionLabel,
+        FilterSheetFrame,
+        RemovableFilterChip,
+        showKSheet;
 import '../../kasir/kasir_theme.dart' show ks;
+import '../../purchasing/purchase/pilih_bahan.dart' show StokLevel;
+import '../../purchasing/purchase/purchase_widgets.dart'
+    show PurchaseSheetHeader, PurchaseStatusColors;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -22,6 +34,8 @@ class BahanOption {
   final double unitPrice; // kompatibilitas: tidak dipakai lagi
   final IconData icon;
   final String? photoUrl;
+  final double? stock;
+  final StokLevel? level;
 
   const BahanOption({
     this.id = '',
@@ -32,7 +46,16 @@ class BahanOption {
     this.unitPrice = 0,
     this.icon = Icons.inventory_2_outlined,
     this.photoUrl,
+    this.stock,
+    this.level,
   }) : displayUnit = displayUnit ?? unit;
+
+  String? get stockText {
+    final s = stock;
+    if (s == null) return null;
+    final val = s % 1 == 0 ? s.toInt().toString() : s.toString();
+    return '$val $displayUnit';
+  }
 
   factory BahanOption.fromIngredient(Ingredient i) => BahanOption(
     id: i.id,
@@ -42,6 +65,10 @@ class BahanOption {
     displayUnit: i.unit.label,
     icon: _bahanIconFor(i.categoryKey),
     photoUrl: i.photoUrl,
+    stock: i.totalStock / i.unit.factor,
+    level: i.totalStock <= 0
+        ? StokLevel.habis
+        : (i.totalStock <= i.minStock ? StokLevel.menipis : StokLevel.aman),
   );
 }
 
@@ -144,7 +171,7 @@ Future<PickedBahan?> showPilihBahanSheet(
     isScrollControlled: true,
     backgroundColor: KP.bg,
     shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
     ),
     builder: (_) => PilihBahanSheet(
       options: options,
@@ -189,33 +216,25 @@ class _PilihBahanSheetState extends State<PilihBahanSheet> {
   static const _textDark = Color(0xFF2B2A28);
   static const _brown = Color(0xFF8B3B08);
   static const _beige = Color(0xFFF3E8D6);
-  static const _softPeach = Color(0xFFFFF0E5);
   static const _cardBg = Color(0xFFFFF8F0);
   static const _divider = Color(0xFFEFE3D0);
   static const _grey = Color(0xFF6B6B6B);
   static const _orange = Color(0xFFE59E2C);
-  static const _slate = Color(0xFF4A5F86); // chip aktif & footer
-  static const _chipBg = Color(0xFFFFEBDD);
   static const _red = Color(0xFFD32F2F);
 
-  final _search = TextEditingController();
   final _qty = TextEditingController();
   final _harga = TextEditingController();
   String _query = '';
-  String _category = 'Semua';
+  Set<String> _kategori = const {};
+  Set<StokLevel> _status = const {};
   bool _utama = false;
   BahanOption? _selected; // null = langkah 1, terisi = langkah 2
 
   bool get _isSupplier => widget.mode == PilihBahanMode.supplier;
-
-  List<String> get _categories => [
-    'Semua',
-    ...widget.options.map((o) => o.category).toSet(),
-  ];
+  int get _filterCount => _kategori.length + _status.length;
 
   @override
   void dispose() {
-    _search.dispose();
     _qty.dispose();
     _harga.dispose();
     super.dispose();
@@ -263,11 +282,18 @@ class _PilihBahanSheetState extends State<PilihBahanSheet> {
     final content = Column(
       mainAxisSize: step2 ? MainAxisSize.min : MainAxisSize.max,
       children: [
-        _buildTop(),
-        if (step2)
-          (_isSupplier ? _buildStep2Supplier() : _buildStep2Resep())
-        else
+        if (step2) ...[
+          _buildTop(),
+          (_isSupplier ? _buildStep2Supplier() : _buildStep2Resep()),
+        ] else ...[
+          PurchaseSheetHeader(
+            title: 'Pilih bahan',
+            subtitle: _isSupplier
+                ? 'Tambahkan bahan yang disuplai oleh supplier ini'
+                : 'Pilih bahan untuk komposisi resep',
+          ),
           Expanded(child: _buildStep1()),
+        ],
       ],
     );
 
@@ -278,9 +304,9 @@ class _PilihBahanSheetState extends State<PilihBahanSheet> {
       child: step2
           ? content
           : SizedBox(
-        height: MediaQuery.of(context).size.height * 0.85,
-        child: content,
-      ),
+              height: MediaQuery.of(context).size.height * 0.82,
+              child: content,
+            ),
     );
   }
 
@@ -329,96 +355,114 @@ class _PilihBahanSheetState extends State<PilihBahanSheet> {
   }
 
   // ====================== LANGKAH 1: daftar bahan ======================
+  Future<void> _openFilter() async {
+    final res = await showKSheet<({Set<String> kategori, Set<StokLevel> status})>(
+      context,
+      (_) => _FilterPilihBahanSheet(
+        allItems: widget.options,
+        initialKategori: _kategori,
+        initialStatus: _status,
+      ),
+    );
+    if (res != null && mounted) {
+      setState(() {
+        _kategori = res.kategori;
+        _status = res.status;
+      });
+    }
+  }
+
+  static String _statusLabel(StokLevel l) => switch (l) {
+        StokLevel.habis => 'Habis',
+        StokLevel.menipis => 'Menipis',
+        StokLevel.aman => 'Aman',
+      };
+
   Widget _buildStep1() {
+    final q = _query.trim().toLowerCase();
     final list = widget.options.where((o) {
-      final cocokNama = o.name.toLowerCase().contains(_query.toLowerCase());
-      final cocokKategori = _category == 'Semua' || o.category == _category;
-      return cocokNama && cocokKategori;
+      if (_kategori.isNotEmpty && !_kategori.contains(o.category)) return false;
+      if (_status.isNotEmpty && (o.level == null || !_status.contains(o.level))) {
+        return false;
+      }
+      if (q.isNotEmpty && !o.name.toLowerCase().contains(q)) return false;
+      return true;
     }).toList();
 
-    return Column(
-      children: [
-        // ===== Pencarian =====
-        Padding(
-          padding: const EdgeInsets.fromLTRB(24, 14, 24, 14),
-          child: TextField(
-            controller: _search,
-            onChanged: (v) => setState(() => _query = v),
-            style: ks(15.5, c: _textDark),
-            decoration: InputDecoration(
-              hintText: 'Cari nama bahan',
-              hintStyle: ks(15.5, c: Color(0xFF9A8F80)),
-              prefixIcon: const Icon(Icons.search, color: _brown),
-              filled: true,
-              fillColor: Colors.white,
-              isDense: true,
-              contentPadding: const EdgeInsets.symmetric(vertical: 13),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(8),
-                borderSide: const BorderSide(color: Color(0xFFF4DCC8)),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(8),
-                borderSide: const BorderSide(color: _brown),
-              ),
-            ),
-          ),
-        ),
+    // Urutkan yang stoknya kritis di atas jika ada data level.
+    list.sort((a, b) {
+      final la = a.level?.index ?? 99;
+      final lb = b.level?.index ?? 99;
+      if (la != lb) return la.compareTo(lb);
+      return a.name.toLowerCase().compareTo(b.name.toLowerCase());
+    });
 
-        // ===== Chip kategori =====
-        SizedBox(
-          height: 44,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            itemCount: _categories.length,
-            separatorBuilder: (_, __) => const SizedBox(width: 8),
-            itemBuilder: (_, i) {
-              final c = _categories[i];
-              final aktif = c == _category;
-              return GestureDetector(
-                onTap: () => setState(() => _category = c),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: aktif ? AppColors.filterSelectedBg : Colors.white,
-                    border: Border.all(
-                        color: aktif ? AppColors.orange : AppColors.cardBorder,
-                        width: aktif ? 1.4 : 1),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Text(
-                    c,
-                    style: ks(14.5, w: FontWeight.w600, c: aktif ? AppColors.warningStatusText : _brown),
+    return SafeArea(
+      top: false,
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 10),
+            child: Row(
+              children: [
+                Expanded(
+                  child: KitchenSearchField(
+                    hint: 'Cari nama bahan',
+                    onChanged: (v) => setState(() => _query = v),
                   ),
                 ),
-              );
-            },
-          ),
-        ),
-        const SizedBox(height: 14),
-
-        // ===== Daftar =====
-        Expanded(
-          child: list.isEmpty
-              ? const Center(
-            child: Text(
-              'Bahan tidak ditemukan',
-              style: TextStyle(color: _grey),
+                const SizedBox(width: 10),
+                FilterButtonWithBadge(
+                  activeCount: _filterCount,
+                  onTap: _openFilter,
+                ),
+              ],
             ),
-          )
-              : ListView.separated(
-            padding: const EdgeInsets.symmetric(horizontal: 24),
-            itemCount: list.length,
-            separatorBuilder: (_, __) =>
-            const Divider(height: 1, color: _divider),
-            itemBuilder: (_, i) => _buildItem(list[i]),
           ),
-        ),
-
-        SizedBox(height: MediaQuery.of(context).padding.bottom + 8),
-      ],
+          if (_filterCount > 0)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final k in _kategori)
+                      RemovableFilterChip(
+                        label: k.split(' & ').first,
+                        onRemove: () => setState(() {
+                          _kategori = Set<String>.from(_kategori)..remove(k);
+                        }),
+                      ),
+                    for (final s in _status)
+                      RemovableFilterChip(
+                        label: _statusLabel(s),
+                        onRemove: () => setState(() {
+                          _status = Set<StokLevel>.from(_status)..remove(s);
+                        }),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          Expanded(
+            child: list.isEmpty
+                ? Center(
+                    child: Text(
+                      'Bahan tidak ditemukan',
+                      style: ks(13, c: KP.inkSoft),
+                    ),
+                  )
+                : ListView.separated(
+                    padding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
+                    itemCount: list.length,
+                    separatorBuilder: (_, __) => const SizedBox(height: 10),
+                    itemBuilder: (_, i) => _buildItem(list[i]),
+                  ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -432,50 +476,64 @@ class _PilihBahanSheetState extends State<PilihBahanSheet> {
         ? '${o.category} · ${o.displayUnit}'
         : '${o.category} · takaran dalam ${o.unit}';
 
-    return InkWell(
-      onTap: used ? null : () => _select(o),
-      child: Opacity(
-        opacity: used ? 0.55 : 1,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 10),
-          child: Row(
-            children: [
-              _iconBox(o),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      o.name,
-                      style: ks(17, w: FontWeight.w700, c: _textDark),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      subtitle,
-                      style: ks(14.5, c: _brown),
-                    ),
-                  ],
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: used ? null : () => _select(o),
+        borderRadius: BorderRadius.circular(18),
+        child: Opacity(
+          opacity: used ? 0.55 : 1,
+          child: Container(
+            padding: const EdgeInsets.all(12),
+            decoration: kCardDecoration(),
+            child: Row(
+              children: [
+                _iconBox(o, size: 48),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        o.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: ks(14.5, w: FontWeight.w700, c: _textDark),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        subtitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: ks(12, c: KP.inkSoft),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              if (used)
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 5,
-                  ),
-                  decoration: BoxDecoration(
-                    color: _beige,
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Text(
-                    widget.usedLabel,
-                    style: ks(12.5, c: _brown),
-                  ),
-                )
-              else
-                const Icon(Icons.chevron_right, size: 22, color: _brown),
-            ],
+                const SizedBox(width: 8),
+                if (used)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: _beige,
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Text(
+                      widget.usedLabel,
+                      style: ks(11.5, w: FontWeight.w600, c: _brown),
+                    ),
+                  )
+                else ...[
+                  if (o.level != null && o.stockText != null)
+                    _StokLevelBadge(level: o.level!, text: o.stockText!),
+                  const SizedBox(width: 4),
+                  const Icon(Icons.chevron_right, size: 20, color: KP.inkSoft),
+                ],
+              ],
+            ),
           ),
         ),
       ),
@@ -880,6 +938,199 @@ class _HargaFormatter extends TextInputFormatter {
     return TextEditingValue(
       text: text,
       selection: TextSelection.collapsed(offset: text.length),
+    );
+  }
+}
+
+class _StokLevelBadge extends StatelessWidget {
+  final StokLevel level;
+  final String text;
+  const _StokLevelBadge({required this.level, required this.text});
+
+  @override
+  Widget build(BuildContext context) {
+    const sc = PurchaseStatusColors.standard;
+    final (Color bg, Color fg, IconData icon, String label) = switch (level) {
+      StokLevel.habis => (sc.rejectedBg, sc.rejectedFg, Icons.cancel_outlined, 'Habis'),
+      StokLevel.menipis => (sc.waitingBg, sc.waitingFg, Icons.warning_amber_rounded, 'Menipis · $text'),
+      StokLevel.aman => (sc.receivedBg, sc.receivedFg, Icons.check_circle_outline, text),
+    };
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 11, color: fg),
+          const SizedBox(width: 3),
+          Text(
+            label,
+            style: ks(10.5, w: FontWeight.w600, c: fg),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _FilterPilihBahanSheet extends StatefulWidget {
+  final List<BahanOption> allItems;
+  final Set<String> initialKategori;
+  final Set<StokLevel> initialStatus;
+
+  const _FilterPilihBahanSheet({
+    required this.allItems,
+    required this.initialKategori,
+    required this.initialStatus,
+  });
+
+  @override
+  State<_FilterPilihBahanSheet> createState() => _FilterPilihBahanSheetState();
+}
+
+class _FilterPilihBahanSheetState extends State<_FilterPilihBahanSheet> {
+  late final Set<String> _kategori = Set<String>.from(widget.initialKategori);
+  late final Set<StokLevel> _status = Set<StokLevel>.from(widget.initialStatus);
+
+  bool get _hasStockInfo => widget.allItems.any((b) => b.level != null);
+
+  List<String> get _kategoriList =>
+      ({for (final b in widget.allItems) b.category}).toList()..sort();
+
+  int _catCount(String? k) => widget.allItems.where((b) {
+        if (_status.isNotEmpty && !_status.contains(b.level)) return false;
+        if (k != null && b.category != k) return false;
+        return true;
+      }).length;
+
+  int _statusCount(StokLevel? s) => widget.allItems.where((b) {
+        if (_kategori.isNotEmpty && !_kategori.contains(b.category)) return false;
+        if (s != null && b.level != s) return false;
+        return true;
+      }).length;
+
+  int get _matchCount => widget.allItems.where((b) {
+        if (_kategori.isNotEmpty && !_kategori.contains(b.category)) return false;
+        if (_status.isNotEmpty && !_status.contains(b.level)) return false;
+        return true;
+      }).length;
+
+  @override
+  Widget build(BuildContext context) {
+    const sc = PurchaseStatusColors.standard;
+    return FilterSheetFrame(
+      title: 'Filter Bahan',
+      subtitle: 'Saring bahan berdasarkan kategori dan status stok',
+      canReset: _kategori.isNotEmpty || _status.isNotEmpty,
+      matchCount: _matchCount,
+      itemUnitLabel: 'bahan',
+      onReset: () => setState(() {
+        _kategori.clear();
+        _status.clear();
+      }),
+      onApply: () => Navigator.pop(
+        context,
+        (kategori: _kategori, status: _status),
+      ),
+      children: [
+        const FilterSectionLabel('Kategori'),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              FilterChipX(
+                label: 'Semua Kategori',
+                count: _catCount(null),
+                selected: _kategori.isEmpty,
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  setState(() => _kategori.clear());
+                },
+              ),
+              for (final k in _kategoriList)
+                FilterChipX(
+                  label: k.split(' & ').first,
+                  count: _catCount(k),
+                  selected: _kategori.contains(k),
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    setState(() {
+                      if (!_kategori.add(k)) _kategori.remove(k);
+                    });
+                  },
+                ),
+            ],
+          ),
+        ),
+        if (_hasStockInfo) ...[
+          const FilterSectionLabel('Status stok'),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                FilterChipX(
+                  label: 'Semua',
+                  count: _statusCount(null),
+                  selected: _status.isEmpty,
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    setState(() => _status.clear());
+                  },
+                ),
+                FilterChipX(
+                  label: 'Habis',
+                  count: _statusCount(StokLevel.habis),
+                  dotColor: sc.rejectedFg,
+                  selected: _status.contains(StokLevel.habis),
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    setState(() {
+                      if (!_status.add(StokLevel.habis)) {
+                        _status.remove(StokLevel.habis);
+                      }
+                    });
+                  },
+                ),
+                FilterChipX(
+                  label: 'Menipis',
+                  count: _statusCount(StokLevel.menipis),
+                  dotColor: sc.waitingFg,
+                  selected: _status.contains(StokLevel.menipis),
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    setState(() {
+                      if (!_status.add(StokLevel.menipis)) {
+                        _status.remove(StokLevel.menipis);
+                      }
+                    });
+                  },
+                ),
+                FilterChipX(
+                  label: 'Aman',
+                  count: _statusCount(StokLevel.aman),
+                  dotColor: sc.receivedFg,
+                  selected: _status.contains(StokLevel.aman),
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    setState(() {
+                      if (!_status.add(StokLevel.aman)) {
+                        _status.remove(StokLevel.aman);
+                      }
+                    });
+                  },
+                ),
+              ],
+            ),
+          ),
+        ],
+      ],
     );
   }
 }

@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
-import '../constants/ingredient_options.dart' show unitByKey;
+import '../constants/ingredient_options.dart' show cloudinaryResize, unitByKey;
 import '../models/ingredient.dart' show Ingredient;
 import '../models/waste_data.dart' show WasteItem;
 import '../services/ingredient_service.dart';
@@ -13,7 +13,7 @@ import '../services/waste_service.dart';
 import 'aktivitas/aktivitas_common.dart' show akWaktu, akTanggalPendek;
 
 import '../kasir/kasir_theme.dart' show ks;
-import '../kitchen/kitchen_chrome.dart' show KP, KT, KitchenTopBar, kCardDecoration;
+import '../kitchen/kitchen_chrome.dart' show KP, KitchenTopBar;
 import '../kitchen/kitchen_model.dart' show KitchenStore, RestockStatus;
 import '../models/opname_data.dart' show OpnameSession, OpnameStatus;
 import '../models/purchase_order.dart' show PoStatus;
@@ -38,8 +38,9 @@ class _Gerak {
   final String ingredientId;
   final int base; // jumlah satuan dasar (positif)
   final String unitKey;
+  final String? photoUrl;
   const _Gerak(this.nama, this.sumber, this.qty, this.at, this.masuk,
-      this.ingredientId, this.base, this.unitKey);
+      this.ingredientId, this.base, this.unitKey, this.photoUrl);
 
   String get waktu => akWaktu(at);
 }
@@ -78,6 +79,7 @@ List<_Gerak> _susunGerakan({
           l.ingredientId,
           base,
           i?.unitKey ?? 'pcs',
+          i?.photoUrl,
         ));
       }
     }
@@ -94,6 +96,7 @@ List<_Gerak> _susunGerakan({
       w.ingredientId,
       w.quantity,
       w.unitKey,
+      ing[w.ingredientId]?.photoUrl,
     ));
   }
 
@@ -112,6 +115,7 @@ List<_Gerak> _susunGerakan({
         it.ingredientId,
         it.diff.abs(),
         it.unitKey,
+        ing[it.ingredientId]?.photoUrl,
       ));
     }
   }
@@ -127,7 +131,7 @@ List<_Gerak> _susunGerakan({
       if (base <= 0) continue;
       final unitKey = ing[id]?.unitKey ?? 'pcs';
       out.add(_Gerak((e['name'] ?? '') as String, 'Transaksi · ${data['code'] ?? ''}',
-          _fmtQty(base, unitKey, sign: '-'), at, false, id, base, unitKey));
+          _fmtQty(base, unitKey, sign: '-'), at, false, id, base, unitKey, ing[id]?.photoUrl));
     }
   }
 
@@ -153,6 +157,7 @@ class DashboardOwnerPage extends StatefulWidget {
 class _DashboardOwnerPageState extends State<DashboardOwnerPage> {
   int _navIndex = 0;
   int _filterGerak = 0; // 0 Semua, 1 Masuk, 2 Keluar
+  final GlobalKey _weeklyInfoKey = GlobalKey();
   final List<StreamSubscription> _subs = [];
   Map<String, Ingredient> _ing = {};
   List<WasteItem> _waste = const [];
@@ -221,6 +226,84 @@ class _DashboardOwnerPageState extends State<DashboardOwnerPage> {
     ];
   }
 
+  void _showWeeklyPopover() {
+    final box = _weeklyInfoKey.currentContext?.findRenderObject() as RenderBox?;
+    if (box == null) return;
+    final pos = box.localToGlobal(Offset.zero);
+    final size = box.size;
+    final screenW = MediaQuery.sizeOf(context).width;
+    const popW = 280.0;
+    final left = (pos.dx - 16).clamp(16.0, screenW - popW - 16.0);
+    final top = pos.dy + size.height + 6;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+
+    showGeneralDialog<void>(
+      context: context,
+      barrierDismissible: true,
+      barrierLabel: 'Tutup info',
+      barrierColor: Colors.transparent,
+      transitionDuration: reduceMotion
+          ? Duration.zero
+          : const Duration(milliseconds: 160),
+      pageBuilder: (ctx, _, __) => Stack(
+        children: [
+          Positioned(
+            left: left,
+            top: top,
+            width: popW,
+            child: Material(
+              color: Colors.transparent,
+              child: Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: KP.line),
+                  boxShadow: const [
+                    BoxShadow(
+                      color: Color(0x1F000000),
+                      blurRadius: 16,
+                      offset: Offset(0, 6),
+                    ),
+                  ],
+                ),
+                child: Text.rich(
+                  TextSpan(
+                    style: ks(12.5, w: FontWeight.w400, c: KP.inkSoft, h: 1.5),
+                    children: [
+                      const TextSpan(
+                        text:
+                            'Jumlah kali aktivitas pergerakan stok per hari:\n• ',
+                      ),
+                      TextSpan(
+                        text: 'Masuk',
+                        style: ks(12.5, w: FontWeight.w700, c: KP.brown, h: 1.5),
+                      ),
+                      const TextSpan(
+                        text: ': penerimaan PO & selisih lebih Opname.\n• ',
+                      ),
+                      TextSpan(
+                        text: 'Keluar',
+                        style: ks(12.5, w: FontWeight.w700, c: KP.brown, h: 1.5),
+                      ),
+                      const TextSpan(
+                        text: ': Transaksi Kasir, Waste & selisih kurang Opname.',
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+      transitionBuilder: (_, anim, __, child) => FadeTransition(
+        opacity: anim,
+        child: child,
+      ),
+    );
+  }
+
   void _lihatAktivitas() => Navigator.pushReplacement(
         context,
         PageRouteBuilder(
@@ -257,7 +340,7 @@ class _DashboardOwnerPageState extends State<DashboardOwnerPage> {
                 final week = _mingguIni(all);
                 return SingleChildScrollView(
                   padding: EdgeInsets.fromLTRB(
-                      20, 20, 20, 24 + OwnerBottomNav.clearance(context)),
+                      16, 20, 16, 36 + OwnerBottomNav.clearance(context)),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -267,13 +350,17 @@ class _DashboardOwnerPageState extends State<DashboardOwnerPage> {
                         opname: nOp,
                         onTap: _lihatAktivitas,
                       ),
-                      const SizedBox(height: 28),
-                      const _SectionTitle('Ringkasan Mingguan'),
+                      const SizedBox(height: 24),
+                      _SectionTitle(
+                        'Ringkasan Mingguan',
+                        infoKey: _weeklyInfoKey,
+                        onInfo: _showWeeklyPopover,
+                      ),
                       const SizedBox(height: 12),
                       _WeeklyChart(data: _hitungHarian(week)),
                       const SizedBox(height: 16),
                       _TopUsedCard(rows: _topTerpakai(week)),
-                      const SizedBox(height: 28),
+                      const SizedBox(height: 24),
                       _SectionTitle(
                         'Rincian Pergerakan',
                         action: 'Lihat Semua',
@@ -306,28 +393,75 @@ class _DashboardOwnerPageState extends State<DashboardOwnerPage> {
 }
 
 // ============================ KOMPONEN ============================
+BoxDecoration _dashCardDeco() => BoxDecoration(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(16),
+      border: Border.all(color: KP.line),
+      boxShadow: const [
+        BoxShadow(
+          color: Color(0x0A000000),
+          blurRadius: 8,
+          offset: Offset(0, 2),
+        ),
+      ],
+    );
+
 class _SectionTitle extends StatelessWidget {
   final String text;
   final String? action;
   final VoidCallback? onAction;
-  const _SectionTitle(this.text, {this.action, this.onAction});
+  final VoidCallback? onInfo;
+  final GlobalKey? infoKey;
+  const _SectionTitle(
+    this.text, {
+    this.action,
+    this.onAction,
+    this.onInfo,
+    this.infoKey,
+  });
 
   @override
   Widget build(BuildContext context) {
     return Row(
       children: [
         Container(
-          width: 5,
+          width: 4,
           height: 20,
-          decoration: BoxDecoration(color: KP.orange, borderRadius: BorderRadius.circular(3)),
+          decoration: BoxDecoration(
+            color: KP.orange,
+            borderRadius: BorderRadius.circular(2),
+          ),
         ),
-        const SizedBox(width: 10),
-        Expanded(child: Text(text, style: ks(KT.section, w: FontWeight.w800, c: KP.navy))),
+        const SizedBox(width: 8),
+        Text(
+          text,
+          style: ks(16, w: FontWeight.w600, c: KP.ink),
+        ),
+        if (onInfo != null) ...[
+          const SizedBox(width: 6),
+          GestureDetector(
+            key: infoKey,
+            onTap: onInfo,
+            behavior: HitTestBehavior.opaque,
+            child: const Padding(
+              padding: EdgeInsets.all(2),
+              child: Icon(
+                Icons.info_outline_rounded,
+                size: 18,
+                color: KP.inkSoft,
+              ),
+            ),
+          ),
+        ],
+        const Spacer(),
         if (action != null)
           GestureDetector(
             onTap: onAction,
             behavior: HitTestBehavior.opaque,
-            child: Text(action!, style: ks(KT.secondary, w: FontWeight.w700, c: KP.orange)),
+            child: Text(
+              action!,
+              style: ks(13.5, w: FontWeight.w600, c: KP.brown),
+            ),
           ),
       ],
     );
@@ -344,69 +478,115 @@ class _ApprovalCard extends StatelessWidget {
     required this.onTap,
   });
 
-  Widget _chip(String t) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(8)),
-        child: Text(t, style: ks(KT.caption, w: FontWeight.w700, c: AppColors.brown)),
-      );
+  Widget _chip(int count, String label) {
+    final active = count > 0;
+    return Expanded(
+      child: Container(
+        height: 36,
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: active ? const Color(0xFFFEF3C7) : KP.bg,
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(
+            color: active ? KP.orange.withValues(alpha: 0.45) : KP.line,
+          ),
+        ),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            '$count $label',
+            maxLines: 1,
+            style: ks(
+              12.5,
+              w: active ? FontWeight.w600 : FontWeight.w400,
+              c: active ? KP.brown : KP.inkSoft,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final total = request + po + opname;
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: AppColors.brown,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.brown.withValues(alpha: 0.30),
-            blurRadius: 14,
-            offset: const Offset(0, 5),
-          ),
-        ],
-      ),
+      padding: const EdgeInsets.all(16),
+      decoration: _dashCardDeco(),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              const Icon(Icons.inventory_2_rounded, color: Colors.white, size: 76),
-              const SizedBox(width: 16),
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: KP.cream,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Icon(
+                  Icons.inventory_2_outlined,
+                  color: KP.brown,
+                  size: 22,
+                ),
+              ),
+              const SizedBox(width: 12),
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.baseline,
+                  textBaseline: TextBaseline.alphabetic,
                   children: [
-                    Text.rich(TextSpan(children: [
-                      TextSpan(text: '$total ', style: ks(46, w: FontWeight.w800, c: Colors.white, h: 1.1)),
-                      TextSpan(
-                          text: 'menunggu persetujuan',
-                          style: ks(KT.secondary, w: FontWeight.w700, c: Colors.white)),
-                    ])),
-                    const SizedBox(height: 10),
-                    Wrap(spacing: 8, runSpacing: 6, children: [
-                      _chip('$request Request'),
-                      _chip('$po PO'),
-                      _chip('$opname Opname'),
-                    ]),
+                    Text(
+                      '$total',
+                      style: ks(32, w: FontWeight.w600, c: KP.ink, h: 1.05)
+                          .copyWith(fontFeatures: const [
+                        FontFeature.tabularFigures(),
+                      ]),
+                    ),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        'menunggu persetujuan',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: ks(14, w: FontWeight.w500, c: KP.inkSoft),
+                      ),
+                    ),
                   ],
                 ),
               ),
             ],
           ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              _chip(request, 'Request'),
+              const SizedBox(width: 8),
+              _chip(po, 'PO'),
+              const SizedBox(width: 8),
+              _chip(opname, 'Opname'),
+            ],
+          ),
           const SizedBox(height: 16),
-          GestureDetector(
-            onTap: onTap,
-            child: Container(
-              width: double.infinity,
-              height: 46,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: KP.orange,
-                borderRadius: BorderRadius.circular(12),
+          Material(
+            color: AppColors.brown,
+            borderRadius: BorderRadius.circular(12),
+            child: InkWell(
+              onTap: onTap,
+              borderRadius: BorderRadius.circular(12),
+              child: Container(
+                width: double.infinity,
+                height: 44,
+                alignment: Alignment.center,
+                child: Text(
+                  'Lihat Aktivitas',
+                  style: ks(14, w: FontWeight.w600, c: Colors.white),
+                ),
               ),
-              child: Text('Lihat Aktivitas',
-                  style: ks(KT.secondary, w: FontWeight.w700, c: Colors.white)),
             ),
           ),
         ],
@@ -415,79 +595,205 @@ class _ApprovalCard extends StatelessWidget {
   }
 }
 
-class _WeeklyChart extends StatelessWidget {
+class _WeeklyChart extends StatefulWidget {
   final List<(int, int)> data; // (masuk, keluar) Senin..Minggu
   const _WeeklyChart({required this.data});
 
+  @override
+  State<_WeeklyChart> createState() => _WeeklyChartState();
+}
+
+class _WeeklyChartState extends State<_WeeklyChart> {
   static const _hari = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
-  static const double _h = 130;
+  static const double _h = 136;
+  int? _selectedDay;
 
-  Widget _legend(Color c, String t) => Row(children: [
-        Container(
-          width: 14,
-          height: 14,
-          decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(3)),
-        ),
-        const SizedBox(width: 8),
-        Text(t, style: ks(KT.secondary, c: KP.ink)),
-      ]);
+  Widget _legend(Color c, String t) => Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 10,
+            height: 10,
+            decoration: BoxDecoration(
+              color: c,
+              borderRadius: BorderRadius.circular(3),
+            ),
+          ),
+          const SizedBox(width: 6),
+          Text(t, style: ks(12, w: FontWeight.w500, c: KP.inkSoft)),
+        ],
+      );
 
-  int get _max {
+  int get _niceMax {
     var m = 0;
-    for (final d in data) {
+    for (final d in widget.data) {
       if (d.$1 > m) m = d.$1;
       if (d.$2 > m) m = d.$2;
     }
-    return m == 0 ? 1 : m;
+    if (m <= 3) return 3;
+    return ((m + 2) ~/ 3) * 3;
   }
 
-  Widget _bar(Color c, double f) => Container(
-        width: 18,
-        height: _h * f,
-        decoration: BoxDecoration(
-          color: c,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(4)),
-        ),
-      );
+  Widget _bar(Color c, int count, int maxVal, double anim, bool isToday) {
+    final hasValue = count > 0;
+    final rawH = hasValue ? (_h * (count / maxVal) * anim) : 3.0;
+    final barH = hasValue ? rawH.clamp(6.0, _h) : 3.0;
+    return Container(
+      width: 12,
+      height: barH,
+      decoration: BoxDecoration(
+        color: hasValue
+            ? (isToday ? c : c.withValues(alpha: 0.78))
+            : KP.line,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(6)),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
+    final todayIdx = DateTime.now().weekday - 1;
+    final activeIdx = _selectedDay ?? todayIdx;
+    final activeData = widget.data[activeIdx];
+    final maxVal = _niceMax;
+    final yTicks = [maxVal, (maxVal * 2) ~/ 3, maxVal ~/ 3, 0];
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(16, 20, 16, 16),
-      decoration: kCardDecoration(),
+      padding: const EdgeInsets.all(16),
+      decoration: _dashCardDeco(),
       child: Column(
         children: [
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              for (int i = 0; i < _hari.length; i++)
-                Column(children: [
-                  SizedBox(
-                    height: _h,
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        _bar(_kMasukColor, data[i].$1 / _max),
-                        _bar(_kKeluarColor, data[i].$2 / _max),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(_hari[i],
-                      style: i == DateTime.now().weekday - 1
-                          ? ks(KT.caption, w: FontWeight.w800, c: AppColors.brown)
-                          : ks(KT.caption, w: FontWeight.w600, c: KP.inkSoft)),
-                ]),
+              Expanded(
+                child: Text(
+                  '${_hari[activeIdx]}: Masuk ${activeData.$1} · Keluar ${activeData.$2}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: ks(12, w: FontWeight.w500, c: KP.inkSoft),
+                ),
+              ),
+              const SizedBox(width: 8),
+              _legend(_kMasukColor, 'Masuk'),
+              const SizedBox(width: 12),
+              _legend(_kKeluarColor, 'Keluar'),
             ],
           ),
           const SizedBox(height: 16),
-          Row(children: [
-            _legend(_kMasukColor, 'Masuk'),
-            const SizedBox(width: 20),
-            _legend(_kKeluarColor, 'Keluar'),
-          ]),
+          TweenAnimationBuilder<double>(
+            tween: Tween(begin: reduceMotion ? 1.0 : 0.0, end: 1.0),
+            duration: reduceMotion
+                ? Duration.zero
+                : const Duration(milliseconds: 400),
+            curve: Curves.easeOutCubic,
+            builder: (context, anim, _) => Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  width: 24,
+                  height: _h,
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      for (final tick in yTicks)
+                        Text(
+                          '$tick',
+                          style: ks(11, w: FontWeight.w500, c: KP.inkSoft, h: 1.0)
+                              .copyWith(fontFeatures: const [
+                            FontFeature.tabularFigures(),
+                          ]),
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Stack(
+                    children: [
+                      // Garis grid tipis + baseline
+                      Positioned(
+                        left: 0,
+                        right: 0,
+                        top: 0,
+                        height: _h,
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            for (int g = 0; g < 4; g++)
+                              Container(
+                                height: 1,
+                                color: g == 3
+                                    ? KP.line
+                                    : KP.line.withValues(alpha: 0.45),
+                              ),
+                          ],
+                        ),
+                      ),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          for (int i = 0; i < _hari.length; i++)
+                            Expanded(
+                              child: GestureDetector(
+                                behavior: HitTestBehavior.opaque,
+                                onTap: () => setState(() => _selectedDay = i),
+                                child: Column(
+                                  mainAxisAlignment: MainAxisAlignment.end,
+                                  children: [
+                                    SizedBox(
+                                      height: _h,
+                                      child: Row(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.center,
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.end,
+                                        children: [
+                                          _bar(_kMasukColor, widget.data[i].$1,
+                                              maxVal, anim, i == todayIdx),
+                                          const SizedBox(width: 4),
+                                          _bar(_kKeluarColor, widget.data[i].$2,
+                                              maxVal, anim, i == todayIdx),
+                                        ],
+                                      ),
+                                    ),
+                                    const SizedBox(height: 8),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 5, vertical: 2),
+                                      decoration: BoxDecoration(
+                                        color: i == todayIdx
+                                            ? KP.cream
+                                            : Colors.transparent,
+                                        borderRadius: BorderRadius.circular(6),
+                                      ),
+                                      child: Text(
+                                        _hari[i],
+                                        style: ks(
+                                          12,
+                                          w: i == todayIdx
+                                              ? FontWeight.w600
+                                              : FontWeight.w400,
+                                          c: i == todayIdx
+                                              ? KP.brown
+                                              : KP.inkSoft,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            ),
         ],
       ),
     );
@@ -503,54 +809,89 @@ class _TopUsedCard extends StatelessWidget {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(16),
-      decoration: kCardDecoration(),
+      decoration: _dashCardDeco(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Paling Banyak Terpakai Minggu Ini',
-              style: ks(KT.section - 2, w: FontWeight.w800, c: KP.navy)),
-          const SizedBox(height: 14),
+          Text(
+            'Paling Banyak Terpakai Minggu Ini',
+            style: ks(15, w: FontWeight.w600, c: KP.ink),
+          ),
+          const SizedBox(height: 12),
           if (rows.isEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 12),
-              child: Text('Belum ada pemakaian minggu ini', style: ks(KT.secondary, c: KP.inkSoft)),
+              child: Text(
+                'Belum ada pemakaian minggu ini',
+                style: ks(13, w: FontWeight.w400, c: KP.inkSoft),
+              ),
             ),
           for (int i = 0; i < rows.length; i++)
             Padding(
-              padding: const EdgeInsets.symmetric(vertical: 7),
-              child: Row(children: [
-                Container(
-                  width: 26,
-                  height: 26,
-                  alignment: Alignment.center,
-                  decoration: const BoxDecoration(color: KP.cream, shape: BoxShape.circle),
-                  child: Text('${i + 1}', style: ks(KT.caption, w: FontWeight.w800, c: KP.brown)),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  flex: 5,
-                  child: Text(rows[i].nama, style: ks(KT.secondary, w: FontWeight.w600, c: KP.ink)),
-                ),
-                Expanded(
-                  flex: 4,
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(4),
-                    child: LinearProgressIndicator(
-                      value: rows[i].ratio,
-                      minHeight: 6,
-                      backgroundColor: KP.cream,
-                      valueColor: const AlwaysStoppedAnimation(_kMasukColor),
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Row(
+                children: [
+                  Container(
+                    width: 24,
+                    height: 24,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: i == 0 ? KP.cream : Colors.transparent,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      '${i + 1}',
+                      style: ks(
+                        12,
+                        w: i == 0 ? FontWeight.w600 : FontWeight.w500,
+                        c: i == 0 ? KP.brown : KP.inkSoft,
+                      ).copyWith(fontFeatures: const [
+                        FontFeature.tabularFigures(),
+                      ]),
                     ),
                   ),
-                ),
-                const SizedBox(width: 12),
-                SizedBox(
-                  width: 72,
-                  child: Text(rows[i].qty,
+                  const SizedBox(width: 8),
+                  Expanded(
+                    flex: 5,
+                    child: Text(
+                      rows[i].nama,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: ks(13.5, w: FontWeight.w500, c: KP.ink),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    flex: 4,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(4),
+                      child: LinearProgressIndicator(
+                        value: rows[i].ratio,
+                        minHeight: 6,
+                        backgroundColor: KP.cream,
+                        valueColor: AlwaysStoppedAnimation(
+                          i == 0
+                              ? _kMasukColor
+                              : KP.brown.withValues(alpha: 0.40),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  SizedBox(
+                    width: 76,
+                    child: Text(
+                      rows[i].qty,
                       textAlign: TextAlign.right,
-                      style: ks(KT.secondary, w: FontWeight.w800, c: KP.ink)),
-                ),
-              ]),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: ks(13, w: FontWeight.w600, c: KP.ink).copyWith(
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
         ],
       ),
@@ -591,6 +932,49 @@ class _FilterChips extends StatelessWidget {
   }
 }
 
+class _GerakThumb extends StatelessWidget {
+  final String? photoUrl;
+  final double size;
+  final double radius;
+  final Color bg;
+  final Color iconColor;
+  const _GerakThumb(
+    this.photoUrl, {
+    this.size = 44,
+    this.radius = 12,
+    this.bg = KP.cream,
+    this.iconColor = KP.brown,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final fallback = Icon(Icons.bakery_dining_outlined,
+        color: iconColor, size: size * 0.54);
+    final url = photoUrl;
+    return Container(
+      width: size,
+      height: size,
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(radius),
+      ),
+      alignment: Alignment.center,
+      child: (url == null || url.isEmpty)
+          ? fallback
+          : Image.network(
+              cloudinaryResize(url, width: 120, height: 120),
+              width: size,
+              height: size,
+              fit: BoxFit.cover,
+              loadingBuilder: (_, child, progress) =>
+                  progress == null ? child : fallback,
+              errorBuilder: (_, __, ___) => fallback,
+            ),
+    );
+  }
+}
+
 class _GerakRow extends StatelessWidget {
   final _Gerak g;
   const _GerakRow(this.g);
@@ -600,27 +984,32 @@ class _GerakRow extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 12),
       child: Row(children: [
-        Container(
-          width: 44,
-          height: 44,
-          decoration: BoxDecoration(color: KP.cream, borderRadius: BorderRadius.circular(12)),
-          child: const Icon(Icons.bakery_dining_outlined, color: KP.brown, size: 24),
-        ),
+        _GerakThumb(g.photoUrl),
         const SizedBox(width: 12),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(g.nama, style: ks(KT.secondary, w: FontWeight.w700, c: KP.ink)),
+            Text(g.nama,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: ks(14, w: FontWeight.w600, c: KP.ink)),
             const SizedBox(height: 2),
-            Text(g.sumber, style: ks(KT.caption, c: KP.inkSoft)),
+            Text(g.sumber,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: ks(12, w: FontWeight.w400, c: KP.inkSoft)),
           ]),
         ),
         const SizedBox(width: 8),
         Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
           Text(g.qty,
-              style: ks(KT.secondary,
-                  w: FontWeight.w800, c: g.masuk ? AppColors.green : AppColors.red)),
+              style: ks(14,
+                  w: FontWeight.w600,
+                  c: g.masuk ? AppColors.green : AppColors.red)
+                  .copyWith(fontFeatures: const [
+                FontFeature.tabularFigures(),
+              ])),
           const SizedBox(height: 2),
-          Text(g.waktu, style: ks(KT.caption - 1, c: KP.inkSoft)),
+          Text(g.waktu, style: ks(12, w: FontWeight.w400, c: KP.inkSoft)),
         ]),
       ]),
     );
@@ -635,13 +1024,14 @@ class _GerakCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-      decoration: kCardDecoration(),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      decoration: _dashCardDeco(),
       child: items.isEmpty
           ? Padding(
               padding: const EdgeInsets.symmetric(vertical: 24),
               child: Center(
-                  child: Text('Belum ada pergerakan', style: ks(KT.secondary, c: KP.inkSoft))),
+                  child: Text('Belum ada pergerakan',
+                      style: ks(13, w: FontWeight.w400, c: KP.inkSoft))),
             )
           : Column(children: [
               for (int i = 0; i < items.length; i++) ...[
@@ -723,13 +1113,12 @@ class _LogTile extends StatelessWidget {
         border: Border(bottom: BorderSide(color: AppColors.sheetDivider)),
       ),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Container(
-          width: 48,
-          height: 48,
-          decoration: BoxDecoration(
-              color: AppColors.iconBox, borderRadius: BorderRadius.circular(14)),
-          child: const Icon(Icons.bakery_dining_outlined,
-              color: AppColors.warningStatusText, size: 26),
+        _GerakThumb(
+          g.photoUrl,
+          size: 48,
+          radius: 14,
+          bg: AppColors.iconBox,
+          iconColor: AppColors.warningStatusText,
         ),
         const SizedBox(width: 12),
         Expanded(
