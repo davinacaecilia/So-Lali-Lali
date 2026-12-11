@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../kasir/kasir_theme.dart';
 import '../kasir/kasir_widgets.dart';
+import '../widgets/adaptive_layout.dart';
 import 'riwayat_restock.dart';
 import 'kitchen_model.dart';
 import 'kitchen_widgets.dart';
@@ -88,8 +89,9 @@ class _RequestRestockPageState extends State<RequestRestockPage> {
         children: [
           const KitchenTopBar(title: 'Request Restock'),
           Expanded(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(25, 20, 25, 20),
+            child: AdaptiveCenteredPane(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(25, 20, 25, 20),
               children: [
                 const FieldLabel('Dibutuhkan Sebelum'),
                 KDropdownField(
@@ -172,6 +174,7 @@ class _RequestRestockPageState extends State<RequestRestockPage> {
                   ),
                 ),
               ],
+            ),
             ),
           ),
           Padding(

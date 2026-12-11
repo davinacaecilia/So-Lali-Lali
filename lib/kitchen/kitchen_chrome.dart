@@ -163,13 +163,14 @@ class KitchenHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return _FlatSurface(
-      child: SafeArea(
-        bottom: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 18),
-          // Isi header muncul pelan saat halaman dibuka (fade + naik sedikit).
-          child: TweenAnimationBuilder<double>(
+    final layout = KasirAdaptive.of(context);
+    final inner = Padding(
+      padding: layout.isTablet
+          ? EdgeInsets.fromLTRB(
+              layout.horizontalPadding, 10, layout.horizontalPadding, 14)
+          : const EdgeInsets.fromLTRB(20, 12, 20, 18),
+      // Isi header muncul pelan saat halaman dibuka (fade + naik sedikit).
+      child: TweenAnimationBuilder<double>(
             tween: Tween(begin: 0, end: 1),
             duration: const Duration(milliseconds: 650),
             curve: Curves.easeOutCubic,
@@ -260,7 +261,19 @@ class KitchenHeader extends StatelessWidget {
               ],
             ),
           ),
-        ),
+        );
+
+    return _FlatSurface(
+      child: SafeArea(
+        bottom: false,
+        child: layout.isTablet
+            ? Center(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: layout.maxContentWidth),
+                  child: inner,
+                ),
+              )
+            : inner,
       ),
     );
   }
@@ -279,6 +292,14 @@ class KitchenBottomNav extends StatelessWidget {
   final ValueChanged<int> onTap;
   const KitchenBottomNav({super.key, required this.index, required this.onTap});
 
+  static const List<KasirNavItem> navItems = [
+    (icon: Icons.home_outlined, activeIcon: Icons.home, label: 'Beranda'),
+    (icon: Icons.rice_bowl_outlined, activeIcon: Icons.rice_bowl, label: 'Menu'),
+    (icon: Icons.inventory_2_outlined, activeIcon: Icons.inventory_2, label: 'Stok'),
+    (icon: Icons.delete_outline, activeIcon: Icons.delete, label: 'Waste'),
+    (icon: Icons.assignment_outlined, activeIcon: Icons.assignment, label: 'Opname'),
+  ];
+
   static const _items = [
     (Icons.home_outlined, Icons.home, 'Beranda'),
     (Icons.rice_bowl_outlined, Icons.rice_bowl, 'Menu'),
@@ -289,7 +310,9 @@ class KitchenBottomNav extends StatelessWidget {
 
   /// Tinggi area yang tertutup nav (dipakai tombol melayang & padding daftar).
   static double clearance(BuildContext context) =>
-      _rise + _barH + 8 + MediaQuery.of(context).padding.bottom;
+      KasirAdaptive.of(context).useSideRail
+          ? 0
+          : _rise + _barH + 8 + MediaQuery.of(context).padding.bottom;
 
   // --- ukuran (px) ---
   static const double _rise = 34; // lingkaran menonjol di atas bar

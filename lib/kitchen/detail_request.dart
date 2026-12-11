@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../kasir/kasir_model.dart'; // formatWaktu
 import '../kasir/kasir_theme.dart';
+import '../widgets/adaptive_layout.dart';
 import 'kitchen_model.dart';
 import 'kitchen_widgets.dart';
 
@@ -69,8 +70,9 @@ class DetailRequestPage extends StatelessWidget {
         children: [
           const KitchenTopBar(title: 'Detail Request'),
           Expanded(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(20, 20, 20, 30),
+            child: AdaptiveCenteredPane(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(20, 20, 20, 30),
               children: [
                 Container(
                   padding: const EdgeInsets.all(16),
@@ -192,6 +194,7 @@ class DetailRequestPage extends StatelessWidget {
                   const SizedBox(height: 10),
                 ],
               ],
+            ),
             ),
           ),
         ],

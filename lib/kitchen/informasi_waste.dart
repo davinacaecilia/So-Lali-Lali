@@ -3,25 +3,25 @@ import 'package:flutter/material.dart';
 import '../kasir/kasir_model.dart'; // formatWaktu
 import '../kasir/kasir_theme.dart';
 import '../kasir/kasir_widgets.dart';
+import '../widgets/adaptive_layout.dart';
 import '../widgets/opname_photo.dart';
 import 'kitchen_model.dart';
 import 'kitchen_widgets.dart';
 
 class InformasiWastePage extends StatelessWidget {
   final WasteRecord waste;
-  const InformasiWastePage({super.key, required this.waste});
+  final bool embedded;
+  const InformasiWastePage({
+    super.key,
+    required this.waste,
+    this.embedded = false,
+  });
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: KP.bg,
-      body: Column(
-        children: [
-          const KitchenTopBar(title: 'Informasi Waste'),
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(25, 19, 25, 30),
-              children: [
+    final content = ListView(
+      padding: const EdgeInsets.fromLTRB(25, 19, 25, 30),
+      children: [
                 if (waste.photoUrl != null && waste.photoUrl!.isNotEmpty)
                   GestureDetector(
                     onTap: () => showOpnamePhotoPreview(
@@ -115,7 +115,17 @@ class InformasiWastePage extends StatelessWidget {
                   ),
                 ),
               ],
-            ),
+            );
+
+    if (embedded) return content;
+
+    return Scaffold(
+      backgroundColor: KP.bg,
+      body: Column(
+        children: [
+          const KitchenTopBar(title: 'Informasi Waste'),
+          Expanded(
+            child: AdaptiveCenteredPane(maxWidth: 820, child: content),
           ),
         ],
       ),

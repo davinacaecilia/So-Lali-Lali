@@ -5,6 +5,7 @@ import 'kitchen_widgets.dart';
 
 import '../kasir/kasir_theme.dart';
 import '../kasir/kasir_widgets.dart';
+import '../widgets/adaptive_layout.dart';
 import '../models/opname_data.dart';
 import '../services/cloudinary_service.dart';
 import '../services/ingredient_service.dart' show ServiceException;
@@ -87,8 +88,9 @@ class _ReviewHasilOpnamePageState extends State<ReviewHasilOpnamePage> {
         children: [
           const KitchenTopBar(title: 'Review Hasil Opname'),
           Expanded(
-            child: StreamBuilder<OpnameSession?>(
-              stream: OpnameService.instance.watchOne(widget.sessionId),
+            child: AdaptiveCenteredPane(
+              child: StreamBuilder<OpnameSession?>(
+                stream: OpnameService.instance.watchOne(widget.sessionId),
               builder: (context, snapshot) {
                 if (snapshot.connectionState == ConnectionState.waiting &&
                     !snapshot.hasData) {
@@ -140,6 +142,7 @@ class _ReviewHasilOpnamePageState extends State<ReviewHasilOpnamePage> {
                   ],
                 );
               },
+            ),
             ),
           ),
         ],
