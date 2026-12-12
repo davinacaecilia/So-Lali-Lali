@@ -13,6 +13,9 @@ Future<File?> pickOpnameProofPhoto(
   final source = await showModalBottomSheet<ImageSource>(
     context: context,
     backgroundColor: Colors.white,
+    constraints: MediaQuery.sizeOf(context).shortestSide >= 520
+        ? const BoxConstraints(maxWidth: 540)
+        : null,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
     ),

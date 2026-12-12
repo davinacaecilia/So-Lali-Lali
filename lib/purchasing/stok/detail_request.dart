@@ -12,6 +12,7 @@ import '../../kitchen/kitchen_widgets.dart'
         RejectReasonSection;
 import '../../models/purchase_order.dart' show poWaktu;
 import '../../services/po_service.dart' show PoService;
+import '../../widgets/adaptive_layout.dart';
 import '../partials/status_badge.dart';
 import '../purchase/buat_po.dart';
 import '../purchase/detail_po.dart' show DetailPoPage;
@@ -227,8 +228,9 @@ class DetailRequestPage extends StatelessWidget {
         children: [
           const KitchenTopBar(title: 'Detail Request'),
           Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
+            child: AdaptiveCenteredPane(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -330,6 +332,7 @@ class DetailRequestPage extends StatelessWidget {
                   ],
                 ],
               ),
+            ),
             ),
           ),
           if (buttonLabel != null)

@@ -2,16 +2,15 @@ import 'package:flutter/material.dart';
 
 import '../../constants/ingredient_options.dart'
     show categoryByKey, cloudinaryResize, formatQty;
-import '../../kasir/kasir_theme.dart' show ks;
 import '../../kasir/kasir_widgets.dart' show KImage;
 import '../../kitchen/kitchen_chrome.dart'
     show KP, KT, KitchenFilterButton, KitchenSearchField, kCardDecoration;
 import '../../kitchen/kitchen_inventory.dart';
 import '../../kitchen/kitchen_widgets.dart' show BahanIcon;
 import '../../models/ingredient.dart' show Ingredient;
+import '../../widgets/adaptive_layout.dart';
 import '../../widgets/opname_photo.dart' show showOpnamePhotoPreview;
 import '../partials/colors.dart';
-import '../partials/header.dart';
 import '../partials/navbar.dart';
 import '../purchase/purchase_widgets.dart' show kPurchaseAccent;
 import 'filter_bahan.dart';
@@ -30,6 +29,7 @@ class StokPage extends StatefulWidget {
 
 class _StokPageState extends State<StokPage> {
   String _query = '';
+  String? _selectedId;
   late StokFilter _filter = widget.initialStatus != null
       ? StokFilter(status: widget.initialStatus!)
       : StokFilter.session;
@@ -53,78 +53,111 @@ class _StokPageState extends State<StokPage> {
   @override
   Widget build(BuildContext context) {
     final inv = KitchenInventory.instance;
-    return Scaffold(
+    final layout = KasirAdaptive.of(context);
+
+    return PurchasingPageScaffold(
+      currentIndex: 1,
       backgroundColor: AppColors.background,
-      body: Column(
-        children: [
-          const AppHeader(),
-          Expanded(
-            child: ListenableBuilder(
-              listenable: inv,
-              builder: (context, _) {
-                final list = _filter.apply(inv.bahan, query: _query);
-                return SingleChildScrollView(
-                  padding: const EdgeInsets.only(top: 20, bottom: 16),
-                  child: Column(
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 20),
-                        child: Column(
-                          children: [
-                            _SearchRow(
-                              activeCount: _filter.activeCount,
-                              onChanged: (v) => setState(() => _query = v),
-                              onFilterTap: () async {
-                                final res = await showFilterBahan(
-                                  context,
-                                  initial: _filter,
-                                  bahan: inv.bahan,
-                                );
-                                if (res != null && mounted) {
-                                  _setFilter(res);
-                                }
-                              },
+      body: ListenableBuilder(
+        listenable: inv,
+        builder: (context, _) {
+          final list = _filter.apply(inv.bahan, query: _query);
+          final filterBar = Column(
+            children: [
+              _SearchRow(
+                activeCount: _filter.activeCount,
+                onChanged: (v) => setState(() => _query = v),
+                onFilterTap: () async {
+                  final res = await showFilterBahan(
+                    context,
+                    initial: _filter,
+                    bahan: inv.bahan,
+                  );
+                  if (res != null && mounted) {
+                    _setFilter(res);
+                  }
+                },
+              ),
+              if (!_filter.isDefault) ...[
+                const SizedBox(height: 10),
+                _ActiveFilterBar(
+                  filter: _filter,
+                  onUpdate: _setFilter,
+                ),
+              ],
+              const SizedBox(height: 12),
+              const _HistoryBanner(),
+            ],
+          );
+
+          if (layout.isTablet) {
+            final clear = AppBottomNav.clearance(context);
+            return AdaptiveStickyListLayout(
+              bottomPadding: 24 + clear,
+              scrollToTopBottom: 16 + clear,
+              header: filterBar,
+              body: inv.loading && inv.bahan.isEmpty
+                  ? const Padding(
+                      padding: EdgeInsets.only(top: 40),
+                      child: Center(
+                          child: CircularProgressIndicator(color: KP.orange)),
+                    )
+                  : list.isEmpty
+                      ? Padding(
+                          padding: const EdgeInsets.only(top: 40),
+                          child: Center(
+                            child: Text(
+                              'Belum ada bahan yang sesuai',
+                              style: ks(KT.secondary, c: KP.inkSoft),
                             ),
-                            if (!_filter.isDefault) ...[
-                              const SizedBox(height: 10),
-                              _ActiveFilterBar(
-                                filter: _filter,
-                                onUpdate: _setFilter,
+                          ),
+                        )
+                      : AdaptiveCardGrid(
+                          children: [
+                            for (final bahan in list)
+                              _StokRow(
+                                bahan: bahan,
+                                status: StokFilter.statusOf(bahan),
+                                tablet: true,
                               ),
-                            ],
-                            const SizedBox(height: 12),
-                            const _HistoryBanner(),
                           ],
                         ),
-                      ),
-                      const SizedBox(height: 16),
-                      if (inv.loading && inv.bahan.isEmpty)
-                        const Padding(
-                          padding: EdgeInsets.only(top: 40),
-                          child: CircularProgressIndicator(color: KP.orange),
-                        )
-                      else if (list.isEmpty)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 40),
-                          child: Text(
-                            'Belum ada bahan yang sesuai',
-                            style: ks(KT.secondary, c: KP.inkSoft),
-                          ),
-                        )
-                      else
-                        for (final bahan in list)
-                          _StokRow(
-                            bahan: bahan,
-                            status: StokFilter.statusOf(bahan),
-                          ),
-                    ],
-                  ),
-                );
-              },
+            );
+          }
+
+          return SingleChildScrollView(
+            padding: EdgeInsets.only(
+                top: 20, bottom: 16 + AppBottomNav.clearance(context)),
+            child: Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  child: filterBar,
+                ),
+                const SizedBox(height: 16),
+                if (inv.loading && inv.bahan.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.only(top: 40),
+                    child: CircularProgressIndicator(color: KP.orange),
+                  )
+                else if (list.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 40),
+                    child: Text(
+                      'Belum ada bahan yang sesuai',
+                      style: ks(KT.secondary, c: KP.inkSoft),
+                    ),
+                  )
+                else
+                  for (final bahan in list)
+                    _StokRow(
+                      bahan: bahan,
+                      status: StokFilter.statusOf(bahan),
+                    ),
+              ],
             ),
-          ),
-          const AppBottomNav(currentIndex: 1),
-        ],
+          );
+        },
       ),
     );
   }
@@ -188,8 +221,17 @@ class _HistoryBanner extends StatelessWidget {
 class _StokRow extends StatelessWidget {
   final Ingredient bahan;
   final StokStatus status;
+  final bool tablet;
+  final bool selected;
+  final VoidCallback? onTap;
 
-  const _StokRow({required this.bahan, required this.status});
+  const _StokRow({
+    required this.bahan,
+    required this.status,
+    this.tablet = false,
+    this.selected = false,
+    this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -209,23 +251,32 @@ class _StokRow extends StatelessWidget {
     final hasPhoto = url != null && url.isNotEmpty;
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+      padding: tablet
+          ? const EdgeInsets.only(bottom: 12)
+          : const EdgeInsets.fromLTRB(20, 0, 20, 12),
       child: Material(
-        color: Colors.white,
+        color: selected ? KP.cream : Colors.white,
         borderRadius: BorderRadius.circular(18),
         child: InkWell(
           borderRadius: BorderRadius.circular(18),
-          onTap: () {
-            Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (_) => InformasiBahanPage(bahan: bahan),
-              ),
-            );
-          },
+          onTap: onTap ??
+              () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => InformasiBahanPage(bahan: bahan),
+                  ),
+                );
+              },
           child: Container(
             padding: const EdgeInsets.all(14),
-            decoration: kCardDecoration(),
+            decoration: selected
+                ? BoxDecoration(
+                    color: KP.cream,
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(color: KP.orange, width: 1.5),
+                  )
+                : kCardDecoration(),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [

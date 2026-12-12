@@ -418,11 +418,14 @@ class _SuccessPageViewState extends State<SuccessPageView>
             Expanded(
               child: LayoutBuilder(
                 builder: (context, box) {
+                  final compactH = box.maxHeight < 460;
                   return SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
+                    padding: EdgeInsets.fromLTRB(
+                        24, compactH ? 12 : 24, 24, compactH ? 12 : 16),
                     child: ConstrainedBox(
                       constraints: BoxConstraints(
-                        minHeight: math.max(0, box.maxHeight - 40),
+                        minHeight:
+                            math.max(0, box.maxHeight - (compactH ? 24 : 40)),
                       ),
                       child: Center(
                         child: ConstrainedBox(
@@ -432,6 +435,7 @@ class _SuccessPageViewState extends State<SuccessPageView>
                             children: [
                               SuccessCheckIcon(
                                 progress: _ctrl,
+                                size: compactH ? 64 : 92,
                                 color: widget.accentColor,
                               ),
                               if (widget.statusLabel != null) ...[

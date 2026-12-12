@@ -6,6 +6,7 @@ import 'package:image_picker/image_picker.dart';
 import '../constants/ingredient_options.dart';
 import '../kasir/kasir_theme.dart';
 import '../kasir/kasir_widgets.dart';
+import '../widgets/adaptive_layout.dart';
 import '../models/ingredient.dart';
 import '../services/cloudinary_service.dart';
 import '../services/ingredient_service.dart';
@@ -110,6 +111,8 @@ class _TambahWastePageState extends State<TambahWastePage> {
     final source = await showModalBottomSheet<ImageSource>(
       context: context,
       backgroundColor: Colors.white,
+      constraints:
+          isKasirTablet(context) ? const BoxConstraints(maxWidth: 540) : null,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -192,8 +195,9 @@ class _TambahWastePageState extends State<TambahWastePage> {
         children: [
           const KitchenTopBar(title: 'Tambah Waste Baru'),
           Expanded(
-            child: StreamBuilder<List<Ingredient>>(
-              stream: IngredientService.instance.watchAll(),
+            child: AdaptiveCenteredPane(
+              child: StreamBuilder<List<Ingredient>>(
+                stream: IngredientService.instance.watchAll(),
               builder: (context, snapshot) {
                 final ingredients = snapshot.data ?? const <Ingredient>[];
                 return ListView(
@@ -249,6 +253,7 @@ class _TambahWastePageState extends State<TambahWastePage> {
                   ],
                 );
               },
+            ),
             ),
           ),
           Padding(

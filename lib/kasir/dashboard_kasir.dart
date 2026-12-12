@@ -186,7 +186,11 @@ class DashboardPage extends StatelessWidget {
                                   children: [
                                       aktivitasHeader,
                                       const SizedBox(height: 12),
-                                      aktivitasScrollCard,
+                                      Expanded(
+                                        child: SingleChildScrollView(
+                                          child: aktivitasScrollCard,
+                                        ),
+                                      ),
                                   ],
                                 ),
                               ),

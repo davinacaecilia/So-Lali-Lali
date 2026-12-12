@@ -12,6 +12,7 @@ import '../../models/menu_data.dart';
 import '../../services/cloudinary_service.dart';
 import '../../services/ingredient_service.dart';
 import '../../services/menu_service.dart';
+import '../../widgets/adaptive_layout.dart';
 import '../partials/colors.dart';
 import '../partials/owner_stepper.dart';
 import 'popup_pilihbahan.dart';
@@ -271,10 +272,11 @@ class _TambahMenuResepPageState extends State<TambahMenuResepPage> {
         child: Column(
           children: [
             Expanded(
-              child: SingleChildScrollView(
-                keyboardDismissBehavior:
-                ScrollViewKeyboardDismissBehavior.onDrag,
-                padding: const EdgeInsets.fromLTRB(25, 20, 25, 20),
+              child: AdaptiveCenteredPane(
+                child: SingleChildScrollView(
+                  keyboardDismissBehavior:
+                  ScrollViewKeyboardDismissBehavior.onDrag,
+                  padding: const EdgeInsets.fromLTRB(25, 20, 25, 20),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -308,6 +310,7 @@ class _TambahMenuResepPageState extends State<TambahMenuResepPage> {
                     _buildAddButton(),
                   ],
                 ),
+              ),
               ),
             ),
             _buildBottomPanel(),

@@ -1,11 +1,11 @@
-import '../../kitchen/kitchen_chrome.dart' show KP, KT, KitchenTopBar, KitchenSearchRow, kCardDecoration;
-import '../../kasir/kasir_theme.dart' show ks;
+import '../../kitchen/kitchen_chrome.dart' show KP, KitchenTopBar;
 import 'package:flutter/material.dart';
 import '../../purchasing/purchase/purchase_widgets.dart' show slideFromRightRoute;
 
 import '../../constants/ingredient_options.dart';
 import '../../models/ingredient.dart';
 import '../../services/ingredient_service.dart';
+import '../../widgets/adaptive_layout.dart';
 import '../partials/colors.dart';
 import 'edit_bahan.dart';
 import 'filter_bahan.dart' show StockStatus;
@@ -71,18 +71,34 @@ IconData _iconFor(String categoryKey) {
 // =====================================================
 class InformasiBahanPage extends StatefulWidget {
   final String ingredientId;
+  final bool embedded;
 
-  const InformasiBahanPage({super.key, required this.ingredientId});
+  const InformasiBahanPage({
+    super.key,
+    required this.ingredientId,
+    this.embedded = false,
+  });
 
   @override
   State<InformasiBahanPage> createState() => _InformasiBahanPageState();
 }
 
 class _InformasiBahanPageState extends State<InformasiBahanPage> {
-  late final Stream<Ingredient?> _ingredientStream =
-  IngredientService.instance.watchOne(widget.ingredientId);
-  late final Stream<List<Batch>> _batchStream =
-  IngredientService.instance.watchBatches(widget.ingredientId);
+  late Stream<Ingredient?> _ingredientStream =
+      IngredientService.instance.watchOne(widget.ingredientId);
+  late Stream<List<Batch>> _batchStream =
+      IngredientService.instance.watchBatches(widget.ingredientId);
+
+  @override
+  void didUpdateWidget(covariant InformasiBahanPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.ingredientId != widget.ingredientId) {
+      _ingredientStream =
+          IngredientService.instance.watchOne(widget.ingredientId);
+      _batchStream =
+          IngredientService.instance.watchBatches(widget.ingredientId);
+    }
+  }
 
   // ---------- aksi ----------
   Future<void> _edit(Ingredient ing) async {
@@ -93,7 +109,9 @@ class _InformasiBahanPageState extends State<InformasiBahanPage> {
       ),
     );
     // Bahan dihapus -> tutup halaman detail, kembali ke daftar.
-    if (result?.deleted == true && mounted) Navigator.pop(context);
+    if (!widget.embedded && result?.deleted == true && mounted) {
+      Navigator.pop(context);
+    }
   }
 
   // ------------------------------------------------------------
@@ -101,31 +119,34 @@ class _InformasiBahanPageState extends State<InformasiBahanPage> {
   // ------------------------------------------------------------
   @override
   Widget build(BuildContext context) {
+    final streamBody = StreamBuilder<Ingredient?>(
+      stream: _ingredientStream,
+      builder: (context, snap) {
+        if (snap.hasError) {
+          return _centerMessage('Gagal memuat data bahan.');
+        }
+        if (snap.connectionState == ConnectionState.waiting && !snap.hasData) {
+          return const Center(
+            child: CircularProgressIndicator(color: KP.orange),
+          );
+        }
+        final ing = snap.data;
+        if (ing == null || !ing.isActive) {
+          return _centerMessage('Bahan tidak ditemukan.');
+        }
+        return _buildContent(ing);
+      },
+    );
+
+    if (widget.embedded) return streamBody;
+
     return Scaffold(
       backgroundColor: KP.bg,
       body: Column(
         children: [
           _buildHeader(context),
           Expanded(
-            child: StreamBuilder<Ingredient?>(
-              stream: _ingredientStream,
-              builder: (context, snap) {
-                if (snap.hasError) {
-                  return _centerMessage('Gagal memuat data bahan.');
-                }
-                if (snap.connectionState == ConnectionState.waiting &&
-                    !snap.hasData) {
-                  return const Center(
-                    child: CircularProgressIndicator(color: KP.orange),
-                  );
-                }
-                final ing = snap.data;
-                if (ing == null || !ing.isActive) {
-                  return _centerMessage('Bahan tidak ditemukan.');
-                }
-                return _buildContent(ing);
-              },
-            ),
+            child: AdaptiveCenteredPane(maxWidth: 820, child: streamBody),
           ),
         ],
       ),

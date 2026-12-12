@@ -9,6 +9,7 @@ import '../../services/cloudinary_service.dart';
 import '../../constants/ingredient_options.dart';
 import '../../purchasing/purchase/purchase_widgets.dart' show SheetDropdownField;
 import '../../services/ingredient_service.dart';
+import '../../widgets/adaptive_layout.dart';
 import '../partials/colors.dart';
 import '../partials/owner_stepper.dart';
 
@@ -179,8 +180,9 @@ class _TambahBahanLangkah2PageState extends State<TambahBahanLangkah2Page> {
         children: [
           _buildHeader(context),
           Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(25, 20, 25, 24),
+            child: AdaptiveCenteredPane(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(25, 20, 25, 24),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -238,6 +240,7 @@ class _TambahBahanLangkah2PageState extends State<TambahBahanLangkah2Page> {
                   ),
                 ],
               ),
+            ),
             ),
           ),
           _buildBottom(),

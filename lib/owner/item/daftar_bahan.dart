@@ -3,7 +3,6 @@ import '../partials/bottom_nav.dart' show OwnerBottomNav;
 import '../../kitchen/kitchen_chrome.dart' show KP, KT, kCardDecoration;
 import '../../kitchen/kitchen_widgets.dart'
     show FilterButtonWithBadge, RemovableFilterChip;
-import '../../kasir/kasir_theme.dart' show ks;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -11,6 +10,7 @@ import 'package:flutter/material.dart';
 import '../../constants/ingredient_options.dart';
 import '../../models/ingredient.dart';
 import '../../services/ingredient_service.dart';
+import '../../widgets/adaptive_layout.dart';
 import '../partials/colors.dart';
 import 'filter_bahan.dart';
 import 'informasi_bahan.dart';
@@ -115,8 +115,14 @@ class DaftarBahan extends StatefulWidget {
   final BahanFilterOpener openFilter;
 
   final ValueNotifier<VoidCallback?>? fab; // tombol tambah ditaruh di Scaffold ItemPage
+  final Widget? tabletTabBar;
 
-  const DaftarBahan({super.key, this.openFilter = showFilterBahanSheet, this.fab});
+  const DaftarBahan({
+    super.key,
+    this.openFilter = showFilterBahanSheet,
+    this.fab,
+    this.tabletTabBar,
+  });
 
   @override
   State<DaftarBahan> createState() => _DaftarBahanState();
@@ -147,6 +153,7 @@ class _DaftarBahanState extends State<DaftarBahan>
   final TextEditingController _searchCtrl = TextEditingController();
   String _query = '';
   FilterBahan _filter = const FilterBahan();
+  String? _selectedId;
 
   @override
   void initState() {
@@ -243,11 +250,37 @@ class _DaftarBahanState extends State<DaftarBahan>
   Widget build(BuildContext context) {
     super.build(context);
     final items = _visible;
+    final layout = KasirAdaptive.of(context);
 
     final fab = widget.fab;
     if (fab != null) {
       final cb = _bahan.isNotEmpty ? _goTambah : null;
       WidgetsBinding.instance.addPostFrameCallback((_) => fab.value = cb);
+    }
+
+    if (layout.isTablet) {
+      final clear = OwnerBottomNav.clearance(context);
+      return AdaptiveStickyListLayout(
+        bottomPadding: 100 + clear,
+        scrollToTopBottom: 86 + clear,
+        header: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _buildSearchRow(),
+            if (widget.tabletTabBar != null) ...[
+              const SizedBox(height: 12),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 360),
+                  child: widget.tabletTabBar!,
+                ),
+              ),
+            ],
+          ],
+        ),
+        body: _buildBody(items, tablet: true),
+      );
     }
 
     return Stack(
@@ -267,7 +300,12 @@ class _DaftarBahanState extends State<DaftarBahan>
   }
 
   // ---------- Pilih tampilan: memuat / error / kosong / tidak ketemu / daftar ----------
-  Widget _buildBody(List<BahanItem> items) {
+  Widget _buildBody(
+    List<BahanItem> items, {
+    bool tablet = false,
+    String? selectedId,
+    ValueChanged<BahanItem>? onSelect,
+  }) {
     if (_loading) {
       return const Padding(
         padding: EdgeInsets.only(top: 60),
@@ -312,7 +350,20 @@ class _DaftarBahanState extends State<DaftarBahan>
     }
 
     // 3) Tampilkan daftar
-    return Column(children: items.map((e) => _BahanTile(item: e)).toList());
+    if (tablet) {
+      return AdaptiveCardGrid(
+        children: items.map((e) => _BahanTile(item: e)).toList(),
+      );
+    }
+    return Column(
+      children: items
+          .map((e) => _BahanTile(
+                item: e,
+                selected: tablet && selectedId == e.id,
+                onTap: tablet && onSelect != null ? () => onSelect(e) : null,
+              ))
+          .toList(),
+    );
   }
 
   // ---------- Search + filter ----------
@@ -462,7 +513,13 @@ class _DaftarBahanState extends State<DaftarBahan>
 // =====================================================
 class _BahanTile extends StatelessWidget {
   final BahanItem item;
-  const _BahanTile({required this.item});
+  final bool selected;
+  final VoidCallback? onTap;
+  const _BahanTile({
+    required this.item,
+    this.selected = false,
+    this.onTap,
+  });
 
   static const _peach = AppColors.peach;
   static const _subtitle = AppColors.lightSubtitle;
@@ -491,15 +548,22 @@ class _BahanTile extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 12),
       child: InkWell(
         borderRadius: BorderRadius.circular(18),
-        onTap: () {
-          Navigator.push(
-            context,
-            slideFromRightRoute(InformasiBahanPage(ingredientId: item.id)),
-          );
-        },
+        onTap: onTap ??
+            () {
+              Navigator.push(
+                context,
+                slideFromRightRoute(InformasiBahanPage(ingredientId: item.id)),
+              );
+            },
         child: Container(
           padding: const EdgeInsets.all(12),
-          decoration: kCardDecoration(),
+          decoration: selected
+              ? BoxDecoration(
+                  color: KP.cream,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: KP.orange, width: 1.5),
+                )
+              : kCardDecoration(),
           child: Row(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [

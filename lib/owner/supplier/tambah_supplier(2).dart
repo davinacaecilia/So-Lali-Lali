@@ -9,6 +9,7 @@ import '../../models/ingredient.dart';
 import '../../purchasing/purchase/purchase_widgets.dart' show SheetDropdownField;
 import '../../services/ingredient_service.dart';
 import '../../services/supplier_service.dart';
+import '../../widgets/adaptive_layout.dart';
 import '../partials/colors.dart';
 import '../partials/owner_stepper.dart';
 import 'detail_supplier.dart';
@@ -467,15 +468,17 @@ class _TambahSupplier2PageState extends State<TambahSupplier2Page> {
             _Header(onBack: _saving ? () {} : () => Navigator.pop(context)),
             _buildProgress(),
             Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(25, 22, 25, 12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _buildTermin(),
-                    const SizedBox(height: 22),
-                    _buildBahan(),
-                  ],
+              child: AdaptiveCenteredPane(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(25, 22, 25, 12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _buildTermin(),
+                      const SizedBox(height: 22),
+                      _buildBahan(),
+                    ],
+                  ),
                 ),
               ),
             ),

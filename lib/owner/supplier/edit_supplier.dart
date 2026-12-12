@@ -7,6 +7,7 @@ import '../../constants/supplier_options.dart';
 import '../../purchasing/purchase/purchase_widgets.dart' show SheetDropdownField;
 import '../../services/ingredient_service.dart' show ServiceException;
 import '../../services/supplier_service.dart';
+import '../../widgets/adaptive_layout.dart';
 import '../partials/colors.dart';
 import 'edit_rincianbahan.dart' show EditRincianBahanPage;
 
@@ -509,11 +510,12 @@ class _EditSupplierPageState extends State<EditSupplierPage> {
           children: [
             _Header(onBack: () => Navigator.pop(context)),
             Expanded(
-              child: SingleChildScrollView(
-                keyboardDismissBehavior:
-                ScrollViewKeyboardDismissBehavior.onDrag,
-                padding: const EdgeInsets.fromLTRB(25, 22, 25, 12),
-                child: Column(
+              child: AdaptiveCenteredPane(
+                child: SingleChildScrollView(
+                  keyboardDismissBehavior:
+                  ScrollViewKeyboardDismissBehavior.onDrag,
+                  padding: const EdgeInsets.fromLTRB(25, 22, 25, 12),
+                  child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     _field(
@@ -553,6 +555,7 @@ class _EditSupplierPageState extends State<EditSupplierPage> {
                     _buildTermin(),
                     _buildAktif(),
                   ],
+                ),
                 ),
               ),
             ),

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../kasir/kasir_theme.dart' show ks;
 import '../kitchen/kitchen_chrome.dart' show KP, KT, kCardDecoration;
+import '../widgets/adaptive_layout.dart';
 import '../kitchen/kitchen_widgets.dart' show KPill;
 import '../kitchen/kitchen_model.dart' show KitchenStore, RestockStatus;
 import '../models/opname_data.dart' show OpnameSession, OpnameStatus;
@@ -10,7 +10,6 @@ import '../services/opname_service.dart';
 import '../services/po_service.dart';
 import 'partials/colors.dart';
 import 'partials/navbar.dart';
-import 'partials/header.dart';
 import 'partials/status_badge.dart';
 import 'opname/hasil_opname.dart' show HasilOpnamePage;
 import 'opname/opname_page.dart';
@@ -144,64 +143,122 @@ class _DashboardPurchasingState extends State<DashboardPurchasing> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    final layout = KasirAdaptive.of(context);
+    return PurchasingPageScaffold(
+      currentIndex: 0,
       backgroundColor: AppColors.background,
-      body: Column(
-        children: [
-          const AppHeader(),
-          Expanded(
-            child: ListenableBuilder(
-              listenable: Listenable.merge([
-                PoService.instance,
-                KitchenStore.instance,
-              ]),
-              builder: (context, _) {
-                final requestCount = KitchenStore.instance.requestUntukPO
-                    .where(
-                      (r) =>
-                          PoService.instance.statusEfektif(r) ==
-                          RestockStatus.diproses,
-                    )
-                    .length;
-                final poMenungguCount = PoService.instance.orders
-                    .where((o) => o.status == PoStatus.menunggu)
-                    .length;
+      body: ListenableBuilder(
+        listenable: Listenable.merge([
+          PoService.instance,
+          KitchenStore.instance,
+        ]),
+        builder: (context, _) {
+          final requestCount = KitchenStore.instance.requestUntukPO
+              .where(
+                (r) =>
+                    PoService.instance.statusEfektif(r) ==
+                    RestockStatus.diproses,
+              )
+              .length;
+          final poMenungguCount = PoService.instance.orders
+              .where((o) => o.status == PoStatus.menunggu)
+              .length;
 
-                return StreamBuilder<List<OpnameSession>>(
-                  stream: _opnameStream,
-                  builder: (context, opSnap) {
-                    final activities =
-                        _buildActivities(opSnap.data ?? const <OpnameSession>[]);
+          return StreamBuilder<List<OpnameSession>>(
+            stream: _opnameStream,
+            builder: (context, opSnap) {
+              final activities =
+                  _buildActivities(opSnap.data ?? const <OpnameSession>[]);
 
-                    return SingleChildScrollView(
-                      padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const _SectionTitle('Aksi Cepat'),
-                          const SizedBox(height: 12),
-                          const _QuickActions(),
-                          const SizedBox(height: 28),
-                          const _SectionTitle('Ringkasan'),
-                          const SizedBox(height: 12),
-                          _SummaryCards(
-                            requestCount: requestCount,
-                            poMenungguCount: poMenungguCount,
+              final quickSection = Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: const [
+                  _SectionTitle('Aksi Cepat'),
+                  SizedBox(height: 12),
+                  _QuickActions(),
+                ],
+              );
+              final summarySection = Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const _SectionTitle('Ringkasan'),
+                  const SizedBox(height: 12),
+                  _SummaryCards(
+                    requestCount: requestCount,
+                    poMenungguCount: poMenungguCount,
+                  ),
+                ],
+              );
+              final activitySection = Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const _SectionTitle('Aktivitas Terbaru'),
+                  const SizedBox(height: 12),
+                  _RestockCard(items: activities),
+                ],
+              );
+
+              if (layout.isTablet) {
+                final padH = layout.horizontalPadding;
+                final bottomPad = 24.0 + AppBottomNav.clearance(context);
+                if (layout.isLandscape || layout.isExpanded) {
+                  return SingleChildScrollView(
+                    padding: EdgeInsets.fromLTRB(padH, 20, padH, bottomPad),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          flex: 5,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              quickSection,
+                              const SizedBox(height: 24),
+                              summarySection,
+                            ],
                           ),
-                          const SizedBox(height: 28),
-                          const _SectionTitle('Aktivitas Terbaru'),
-                          const SizedBox(height: 12),
-                          _RestockCard(items: activities),
-                        ],
-                      ),
-                    );
-                  },
+                        ),
+                        const SizedBox(width: 20),
+                        Expanded(
+                          flex: 7,
+                          child: activitySection,
+                        ),
+                      ],
+                    ),
+                  );
+                }
+
+                return SingleChildScrollView(
+                  padding: EdgeInsets.fromLTRB(padH, 20, padH, bottomPad),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      quickSection,
+                      const SizedBox(height: 24),
+                      summarySection,
+                      const SizedBox(height: 24),
+                      activitySection,
+                    ],
+                  ),
                 );
-              },
-            ),
-          ),
-          const AppBottomNav(currentIndex: 0),
-        ],
+              }
+
+              return SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    quickSection,
+                    const SizedBox(height: 28),
+                    summarySection,
+                    const SizedBox(height: 28),
+                    activitySection,
+                  ],
+                ),
+              );
+            },
+          );
+        },
       ),
     );
   }

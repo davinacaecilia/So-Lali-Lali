@@ -235,97 +235,90 @@ class _KonfirmasiPageState extends State<KonfirmasiPage> {
                             child: Container(
                               decoration: kCardDecoration(),
                               clipBehavior: Clip.antiAlias,
-                              child: Column(
-                                children: [
-                                  Expanded(
-                                    child: ListView(
-                                      padding: const EdgeInsets.all(20),
-                                      children: [
-                                        const SectionTitle('Metode Pembayaran'),
-                                        const SizedBox(height: 12),
-                                        for (final m in _metode)
-                                          Padding(
-                                            padding: const EdgeInsets.only(
-                                                bottom: 10),
-                                            child: GestureDetector(
-                                              onTap: () =>
-                                                  setState(() => _dipilih = m),
-                                              child: Container(
-                                                padding:
-                                                    const EdgeInsets.symmetric(
-                                                  horizontal: 14,
-                                                  vertical: 14,
-                                                ),
-                                                decoration: BoxDecoration(
-                                                  color: _dipilih == m
-                                                      ? const Color(0xFFFFF4E5)
-                                                      : Colors.white,
-                                                  borderRadius:
-                                                      BorderRadius.circular(14),
-                                                  border: Border.all(
-                                                    color: _dipilih == m
-                                                        ? KP.orange
-                                                        : KP.line,
-                                                    width:
-                                                        _dipilih == m ? 1.5 : 1,
-                                                  ),
-                                                ),
-                                                child: Row(
-                                                  children: [
-                                                    Container(
-                                                      width: 38,
-                                                      height: 38,
-                                                      decoration: BoxDecoration(
-                                                        color: KP.cream,
-                                                        borderRadius:
-                                                            BorderRadius
-                                                                .circular(10),
-                                                      ),
-                                                      child: const Icon(
-                                                        Icons.payments_rounded,
-                                                        color: KP.orange,
-                                                        size: 22,
-                                                      ),
-                                                    ),
-                                                    const SizedBox(width: 14),
-                                                    Expanded(
-                                                      child: Text(
-                                                        m,
-                                                        style: ks(
-                                                          KT.body,
-                                                          w: _dipilih == m
-                                                              ? FontWeight.w700
-                                                              : FontWeight.w600,
-                                                          c: _dipilih == m
-                                                              ? KP.brown
-                                                              : KP.ink,
-                                                        ),
-                                                      ),
-                                                    ),
-                                                    Icon(
-                                                      _dipilih == m
-                                                          ? Icons
-                                                              .check_circle_rounded
-                                                          : Icons
-                                                              .radio_button_unchecked_rounded,
-                                                      color: _dipilih == m
-                                                          ? KP.orange
-                                                          : KP.line,
-                                                      size: 22,
-                                                    ),
-                                                  ],
-                                                ),
+                              child: LayoutBuilder(
+                                builder: (context, cardBox) {
+                                  final paymentCards = <Widget>[
+                                    const SectionTitle('Metode Pembayaran'),
+                                    const SizedBox(height: 12),
+                                    for (final m in _metode)
+                                      Padding(
+                                        padding:
+                                            const EdgeInsets.only(bottom: 10),
+                                        child: GestureDetector(
+                                          onTap: () =>
+                                              setState(() => _dipilih = m),
+                                          child: Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 14,
+                                              vertical: 14,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: _dipilih == m
+                                                  ? const Color(0xFFFFF4E5)
+                                                  : Colors.white,
+                                              borderRadius:
+                                                  BorderRadius.circular(14),
+                                              border: Border.all(
+                                                color: _dipilih == m
+                                                    ? KP.orange
+                                                    : KP.line,
+                                                width: _dipilih == m ? 1.5 : 1,
                                               ),
                                             ),
+                                            child: Row(
+                                              children: [
+                                                Container(
+                                                  width: 38,
+                                                  height: 38,
+                                                  decoration: BoxDecoration(
+                                                    color: KP.cream,
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                            10),
+                                                  ),
+                                                  child: const Icon(
+                                                    Icons.payments_rounded,
+                                                    color: KP.orange,
+                                                    size: 22,
+                                                  ),
+                                                ),
+                                                const SizedBox(width: 14),
+                                                Expanded(
+                                                  child: Text(
+                                                    m,
+                                                    style: ks(
+                                                      KT.body,
+                                                      w: _dipilih == m
+                                                          ? FontWeight.w700
+                                                          : FontWeight.w600,
+                                                      c: _dipilih == m
+                                                          ? KP.brown
+                                                          : KP.ink,
+                                                    ),
+                                                  ),
+                                                ),
+                                                Icon(
+                                                  _dipilih == m
+                                                      ? Icons
+                                                          .check_circle_rounded
+                                                      : Icons
+                                                          .radio_button_unchecked_rounded,
+                                                  color: _dipilih == m
+                                                      ? KP.orange
+                                                      : KP.line,
+                                                  size: 22,
+                                                ),
+                                              ],
+                                            ),
                                           ),
-                                      ],
-                                    ),
-                                  ),
-                                  TotalBar(
+                                        ),
+                                      ),
+                                  ];
+                                  final totalWidget = TotalBar(
                                     jumlahItem: _store.cartCount,
                                     total: _store.cartTotal,
-                                  ),
-                                  Padding(
+                                  );
+                                  final buttonWidget = Padding(
                                     padding: const EdgeInsets.all(16),
                                     child: KButton(
                                       label: 'Konfirmasi Transaksi',
@@ -334,8 +327,39 @@ class _KonfirmasiPageState extends State<KonfirmasiPage> {
                                               ? null
                                               : _konfirmasi,
                                     ),
-                                  ),
-                                ],
+                                  );
+
+                                  if (cardBox.maxHeight < 280) {
+                                    return ListView(
+                                      padding: EdgeInsets.zero,
+                                      children: [
+                                        Padding(
+                                          padding: const EdgeInsets.all(20),
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.stretch,
+                                            children: paymentCards,
+                                          ),
+                                        ),
+                                        totalWidget,
+                                        buttonWidget,
+                                      ],
+                                    );
+                                  }
+
+                                  return Column(
+                                    children: [
+                                      Expanded(
+                                        child: ListView(
+                                          padding: const EdgeInsets.all(20),
+                                          children: paymentCards,
+                                        ),
+                                      ),
+                                      totalWidget,
+                                      buttonWidget,
+                                    ],
+                                  );
+                                },
                               ),
                             ),
                           ),

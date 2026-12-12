@@ -3,6 +3,7 @@ import '../../kasir/kasir_theme.dart' show ks;
 import 'package:flutter/material.dart';
 
 import '../../models/waste_data.dart';
+import '../../widgets/adaptive_layout.dart';
 import '../../widgets/opname_photo.dart';
 import '../partials/colors.dart';
 import 'aktivitas_common.dart';
@@ -31,9 +32,10 @@ class InformasiWastePage extends StatelessWidget {
       body: Column(children: [
         const AkTopBar('Informasi Waste'),
         Expanded(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(25, 20, 25, 24),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          child: AdaptiveCenteredPane(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(25, 20, 25, 24),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               if (photoUrl != null && photoUrl.isNotEmpty)
                 GestureDetector(
                   onTap: () => showOpnamePhotoPreview(
@@ -117,6 +119,7 @@ class InformasiWastePage extends StatelessWidget {
                   ]),
                 ),
             ]),
+            ),
           ),
         ),
       ]),

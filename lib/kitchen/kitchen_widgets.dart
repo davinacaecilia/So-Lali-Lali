@@ -492,6 +492,8 @@ Future<T?> showKSheet<T>(BuildContext context, WidgetBuilder builder) {
     context: context,
     isScrollControlled: true,
     backgroundColor: KP.bg,
+    constraints:
+        isKasirTablet(context) ? const BoxConstraints(maxWidth: 540) : null,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
     ),
@@ -1270,6 +1272,8 @@ Future<OpnameItemFilter?> showOpnameFilterSheet(
     context: context,
     isScrollControlled: true,
     backgroundColor: KP.bg,
+    constraints:
+        isKasirTablet(context) ? const BoxConstraints(maxWidth: 540) : null,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
     ),

@@ -35,6 +35,12 @@ class MyApp extends StatelessWidget {
           seedColor: const Color(0xFF2F4366), // navy dari style guide
         ),
         scaffoldBackgroundColor: AppColors.background,
+        bottomSheetTheme: const BottomSheetThemeData(
+          constraints: BoxConstraints(maxWidth: 560),
+        ),
+        dialogTheme: const DialogThemeData(
+          constraints: BoxConstraints(maxWidth: 480),
+        ),
         useMaterial3: true,
       ),
       // home: const DashboardOwnerPage(),

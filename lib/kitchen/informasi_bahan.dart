@@ -6,14 +6,20 @@ import '../kasir/kasir_widgets.dart';
 import '../constants/ingredient_options.dart' show formatQty;
 import '../models/ingredient.dart' show Ingredient, Batch;
 import '../services/ingredient_service.dart' show IngredientService;
+import '../widgets/adaptive_layout.dart';
 import '../widgets/opname_photo.dart' show showOpnamePhotoPreview;
 import 'kitchen_inventory.dart';
 import 'kitchen_model.dart' show StokStatus, StokStatusX, formatTanggalPanjang;
 import 'request_restock.dart';
 
 class InformasiBahanPage extends StatefulWidget {
-  final Ingredient bahan; 
-  const InformasiBahanPage({super.key, required this.bahan});
+  final Ingredient bahan;
+  final bool embedded;
+  const InformasiBahanPage({
+    super.key,
+    required this.bahan,
+    this.embedded = false,
+  });
 
   @override
   State<InformasiBahanPage> createState() => _InformasiBahanPageState();
@@ -21,8 +27,16 @@ class InformasiBahanPage extends StatefulWidget {
 
 class _InformasiBahanPageState extends State<InformasiBahanPage> {
   // Batch urut kedaluwarsa terdekat (FEFO), batch kosong disembunyikan.
-  late final Stream<List<Batch>> _batchStream =
+  late Stream<List<Batch>> _batchStream =
       IngredientService.instance.watchBatches(widget.bahan.id);
+
+  @override
+  void didUpdateWidget(covariant InformasiBahanPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.bahan.id != widget.bahan.id) {
+      _batchStream = IngredientService.instance.watchBatches(widget.bahan.id);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -46,15 +60,9 @@ class _InformasiBahanPageState extends State<InformasiBahanPage> {
     List<Batch> batches,
     AsyncSnapshot<List<Batch>> snap,
   ) {
-    return Scaffold(
-      backgroundColor: KP.bg,
-      body: Column(
-        children: [
-          const KitchenTopBar(title: 'Informasi Bahan'),
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(25, 19, 25, 30),
-              children: [
+    final content = ListView(
+      padding: const EdgeInsets.fromLTRB(25, 19, 25, 30),
+      children: [
                 Stack(
                   children: [
                     GestureDetector(
@@ -217,7 +225,17 @@ class _InformasiBahanPageState extends State<InformasiBahanPage> {
                   ),
                 for (final b in batches) _BatchCard(bahan: bahan, batch: b),
               ],
-            ),
+            );
+
+    if (widget.embedded) return content;
+
+    return Scaffold(
+      backgroundColor: KP.bg,
+      body: Column(
+        children: [
+          const KitchenTopBar(title: 'Informasi Bahan'),
+          Expanded(
+            child: AdaptiveCenteredPane(maxWidth: 820, child: content),
           ),
         ],
       ),

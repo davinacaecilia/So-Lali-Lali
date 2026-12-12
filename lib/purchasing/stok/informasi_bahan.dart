@@ -2,12 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../constants/ingredient_options.dart' show cloudinaryResize;
-import '../../kasir/kasir_theme.dart' show ks;
 import '../../kitchen/kitchen_chrome.dart' show KP, KitchenTopBar;
 import '../../kitchen/kitchen_inventory.dart'
     show KitchenInventory, ikonKategoriBahan;
 import '../../models/ingredient.dart' show Batch, Ingredient;
 import '../../services/ingredient_service.dart' show IngredientService;
+import '../../widgets/adaptive_layout.dart';
 import '../purchase/buat_po.dart' show BuatPoPage;
 import '../purchase/purchase_page.dart' show PurchasePage;
 import '../purchase/purchase_widgets.dart' show PressScale, PurchaseTokens;
@@ -20,8 +20,13 @@ final Map<String, List<Batch>> _batchSessionCache = {};
 
 class InformasiBahanPage extends StatefulWidget {
   final Ingredient bahan;
+  final bool embedded;
 
-  const InformasiBahanPage({super.key, required this.bahan});
+  const InformasiBahanPage({
+    super.key,
+    required this.bahan,
+    this.embedded = false,
+  });
 
   @override
   State<InformasiBahanPage> createState() => _InformasiBahanPageState();
@@ -36,6 +41,15 @@ class _InformasiBahanPageState extends State<InformasiBahanPage> {
     super.initState();
     KitchenInventory.instance.start();
     _batchStream = IngredientService.instance.watchBatches(widget.bahan.id);
+  }
+
+  @override
+  void didUpdateWidget(covariant InformasiBahanPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.bahan.id != widget.bahan.id) {
+      _streamEpoch++;
+      _batchStream = IngredientService.instance.watchBatches(widget.bahan.id);
+    }
   }
 
   Future<void> _onRefresh() async {
@@ -66,17 +80,9 @@ class _InformasiBahanPageState extends State<InformasiBahanPage> {
     final baseTheme = Theme.of(context);
     const theme = StockDetailTheme.standard;
 
-    return Theme(
-      data: baseTheme.copyWith(extensions: const [theme]),
-      child: Scaffold(
-        backgroundColor: theme.background,
-        body: Column(
-          children: [
-            const KitchenTopBar(title: 'Informasi Bahan'),
-            Expanded(
-              child: ListenableBuilder(
-                listenable: KitchenInventory.instance,
-                builder: (context, _) {
+    final body = ListenableBuilder(
+      listenable: KitchenInventory.instance,
+      builder: (context, _) {
                   final bahan =
                       KitchenInventory.instance.bahanById(widget.bahan.id) ??
                           widget.bahan;
@@ -243,11 +249,23 @@ class _InformasiBahanPageState extends State<InformasiBahanPage> {
                     },
                   );
                 },
+              );
+
+    return Theme(
+      data: baseTheme.copyWith(extensions: const [theme]),
+      child: widget.embedded
+          ? body
+          : Scaffold(
+              backgroundColor: theme.background,
+              body: Column(
+                children: [
+                  const KitchenTopBar(title: 'Informasi Bahan'),
+                  Expanded(
+                    child: AdaptiveCenteredPane(maxWidth: 820, child: body),
+                  ),
+                ],
               ),
             ),
-          ],
-        ),
-      ),
     );
   }
 }

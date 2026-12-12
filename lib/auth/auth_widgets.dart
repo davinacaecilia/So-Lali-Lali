@@ -377,7 +377,7 @@ void showProfileLogoutSheet(
   final hasPasswordProvider =
       user?.providerData.any((p) => p.providerId == 'password') ?? false;
 
-  final isTablet = MediaQuery.sizeOf(context).shortestSide >= 600;
+  final isTablet = MediaQuery.sizeOf(context).shortestSide >= 520;
   showModalBottomSheet(
     context: context,
     backgroundColor: Colors.white,
