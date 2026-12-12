@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../kitchen/kitchen_chrome.dart' show KP, KT, kCardDecoration;
+import '../widgets/adaptive_layout.dart' show AppEmptyState;
 import '../kitchen/kitchen_widgets.dart' show RemovableFilterChip;
 import 'detail_transaksi.dart';
 import 'kasir_model.dart';
@@ -174,12 +175,49 @@ class _RiwayatPageState extends State<RiwayatPage> {
                   ),
                 ),
               ),
+            Padding(
+              padding: EdgeInsets.fromLTRB(
+                tablet ? padH : 20,
+                0,
+                tablet ? 16 : 20,
+                10,
+              ),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  _range == null ? 'Riwayat Transaksi' : 'Riwayat',
+                  style: ks(17, w: FontWeight.w700, c: KP.ink),
+                ),
+              ),
+            ),
             Expanded(
               child: list.isEmpty
-                  ? Center(
-                      child: Text(
-                        'Transaksi tidak ditemukan',
-                        style: ks(KT.secondary, c: KP.inkSoft),
+                  ? Padding(
+                      padding: EdgeInsets.fromLTRB(
+                        tablet ? padH : 20,
+                        4,
+                        tablet ? 16 : 20,
+                        0,
+                      ),
+                      child: Align(
+                        alignment: Alignment.topCenter,
+                        child: AppEmptyState(
+                          icon: store.riwayat.isEmpty
+                              ? Icons.receipt_long_outlined
+                              : _range != null
+                                  ? Icons.event_busy_outlined
+                                  : Icons.search_off_rounded,
+                          title: store.riwayat.isEmpty
+                              ? 'Belum ada transaksi'
+                              : _range != null && _query.trim().isEmpty
+                                  ? 'Tidak ada transaksi di tanggal ini'
+                                  : 'Transaksi tidak ditemukan',
+                          subtitle: store.riwayat.isEmpty
+                              ? 'Transaksi yang sudah dibuat akan muncul di sini.'
+                              : _range != null && _query.trim().isEmpty
+                                  ? 'Coba pilih rentang tanggal lain untuk melihat riwayat.'
+                                  : 'Tidak ada transaksi yang sesuai dengan pencarian atau tanggal.',
+                        ),
                       ),
                     )
                   : ListView(
@@ -231,6 +269,13 @@ class _RiwayatPageState extends State<RiwayatPage> {
                               trx: activeTrx,
                               padding: const EdgeInsets.all(20),
                               stickyTotal: true,
+                              onOpenFullPage: () => Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) =>
+                                      DetailTransaksiPage(trx: activeTrx),
+                                ),
+                              ),
                             ),
                     ),
                   ),

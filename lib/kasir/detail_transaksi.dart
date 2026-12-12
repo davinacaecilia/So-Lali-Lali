@@ -38,12 +38,14 @@ class DetailTransaksiBody extends StatelessWidget {
   final Transaksi trx;
   final EdgeInsetsGeometry padding;
   final bool stickyTotal;
+  final VoidCallback? onOpenFullPage;
 
   const DetailTransaksiBody({
     super.key,
     required this.trx,
     this.padding = const EdgeInsets.fromLTRB(20, 18, 20, 24),
     this.stickyTotal = false,
+    this.onOpenFullPage,
   });
 
   @override
@@ -111,6 +113,29 @@ class DetailTransaksiBody extends StatelessWidget {
                       ),
                     ),
                   ),
+                  if (onOpenFullPage != null) ...[
+                    const SizedBox(width: 8),
+                    Tooltip(
+                      message: 'Buka halaman penuh',
+                      child: InkWell(
+                        onTap: onOpenFullPage,
+                        borderRadius: BorderRadius.circular(10),
+                        child: Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: KP.cream,
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: KP.line),
+                          ),
+                          child: const Icon(
+                            Icons.open_in_full_rounded,
+                            size: 18,
+                            color: KP.brown,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ],
               ),
               const SizedBox(height: 14),

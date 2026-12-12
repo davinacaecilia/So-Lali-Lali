@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../kitchen/kitchen_chrome.dart' show KP, KT;
 import 'konfirmasi.dart';
+import '../constants/menu_options.dart' show menuIconForCategory;
 import 'kasir_model.dart';
 import 'kasir_theme.dart';
 import 'kasir_widgets.dart';
@@ -228,6 +229,7 @@ class _CartRow extends StatelessWidget {
                   width: compact ? 48 : 64,
                   height: compact ? 48 : 64,
                   radius: compact ? 10 : 12,
+                  fallbackIcon: menuIconForCategory(menu.kategoriKey),
                 ),
                 SizedBox(width: compact ? 10 : 14),
                 Expanded(

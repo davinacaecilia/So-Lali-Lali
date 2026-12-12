@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../kitchen/kitchen_chrome.dart' show KP, KT, kCardDecoration;
+import '../widgets/app_toast.dart';
 import 'kasir_model.dart';
 import 'kasir_theme.dart';
 import 'kasir_widgets.dart';
@@ -129,9 +130,7 @@ class _KonfirmasiPageState extends State<KonfirmasiPage> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _menyimpan = false);
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text('$e')));
+      showErrorToast(ScaffoldMessenger.of(context), '$e');
     }
   }
 
