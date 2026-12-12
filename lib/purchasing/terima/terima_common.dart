@@ -120,24 +120,24 @@ class TBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-        decoration: BoxDecoration(
-          color: bg,
-          borderRadius: BorderRadius.circular(PurchaseTokens.pillRadius),
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+    decoration: BoxDecoration(
+      color: bg,
+      borderRadius: BorderRadius.circular(PurchaseTokens.pillRadius),
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 7,
+          height: 7,
+          decoration: BoxDecoration(color: fg, shape: BoxShape.circle),
         ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 7,
-              height: 7,
-              decoration: BoxDecoration(color: fg, shape: BoxShape.circle),
-            ),
-            const SizedBox(width: 6),
-            Text(label, style: ks(12, w: FontWeight.w600, c: fg)),
-          ],
-        ),
-      );
+        const SizedBox(width: 6),
+        Text(label, style: ks(12, w: FontWeight.w600, c: fg)),
+      ],
+    ),
+  );
 }
 
 class TButton extends StatelessWidget {
@@ -168,10 +168,10 @@ class TButton extends StatelessWidget {
             alignment: Alignment.center,
             decoration: outlined
                 ? BoxDecoration(
-                    borderRadius:
-                        BorderRadius.circular(PurchaseTokens.buttonRadius),
-                    border: Border.all(color: KP.navy),
-                  )
+              borderRadius:
+              BorderRadius.circular(PurchaseTokens.buttonRadius),
+              border: Border.all(color: KP.navy),
+            )
                 : null,
             child: Row(
               mainAxisSize: MainAxisSize.min,
@@ -192,7 +192,24 @@ class TButton extends StatelessWidget {
 
 class TWarnBox extends StatelessWidget {
   final String text;
-  const TWarnBox(this.text, {super.key});
+
+  /// Bagian dari [text] yang ditebalkan (mis. "4 hari"). Opsional.
+  final String? boldText;
+  const TWarnBox(this.text, {super.key, this.boldText});
+
+  Widget _isi() {
+    final style = ts(12, FontWeight.w400, AppColors.menungguText, h: 1.4);
+    final b = boldText;
+    final i = (b == null || b.isEmpty) ? -1 : text.indexOf(b);
+    if (i < 0) return Text(text, style: style);
+    return Text.rich(
+      TextSpan(style: style, children: [
+        TextSpan(text: text.substring(0, i)),
+        TextSpan(text: b, style: const TextStyle(fontWeight: FontWeight.w700)),
+        TextSpan(text: text.substring(i + b!.length)),
+      ]),
+    );
+  }
 
   @override
   Widget build(BuildContext context) => Container(
@@ -208,7 +225,7 @@ class TWarnBox extends StatelessWidget {
       children: [
         const Icon(Icons.info_outline, size: 18, color: AppColors.menungguText),
         const SizedBox(width: 8),
-        Expanded(child: Text(text, style: ts(12, FontWeight.w400, AppColors.menungguText, h: 1.4))),
+        Expanded(child: _isi()),
       ],
     ),
   );

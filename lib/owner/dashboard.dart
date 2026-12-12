@@ -3,7 +3,8 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
-import '../constants/ingredient_options.dart' show cloudinaryResize, unitByKey;
+import '../constants/ingredient_options.dart'
+    show cloudinaryResize, formatQty, unitByKey;
 import '../models/ingredient.dart' show Ingredient;
 import '../models/waste_data.dart' show WasteItem;
 import '../services/ingredient_service.dart';
@@ -44,14 +45,8 @@ class _Gerak {
   String get waktu => akWaktu(at);
 }
 
-String _fmtQty(int base, String unitKey, {String sign = ''}) {
-  final u = unitByKey(unitKey);
-  final v = base / u.factor;
-  final t = v == v.roundToDouble()
-      ? v.round().toString()
-      : v.toStringAsFixed(2).replaceFirst(RegExp(r'\.?0+$'), '');
-  return '$sign$t ${u.label}';
-}
+String _fmtQty(int base, String unitKey, {String sign = ''}) =>
+    '$sign${formatQty(base, unitByKey(unitKey))}';
 
 /// Gabungkan semua sumber pergerakan stok, terbaru dulu.
 List<_Gerak> _susunGerakan({
@@ -169,11 +164,11 @@ class _DashboardOwnerPageState extends State<DashboardOwnerPage> {
     void on<T>(Stream<T> st, void Function(T) f) =>
         _subs.add(st.listen((v) { if (mounted) setState(() => f(v)); }, onError: (_) {}));
     on(IngredientService.instance.watchAll(),
-        (List<Ingredient> l) => _ing = {for (final i in l) i.id: i});
+            (List<Ingredient> l) => _ing = {for (final i in l) i.id: i});
     on(WasteService.instance.watchAll(), (List<WasteItem> l) => _waste = l);
     on(OpnameService.instance.watchAll(), (List<OpnameSession> l) => _sesi = l);
     on(TransactionService.instance.watchRecent(),
-        (List<QueryDocumentSnapshot<Map<String, dynamic>>> l) => _trx = l);
+            (List<QueryDocumentSnapshot<Map<String, dynamic>>> l) => _trx = l);
   }
 
   @override
@@ -272,7 +267,7 @@ class _DashboardOwnerPageState extends State<DashboardOwnerPage> {
                     children: [
                       const TextSpan(
                         text:
-                            'Jumlah kali aktivitas pergerakan stok per hari:\n• ',
+                        'Jumlah kali aktivitas pergerakan stok per hari:\n• ',
                       ),
                       TextSpan(
                         text: 'Masuk',
@@ -304,13 +299,13 @@ class _DashboardOwnerPageState extends State<DashboardOwnerPage> {
   }
 
   void _lihatAktivitas() => Navigator.pushReplacement(
-        context,
-        PageRouteBuilder(
-          pageBuilder: (_, __, ___) => const AktivitasPage(),
-          transitionDuration: Duration.zero,
-          reverseTransitionDuration: Duration.zero,
-        ),
-      );
+    context,
+    PageRouteBuilder(
+      pageBuilder: (_, __, ___) => const AktivitasPage(),
+      transitionDuration: Duration.zero,
+      reverseTransitionDuration: Duration.zero,
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -464,17 +459,17 @@ class _DashboardOwnerPageState extends State<DashboardOwnerPage> {
 
 // ============================ KOMPONEN ============================
 BoxDecoration _dashCardDeco() => BoxDecoration(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(16),
-      border: Border.all(color: KP.line),
-      boxShadow: const [
-        BoxShadow(
-          color: Color(0x0A000000),
-          blurRadius: 8,
-          offset: Offset(0, 2),
-        ),
-      ],
-    );
+  color: Colors.white,
+  borderRadius: BorderRadius.circular(16),
+  border: Border.all(color: KP.line),
+  boxShadow: const [
+    BoxShadow(
+      color: Color(0x0A000000),
+      blurRadius: 8,
+      offset: Offset(0, 2),
+    ),
+  ],
+);
 
 class _SectionTitle extends StatelessWidget {
   final String text;
@@ -483,12 +478,12 @@ class _SectionTitle extends StatelessWidget {
   final VoidCallback? onInfo;
   final GlobalKey? infoKey;
   const _SectionTitle(
-    this.text, {
-    this.action,
-    this.onAction,
-    this.onInfo,
-    this.infoKey,
-  });
+      this.text, {
+        this.action,
+        this.onAction,
+        this.onInfo,
+        this.infoKey,
+      });
 
   @override
   Widget build(BuildContext context) {
@@ -679,20 +674,20 @@ class _WeeklyChartState extends State<_WeeklyChart> {
   int? _selectedDay;
 
   Widget _legend(Color c, String t) => Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 10,
-            height: 10,
-            decoration: BoxDecoration(
-              color: c,
-              borderRadius: BorderRadius.circular(3),
-            ),
-          ),
-          const SizedBox(width: 6),
-          Text(t, style: ks(12, w: FontWeight.w500, c: KP.inkSoft)),
-        ],
-      );
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Container(
+        width: 10,
+        height: 10,
+        decoration: BoxDecoration(
+          color: c,
+          borderRadius: BorderRadius.circular(3),
+        ),
+      ),
+      const SizedBox(width: 6),
+      Text(t, style: ks(12, w: FontWeight.w500, c: KP.inkSoft)),
+    ],
+  );
 
   int get _niceMax {
     var m = 0;
@@ -817,9 +812,9 @@ class _WeeklyChartState extends State<_WeeklyChart> {
                                       height: _h,
                                       child: Row(
                                         mainAxisAlignment:
-                                            MainAxisAlignment.center,
+                                        MainAxisAlignment.center,
                                         crossAxisAlignment:
-                                            CrossAxisAlignment.end,
+                                        CrossAxisAlignment.end,
                                         children: [
                                           _bar(_kMasukColor, widget.data[i].$1,
                                               maxVal, anim, i == todayIdx),
@@ -863,7 +858,7 @@ class _WeeklyChartState extends State<_WeeklyChart> {
                 ),
               ],
             ),
-            ),
+          ),
         ],
       ),
     );
@@ -1009,12 +1004,12 @@ class _GerakThumb extends StatelessWidget {
   final Color bg;
   final Color iconColor;
   const _GerakThumb(
-    this.photoUrl, {
-    this.size = 44,
-    this.radius = 12,
-    this.bg = KP.cream,
-    this.iconColor = KP.brown,
-  });
+      this.photoUrl, {
+        this.size = 44,
+        this.radius = 12,
+        this.bg = KP.cream,
+        this.iconColor = KP.brown,
+      });
 
   @override
   Widget build(BuildContext context) {
@@ -1033,14 +1028,14 @@ class _GerakThumb extends StatelessWidget {
       child: (url == null || url.isEmpty)
           ? fallback
           : Image.network(
-              cloudinaryResize(url, width: 120, height: 120),
-              width: size,
-              height: size,
-              fit: BoxFit.cover,
-              loadingBuilder: (_, child, progress) =>
-                  progress == null ? child : fallback,
-              errorBuilder: (_, __, ___) => fallback,
-            ),
+        cloudinaryResize(url, width: 120, height: 120),
+        width: size,
+        height: size,
+        fit: BoxFit.cover,
+        loadingBuilder: (_, child, progress) =>
+        progress == null ? child : fallback,
+        errorBuilder: (_, __, ___) => fallback,
+      ),
     );
   }
 }
@@ -1098,17 +1093,17 @@ class _GerakCard extends StatelessWidget {
       decoration: _dashCardDeco(),
       child: items.isEmpty
           ? Padding(
-              padding: const EdgeInsets.symmetric(vertical: 24),
-              child: Center(
-                  child: Text('Belum ada pergerakan',
-                      style: ks(13, w: FontWeight.w400, c: KP.inkSoft))),
-            )
+        padding: const EdgeInsets.symmetric(vertical: 24),
+        child: Center(
+            child: Text('Belum ada pergerakan',
+                style: ks(13, w: FontWeight.w400, c: KP.inkSoft))),
+      )
           : Column(children: [
-              for (int i = 0; i < items.length; i++) ...[
-                if (i > 0) const Divider(height: 1, color: KP.line),
-                _GerakRow(items[i]),
-              ],
-            ]),
+        for (int i = 0; i < items.length; i++) ...[
+          if (i > 0) const Divider(height: 1, color: KP.line),
+          _GerakRow(items[i]),
+        ],
+      ]),
     );
   }
 }
@@ -1145,19 +1140,19 @@ class _RincianPergerakanPageState extends State<RincianPergerakanPage> {
               child: list.isEmpty
                   ? Center(child: Text('Belum ada pergerakan', style: ks(14, c: KP.inkSoft)))
                   : ListView(
-                      padding: EdgeInsets.only(bottom: 16 + MediaQuery.of(context).padding.bottom),
-                      children: [
-                        for (int i = 0; i < list.length; i++) ...[
-                          if (i == 0 || _hariLabel(list[i]) != _hariLabel(list[i - 1]))
-                            Padding(
-                              padding: EdgeInsets.fromLTRB(25, i == 0 ? 0 : 18, 25, 10),
-                              child: Text(_hariLabel(list[i]),
-                                  style: ks(17, w: FontWeight.w700, c: KP.ink)),
-                            ),
-                          _LogTile(list[i]),
-                        ],
-                      ],
-                    ),
+                padding: EdgeInsets.only(bottom: 16 + MediaQuery.of(context).padding.bottom),
+                children: [
+                  for (int i = 0; i < list.length; i++) ...[
+                    if (i == 0 || _hariLabel(list[i]) != _hariLabel(list[i - 1]))
+                      Padding(
+                        padding: EdgeInsets.fromLTRB(25, i == 0 ? 0 : 18, 25, 10),
+                        child: Text(_hariLabel(list[i]),
+                            style: ks(17, w: FontWeight.w700, c: KP.ink)),
+                      ),
+                    _LogTile(list[i]),
+                  ],
+                ],
+              ),
             ),
           ),
         ],

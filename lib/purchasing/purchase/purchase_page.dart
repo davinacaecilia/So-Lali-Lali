@@ -19,7 +19,6 @@ import 'purchase_widgets.dart';
 // Filter chip: null = Semua
 const List<MapEntry<String, PoStatus?>> _filters = [
   MapEntry('Semua', null),
-  MapEntry('Draft', PoStatus.draft),
   MapEntry('Menunggu', PoStatus.menunggu),
   MapEntry('Diproses', PoStatus.diproses),
   MapEntry('Diterima', PoStatus.diterima),
@@ -72,10 +71,10 @@ class _PurchasePageState extends State<PurchasePage> {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-        listenable:
-            Listenable.merge([PoService.instance, KitchenStore.instance]),
-        builder: (context, _) => _body(context),
-      );
+    listenable:
+    Listenable.merge([PoService.instance, KitchenStore.instance]),
+    builder: (context, _) => _body(context),
+  );
 
   void _openBuatPoManual() {
     Navigator.push(
@@ -95,9 +94,9 @@ class _PurchasePageState extends State<PurchasePage> {
         .where((e) => filter == null || e.status == filter)
         .where((e) => _cocokTanggal(e.createdAt))
         .where((e) =>
-            q.isEmpty ||
-            e.code.toLowerCase().contains(q) ||
-            e.supplier.toLowerCase().contains(q))
+    q.isEmpty ||
+        e.code.toLowerCase().contains(q) ||
+        e.supplier.toLowerCase().contains(q))
         .toList();
 
     final requests = KitchenStore.instance.requests
@@ -107,7 +106,7 @@ class _PurchasePageState extends State<PurchasePage> {
         .where((r) => q.isEmpty || r.kode.toLowerCase().contains(q))
         .toList();
     final visibleRequests =
-        requests.length > 5 ? requests.take(5).toList() : requests;
+    requests.length > 5 ? requests.take(5).toList() : requests;
     final layout = KasirAdaptive.of(context);
 
     final searchAndRequests = Column(
@@ -133,9 +132,9 @@ class _PurchasePageState extends State<PurchasePage> {
                   height: 52,
                   decoration: _range != null
                       ? BoxDecoration(
-                          borderRadius: BorderRadius.circular(18),
-                          border: Border.all(color: KP.orange),
-                        )
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(color: KP.orange),
+                  )
                       : kCardDecoration(),
                   child: Icon(
                     Icons.calendar_month_rounded,
@@ -151,7 +150,7 @@ class _PurchasePageState extends State<PurchasePage> {
           const SizedBox(height: 10),
           RemovableFilterChip(
             label:
-                '${formatTanggal(_range!.start)} - ${formatTanggal(_range!.end)}',
+            '${formatTanggal(_range!.start)} - ${formatTanggal(_range!.end)}',
             onRemove: () => setState(() => _range = null),
           ),
         ],
@@ -163,22 +162,22 @@ class _PurchasePageState extends State<PurchasePage> {
           badgeCount: requests.length,
           trailing: requests.length > 5
               ? TextButton(
-                  onPressed: () => Navigator.push(
-                    context,
-                    slideFromRightRoute(
-                      const SemuaRequestRestockPage(),
-                    ),
-                  ),
-                  style: TextButton.styleFrom(
-                    minimumSize: const Size(44, 36),
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  ),
-                  child: Text(
-                    'Lihat semua',
-                    style: ks(13, w: FontWeight.w700, c: KP.navy),
-                  ),
-                )
+            onPressed: () => Navigator.push(
+              context,
+              slideFromRightRoute(
+                const SemuaRequestRestockPage(),
+              ),
+            ),
+            style: TextButton.styleFrom(
+              minimumSize: const Size(44, 36),
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            child: Text(
+              'Lihat semua',
+              style: ks(13, w: FontWeight.w700, c: KP.navy),
+            ),
+          )
               : null,
         ),
         const SizedBox(height: 12),
@@ -192,8 +191,8 @@ class _PurchasePageState extends State<PurchasePage> {
               code: r.kode,
               doneCount: r.items
                   .where((it) =>
-                      PoService.instance.supplierUntuk(r.kode, it.bahan.nama) !=
-                      null)
+              PoService.instance.supplierUntuk(r.kode, it.bahan.nama) !=
+                  null)
                   .length,
               totalCount: r.items.length,
               onTap: () => _openRequest(r),
@@ -213,7 +212,7 @@ class _PurchasePageState extends State<PurchasePage> {
               child: InkWell(
                 onTap: _openBuatPoManual,
                 borderRadius:
-                    BorderRadius.circular(PurchaseTokens.buttonRadius),
+                BorderRadius.circular(PurchaseTokens.buttonRadius),
                 child: const SizedBox(
                   width: 44,
                   height: 44,
@@ -342,7 +341,7 @@ class _SectionHeader extends StatelessWidget {
                 const SizedBox(width: 8),
                 Container(
                   padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                   decoration: BoxDecoration(
                     color: KP.cream,
                     borderRadius: BorderRadius.circular(12),
@@ -535,13 +534,13 @@ class _SemuaRequestRestockPageState extends State<SemuaRequestRestockPage> {
           Expanded(
             child: ListenableBuilder(
               listenable:
-                  Listenable.merge([PoService.instance, KitchenStore.instance]),
+              Listenable.merge([PoService.instance, KitchenStore.instance]),
               builder: (context, _) {
                 final q = _query.trim().toLowerCase();
                 final requests = KitchenStore.instance.requests
                     .where((r) =>
-                        PoService.instance.statusEfektif(r) ==
-                        RestockStatus.diproses)
+                PoService.instance.statusEfektif(r) ==
+                    RestockStatus.diproses)
                     .where((r) => PoService.instance.butuhPo(r))
                     .where((r) => q.isEmpty || r.kode.toLowerCase().contains(q))
                     .toList();
@@ -571,9 +570,9 @@ class _SemuaRequestRestockPageState extends State<SemuaRequestRestockPage> {
                             code: r.kode,
                             doneCount: r.items
                                 .where((it) =>
-                                    PoService.instance
-                                        .supplierUntuk(r.kode, it.bahan.nama) !=
-                                    null)
+                            PoService.instance
+                                .supplierUntuk(r.kode, it.bahan.nama) !=
+                                null)
                                 .length,
                             totalCount: r.items.length,
                             onTap: () => _openRequestRestock(context, r),
