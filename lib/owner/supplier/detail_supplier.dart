@@ -2,6 +2,8 @@ import '../../kitchen/kitchen_chrome.dart' show KP, KitchenTopBar, kCardDecorati
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+
+import '../../widgets/app_toast.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../constants/ingredient_options.dart' show formatQty;
@@ -194,9 +196,7 @@ class _DetailSupplierPageState extends State<DetailSupplierPage> {
 
   void _pesan(String teks) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(teks)));
+    showErrorToast(ScaffoldMessenger.of(context), teks);
   }
 
   /// Jalankan aksi tulis ke Firestore, tampilkan hasilnya sebagai snackbar.

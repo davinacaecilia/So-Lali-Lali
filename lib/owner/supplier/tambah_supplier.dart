@@ -1,5 +1,4 @@
 import '../../kitchen/kitchen_chrome.dart' show KP, KT, KitchenTopBar, KitchenFilterButton, kCardDecoration;
-import '../../kasir/kasir_theme.dart' show ks;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -345,7 +344,11 @@ class _TambahSupplierPageState extends State<TambahSupplierPage> {
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         Text('Berikutnya',
-                            style: ks(16, w: FontWeight.w700)),
+                            style: ks(
+                              16,
+                              w: FontWeight.w700,
+                              c: _valid ? Colors.white : AppColors.buttonText,
+                            )),
                         SizedBox(width: 8),
                         Icon(Icons.arrow_forward, size: 18),
                       ],

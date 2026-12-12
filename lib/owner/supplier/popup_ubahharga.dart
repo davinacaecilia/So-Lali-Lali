@@ -334,7 +334,7 @@ class _UbahHargaSheetState extends State<UbahHargaSheet> {
           Switch(
             value: _utama,
             onChanged: (v) => setState(() => _utama = v),
-            activeColor: Colors.white,
+            activeThumbColor: Colors.white,
             activeTrackColor: AppColors.green,
             inactiveThumbColor: Colors.white,
             inactiveTrackColor: AppColors.sheetRadioOff,
@@ -388,7 +388,11 @@ class _UbahHargaSheetState extends State<UbahHargaSheet> {
         onPressed: _valid ? _simpan : null,
         icon: const Icon(Icons.check_circle_outline, size: 22),
         label: Text('Simpan Perubahan',
-            style: ks(16, w: FontWeight.w700)),
+            style: ks(
+              16,
+              w: FontWeight.w700,
+              c: _valid ? Colors.white : AppColors.mutedIcon,
+            )),
         style: ElevatedButton.styleFrom(
           elevation: 0,
           backgroundColor: KP.orange,

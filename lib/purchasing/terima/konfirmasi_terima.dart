@@ -1,6 +1,8 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+
+import '../../widgets/app_toast.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../kitchen/kitchen_chrome.dart' show KP;
@@ -102,7 +104,10 @@ class _KonfirmasiTerimaPageState extends State<KonfirmasiTerimaPage> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _kirim = false);
-      messenger.showSnackBar(SnackBar(content: Text('$e'.replaceFirst('ServiceException: ', ''))));
+      showErrorToast(
+        messenger,
+        '$e'.replaceFirst('ServiceException: ', ''),
+      );
       return;
     }
     if (!mounted) return;

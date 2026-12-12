@@ -247,9 +247,7 @@ class DetailPoPage extends StatelessWidget {
       try {
         await PoService.instance.ajukanDraft(po!);
       } catch (e) {
-        messenger.showSnackBar(
-          SnackBar(content: Text('Gagal mengajukan PO: $e')),
-        );
+        showErrorToast(messenger, 'Gagal mengajukan PO: $e');
         return;
       }
     }

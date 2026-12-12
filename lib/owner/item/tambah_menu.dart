@@ -1,8 +1,9 @@
 import '../../kitchen/kitchen_chrome.dart' show KP, KT, KitchenTopBar, KitchenSearchRow, kCardDecoration;
-import '../../kasir/kasir_theme.dart' show ks;
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+
+import '../../widgets/app_toast.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 
@@ -89,7 +90,7 @@ class _TambahMenuBaruPageState extends State<TambahMenuBaruPage> {
               width: 42,
               height: 4,
               decoration: BoxDecoration(
-                color: KP.brown.withOpacity(0.3),
+                color: KP.brown.withValues(alpha: 0.3),
                 borderRadius: BorderRadius.circular(10),
               ),
             ),
@@ -165,7 +166,7 @@ class _TambahMenuBaruPageState extends State<TambahMenuBaruPage> {
 
   void _pesan(String teks) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(teks)));
+    showErrorToast(ScaffoldMessenger.of(context), teks);
   }
 
   // ---------- Lanjut ke langkah 2 ----------
@@ -271,7 +272,11 @@ class _TambahMenuBaruPageState extends State<TambahMenuBaruPage> {
                         children: [
                           Text(
                             'Berikutnya',
-                            style: ks(15, w: FontWeight.w700),
+                            style: ks(
+                              15,
+                              w: FontWeight.w700,
+                              c: _valid ? Colors.white : _btnDisabledText,
+                            ),
                           ),
                           SizedBox(width: 6),
                           Icon(Icons.arrow_forward, size: 18),

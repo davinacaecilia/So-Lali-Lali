@@ -1,5 +1,4 @@
 import '../../kitchen/kitchen_chrome.dart' show KP, KT, KitchenTopBar, KitchenSearchRow, kCardDecoration;
-import '../../kasir/kasir_theme.dart' show ks;
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -12,6 +11,7 @@ import '../../purchasing/purchase/purchase_widgets.dart' show SheetDropdownField
 import '../../services/cloudinary_service.dart';
 import '../../services/ingredient_service.dart';
 import '../../widgets/adaptive_layout.dart';
+import '../../widgets/app_toast.dart';
 import '../partials/colors.dart';
 
 /// Hasil yang dikembalikan saat halaman edit ditutup.
@@ -100,9 +100,7 @@ class _EditInformasiBahanPageState extends State<EditInformasiBahanPage> {
 
   void _pesan(String teks) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(teks)));
+    showErrorToast(ScaffoldMessenger.of(context), teks);
   }
 
   // ---------- Foto ----------
@@ -122,7 +120,7 @@ class _EditInformasiBahanPageState extends State<EditInformasiBahanPage> {
               width: 42,
               height: 4,
               decoration: BoxDecoration(
-                color: KP.brown.withOpacity(0.3),
+                color: KP.brown.withValues(alpha: 0.3),
                 borderRadius: BorderRadius.circular(10),
               ),
             ),
@@ -239,9 +237,7 @@ class _EditInformasiBahanPageState extends State<EditInformasiBahanPage> {
       );
       if (!mounted) return;
 
-      messenger
-        ..hideCurrentSnackBar()
-        ..showSnackBar(const SnackBar(content: Text('Perubahan disimpan')));
+      showSuccessToast(messenger, 'Perubahan disimpan');
       Navigator.pop(context, const EditBahanResult());
     } on ServiceException catch (e) {
       _pesan(e.message);
@@ -270,9 +266,7 @@ class _EditInformasiBahanPageState extends State<EditInformasiBahanPage> {
       await IngredientService.instance.deleteIngredient(_ing.id);
       if (!mounted) return;
 
-      messenger
-        ..hideCurrentSnackBar()
-        ..showSnackBar(const SnackBar(content: Text('Bahan dihapus')));
+      showSuccessToast(messenger, 'Bahan dihapus');
       Navigator.pop(context, const EditBahanResult(deleted: true));
     } on ServiceException catch (e) {
       _pesan(e.message);
@@ -457,7 +451,7 @@ class _EditInformasiBahanPageState extends State<EditInformasiBahanPage> {
                         style: ElevatedButton.styleFrom(
                           backgroundColor: KP.orange,
                           disabledBackgroundColor:
-                          KP.orange.withOpacity(0.6),
+                          KP.orange.withValues(alpha: 0.6),
                           foregroundColor: Colors.white,
                           elevation: 0,
                           shape: RoundedRectangleBorder(
@@ -480,7 +474,7 @@ class _EditInformasiBahanPageState extends State<EditInformasiBahanPage> {
                             SizedBox(width: 8),
                             Text(
                               'Simpan Perubahan',
-                              style: ks(16, w: FontWeight.w600),
+                              style: ks(16, w: FontWeight.w600, c: Colors.white),
                             ),
                           ],
                         ),
@@ -533,7 +527,7 @@ class _EditInformasiBahanPageState extends State<EditInformasiBahanPage> {
           children: [
             photo,
             // lapisan putih transparan di atas foto
-            Container(color: Colors.white.withOpacity(0.78)),
+            Container(color: Colors.white.withValues(alpha: 0.78)),
             Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
@@ -807,7 +801,7 @@ class _DeleteBahanDialog extends StatelessWidget {
                         ),
                         child: Text(
                           'Hapus',
-                          style: ks(15, w: FontWeight.w700),
+                          style: ks(15, w: FontWeight.w700, c: Colors.white),
                         ),
                       ),
                     ),

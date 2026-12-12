@@ -1,5 +1,6 @@
-import '../../kitchen/kitchen_chrome.dart' show KP, KT, KitchenTopBar, KitchenSearchRow, kCardDecoration;
+import '../../constants/ingredient_options.dart' show cloudinaryResize;
 import '../../kasir/kasir_theme.dart' show ks;
+import '../../kasir/kasir_widgets.dart' show KImage;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -15,6 +16,7 @@ class BahanOption {
   final String unit;
   final double unitPrice; // kompatibilitas: tidak dipakai lagi
   final IconData icon;
+  final String? photoUrl;
 
   const BahanOption({
     this.id = '',
@@ -23,6 +25,7 @@ class BahanOption {
     required this.unit,
     this.unitPrice = 0,
     this.icon = Icons.inventory_2_outlined,
+    this.photoUrl,
   });
 
   factory BahanOption.fromIngredient(Ingredient i) => BahanOption(
@@ -31,6 +34,7 @@ class BahanOption {
     category: i.category.label,
     unit: i.unit.baseLabel,
     icon: _bahanIconFor(i.categoryKey),
+    photoUrl: i.photoUrl,
   );
 }
 
@@ -352,6 +356,15 @@ class _PilihBahanSheetState extends State<PilihBahanSheet> {
   }
 
   Widget _iconBox(BahanOption o) {
+    final url = o.photoUrl?.trim();
+    if (url != null && url.isNotEmpty) {
+      return KImage(
+        cloudinaryResize(url, width: 120),
+        width: 44,
+        height: 44,
+        radius: 8,
+      );
+    }
     return Container(
       width: 44,
       height: 44,
@@ -504,7 +517,7 @@ class _PilihBahanSheetState extends State<PilihBahanSheet> {
                   ),
                   child: Text(
                     'Tambahkan ke Resep',
-                    style: ks(14, w: FontWeight.w700),
+                    style: ks(14, w: FontWeight.w700, c: Colors.white),
                   ),
                 ),
               ),

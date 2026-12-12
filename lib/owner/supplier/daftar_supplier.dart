@@ -180,6 +180,10 @@ class _DaftarSupplierPageState extends State<DaftarSupplierPage> {
       body = AdaptiveStickyListLayout(
         bottomPadding: 96 + clear,
         scrollToTopBottom: 86 + clear,
+        onRefresh: () async {
+          setState(() {});
+          await Future<void>.delayed(const Duration(milliseconds: 350));
+        },
         header: searchHeader,
         body: _buildBody(list, tablet: true),
       );
@@ -282,11 +286,59 @@ class _DaftarSupplierPageState extends State<DaftarSupplierPage> {
     if (_suppliers.isEmpty) {
       return Center(
         child: Padding(
-          padding: EdgeInsets.symmetric(horizontal: 40),
-          child: Text(
-            'Belum ada supplier.\nTekan tombol + untuk menambahkan.',
-            textAlign: TextAlign.center,
-            style: ks(15, c: AppColors.mutedText, h: 1.5),
+          padding: const EdgeInsets.only(top: 32),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 72,
+                height: 72,
+                decoration: BoxDecoration(
+                  color: AppColors.peach,
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: const Icon(
+                  Icons.storefront_outlined,
+                  size: 32,
+                  color: AppColors.orangeAccent,
+                ),
+              ),
+              const SizedBox(height: 18),
+              Text(
+                'Belum ada supplier',
+                style: ks(16, w: FontWeight.w700, c: KP.ink),
+              ),
+              const SizedBox(height: 6),
+              SizedBox(
+                width: 270,
+                child: Text(
+                  'Tambahkan supplier pertama Anda untuk mulai mencatat pemasok.',
+                  textAlign: TextAlign.center,
+                  style: ks(13.5, c: AppColors.lightSubtitle, h: 1.45),
+                ),
+              ),
+              const SizedBox(height: 24),
+              SizedBox(
+                width: 220,
+                height: 48,
+                child: ElevatedButton.icon(
+                  onPressed: _tambahSupplier,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: KP.orange,
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                  ),
+                  icon: const Icon(Icons.add, size: 20),
+                  label: Text(
+                    'Tambahkan Supplier',
+                    style: ks(14, w: FontWeight.w600, c: Colors.white),
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       );

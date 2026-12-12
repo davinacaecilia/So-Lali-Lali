@@ -707,7 +707,7 @@ class _PilihBahanSheetState extends State<PilihBahanSheet> {
                 Switch(
                   value: _utama,
                   onChanged: (v) => setState(() => _utama = v),
-                  activeColor: Colors.white,
+                  activeThumbColor: Colors.white,
                   activeTrackColor: _orange,
                   inactiveThumbColor: Colors.white,
                   inactiveTrackColor: const Color(0xFFD3CBBE),
@@ -737,7 +737,7 @@ class _PilihBahanSheetState extends State<PilihBahanSheet> {
               ),
               child: Text(
                 'Tambahkan ke Daftar',
-                style: ks(15, w: FontWeight.w700),
+                style: ks(15, w: FontWeight.w700, c: Colors.white),
               ),
             ),
           ),
@@ -897,7 +897,7 @@ class _PilihBahanSheetState extends State<PilihBahanSheet> {
                   ),
                   child: Text(
                     'Tambahkan ke Resep',
-                    style: ks(14, w: FontWeight.w700),
+                    style: ks(14, w: FontWeight.w700, c: Colors.white),
                   ),
                 ),
               ),

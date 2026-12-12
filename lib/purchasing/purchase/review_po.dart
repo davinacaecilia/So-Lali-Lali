@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../../kasir/kasir_theme.dart' show ks;
+import '../../widgets/app_toast.dart';
+
 import '../../kitchen/kitchen_chrome.dart' show KP;
 import '../../models/purchase_order.dart'
     show PoDraft, PoLine, PoStatus, PurchaseOrder;
@@ -152,9 +153,7 @@ class _ReviewPoPageState extends State<ReviewPoPage> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _submitting = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Gagal mengajukan PO: $e')),
-      );
+      showErrorToast(ScaffoldMessenger.of(context), 'Gagal mengajukan PO: $e');
       return;
     }
 

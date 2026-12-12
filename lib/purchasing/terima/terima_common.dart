@@ -208,7 +208,7 @@ class TWarnBox extends StatelessWidget {
       children: [
         const Icon(Icons.info_outline, size: 18, color: AppColors.menungguText),
         const SizedBox(width: 8),
-        Expanded(child: Text(text, style: ts(12, FontWeight.w400, AppColors.menungguText, h: 1.4))),
+        Expanded(child: Text(text, style: ts(13, FontWeight.w400, AppColors.menungguText, h: 1.4))),
       ],
     ),
   );
@@ -242,7 +242,7 @@ class TItemTile extends StatelessWidget {
               sub,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: ts(11, FontWeight.w400, AppColors.subText),
+              style: ts(13, FontWeight.w400, AppColors.subText),
             ),
           ],
         ),

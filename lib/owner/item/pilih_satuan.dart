@@ -211,7 +211,7 @@ class _PilihSatuanSheetState extends State<_PilihSatuanSheet> {
                     : () => Navigator.pop(context, _selected),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: _btn,
-                  disabledBackgroundColor: _btn.withOpacity(0.5),
+                  disabledBackgroundColor: _btn.withValues(alpha: 0.5),
                   elevation: 0,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(6),

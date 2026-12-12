@@ -166,28 +166,10 @@ class _TerimaPageState extends State<TerimaPage> {
       ],
     );
 
-    final emptyCard = Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(
-        vertical: 24,
-        horizontal: 16,
-      ),
-      decoration: PurchaseTokens.card(),
-      child: Column(
-        children: [
-          const Icon(
-            Icons.inventory_2_outlined,
-            size: 36,
-            color: KP.inkSoft,
-          ),
-          const SizedBox(height: 8),
-          Text(
-            'Belum ada PO yang perlu diterima.',
-            textAlign: TextAlign.center,
-            style: ks(13, w: FontWeight.w400, c: KP.inkSoft),
-          ),
-        ],
-      ),
+    const emptyCard = AppEmptyState(
+      icon: Icons.local_shipping_outlined,
+      title: 'Belum ada PO yang perlu diterima',
+      subtitle: 'PO yang siap diterima akan tampil di sini.',
     );
 
     Widget body;
@@ -196,6 +178,10 @@ class _TerimaPageState extends State<TerimaPage> {
       body = AdaptiveStickyListLayout(
         bottomPadding: 24 + clear,
         scrollToTopBottom: 16 + clear,
+        onRefresh: () async {
+          setState(() {});
+          await Future<void>.delayed(const Duration(milliseconds: 350));
+        },
         header: filterSection,
         body: list.isEmpty
             ? emptyCard
@@ -279,7 +265,9 @@ class _PoCard extends StatelessWidget {
   final TerimaPo po;
   final bool selected;
   final VoidCallback? onTap;
-  const _PoCard({required this.po, this.selected = false, this.onTap});
+  const _PoCard({required this.po})
+      : selected = false,
+        onTap = null;
 
   void _open(BuildContext c) {
     final Widget page = po.status == TerimaStatus.selesai

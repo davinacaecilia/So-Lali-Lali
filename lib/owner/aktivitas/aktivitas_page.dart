@@ -336,13 +336,7 @@ class _AktivitasPageState extends State<AktivitasPage> {
               const SizedBox(height: 10),
               Text(
                 'Belum ada aktivitas',
-                style: ak(14, FontWeight.w600, KP.ink),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                'Data aktivitas yang sesuai akan tampil di sini.',
-                textAlign: TextAlign.center,
-                style: ak(12, FontWeight.w400, KP.inkSoft),
+                style: ak(14, FontWeight.w700, KP.ink),
               ),
             ],
           ),
@@ -699,9 +693,8 @@ class _Card extends StatelessWidget {
   const _Card({
     required this.type,
     required this.item,
-    this.selected = false,
-    this.onTap,
-  });
+  })  : selected = false,
+        onTap = null;
 
   @override
   Widget build(BuildContext context) {
@@ -770,9 +763,9 @@ class _Card extends StatelessWidget {
               ]),
             ),
             Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-              AkBadge(item.status),
+              if (type != 3) AkBadge(item.status),
               if (item.r1 != null) ...[
-                const SizedBox(height: 6),
+                if (type != 3) const SizedBox(height: 6),
                 Text(item.r1!,
                     style: ak(type == 3 ? 14.5 : 11, type == 3 ? FontWeight.w700 : FontWeight.w400,
                         type == 3 ? AppColors.accent : AppColors.neutralText)),
@@ -1194,7 +1187,7 @@ class _AktivitasDetailPreview extends StatelessWidget {
                 style: ak(15, FontWeight.w700, Colors.white),
               ),
               style: ElevatedButton.styleFrom(
-                backgroundColor: KP.navy,
+                backgroundColor: KP.orange,
                 foregroundColor: Colors.white,
                 elevation: 0,
                 shape: RoundedRectangleBorder(

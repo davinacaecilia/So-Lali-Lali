@@ -43,11 +43,13 @@ class _ItemPageState extends State<ItemPage> {
   void _selectTab(int index) {
     if (_tab == index) return;
     setState(() => _tab = index);
-    _pageCtrl.animateToPage(
-      index,
-      duration: const Duration(milliseconds: 280),
-      curve: Curves.easeOutCubic,
-    );
+    if (_pageCtrl.hasClients) {
+      _pageCtrl.animateToPage(
+        index,
+        duration: const Duration(milliseconds: 280),
+        curve: Curves.easeOutCubic,
+      );
+    }
   }
 
   @override
@@ -97,22 +99,48 @@ class _ItemPageState extends State<ItemPage> {
   // PageView + AutomaticKeepAliveClientMixin menjaga stream Firestore kedua tab
   // tetap hidup sehingga animasi geser Bahan <-> Menu mulus tanpa macet/reload.
   Widget _buildTabContent({Widget? tabletTabBar}) {
+    final bahanTab = DaftarBahan(
+      key: const ValueKey('bahan'),
+      openFilter: widget.openFilter,
+      fab: _bahanFab,
+      tabletTabBar: tabletTabBar,
+    );
+    final menuTab = DaftarMenu(
+      key: const ValueKey('menu'),
+      fab: _menuFab,
+      tabletTabBar: tabletTabBar,
+    );
+
+    if (tabletTabBar != null) {
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          IgnorePointer(
+            ignoring: _tab != 0,
+            child: AnimatedOpacity(
+              opacity: _tab == 0 ? 1.0 : 0.0,
+              duration: const Duration(milliseconds: 180),
+              curve: Curves.easeOut,
+              child: bahanTab,
+            ),
+          ),
+          IgnorePointer(
+            ignoring: _tab != 1,
+            child: AnimatedOpacity(
+              opacity: _tab == 1 ? 1.0 : 0.0,
+              duration: const Duration(milliseconds: 180),
+              curve: Curves.easeOut,
+              child: menuTab,
+            ),
+          ),
+        ],
+      );
+    }
+
     return PageView(
       controller: _pageCtrl,
       onPageChanged: (i) => setState(() => _tab = i),
-      children: [
-        DaftarBahan(
-          key: const ValueKey('bahan'),
-          openFilter: widget.openFilter,
-          fab: _bahanFab,
-          tabletTabBar: tabletTabBar,
-        ),
-        DaftarMenu(
-          key: const ValueKey('menu'),
-          fab: _menuFab,
-          tabletTabBar: tabletTabBar,
-        ),
-      ],
+      children: [bahanTab, menuTab],
     );
   }
 

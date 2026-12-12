@@ -154,7 +154,7 @@ class OwnerBottomNav extends StatelessWidget {
                                     child: Icon(
                                       _items[i].$1,
                                       size: 24,
-                                      color: KP.sand.withOpacity(0.85),
+                                      color: KP.sand.withValues(alpha: 0.85),
                                     ),
                                   ),
                                 ),
@@ -169,7 +169,7 @@ class OwnerBottomNav extends StatelessWidget {
                                           : FontWeight.w500,
                                       c: i == index
                                           ? KP.yellow
-                                          : KP.sand.withOpacity(0.8),
+                                          : KP.sand.withValues(alpha: 0.8),
                                     ),
                                   ),
                                 ),
@@ -189,7 +189,7 @@ class OwnerBottomNav extends StatelessWidget {
                               shape: BoxShape.circle,
                               boxShadow: [
                                 BoxShadow(
-                                  color: KP.orange.withOpacity(0.55),
+                                  color: KP.orange.withValues(alpha: 0.55),
                                   blurRadius: 14,
                                   offset: const Offset(0, 5),
                                 ),
@@ -275,7 +275,7 @@ class _NotchPainter extends CustomPainter {
       ..arcToPoint(Offset(left, bottom - r), radius: corner)
       ..close();
 
-    canvas.drawShadow(path, KP.navy.withOpacity(0.55), 10, true);
+    canvas.drawShadow(path, KP.navy.withValues(alpha: 0.55), 10, true);
     canvas.drawPath(
       path,
       Paint()

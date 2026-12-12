@@ -10,6 +10,7 @@ import '../../services/receipt_service.dart' show ReceiptService;
 import '../../models/transaction_data.dart';
 import '../../models/waste_data.dart';
 import '../../services/transaction_service.dart' show TrxStatus;
+import '../../widgets/app_toast.dart';
 import '../partials/colors.dart';
 
 TextStyle ak(double s, FontWeight w, Color c, {double? h}) =>
@@ -351,11 +352,11 @@ Future<bool> akSetuju(BuildContext c,
     await kirim?.call();
   } catch (e) {
     if (c.mounted) {
-      ScaffoldMessenger.of(c).showSnackBar(SnackBar(content: Text('Gagal menyetujui: $e')));
+      showErrorToast(ScaffoldMessenger.of(c), 'Gagal menyetujui: $e');
     }
     return false;
   }
-  if (c.mounted) ScaffoldMessenger.of(c).showSnackBar(SnackBar(content: Text(done)));
+  if (c.mounted) showSuccessToast(ScaffoldMessenger.of(c), done);
   return true;
 }
 
@@ -372,11 +373,11 @@ Future<bool> akTolak(BuildContext c,
     await kirim?.call(r);
   } catch (e) {
     if (c.mounted) {
-      ScaffoldMessenger.of(c).showSnackBar(SnackBar(content: Text('Gagal menolak: $e')));
+      showErrorToast(ScaffoldMessenger.of(c), 'Gagal menolak: $e');
     }
     return false;
   }
-  if (c.mounted) ScaffoldMessenger.of(c).showSnackBar(SnackBar(content: Text(done)));
+  if (c.mounted) showSuccessToast(ScaffoldMessenger.of(c), done);
   return true;
 }
 

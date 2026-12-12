@@ -1,4 +1,4 @@
-import '../../kitchen/kitchen_chrome.dart' show KP, KitchenTopBar;
+import '../../kitchen/kitchen_chrome.dart' show KP, KitchenTopBar, kCardDecoration;
 import 'package:flutter/material.dart';
 import '../../purchasing/purchase/purchase_widgets.dart' show slideFromRightRoute;
 
@@ -132,29 +132,56 @@ class _InformasiMenuPageState extends State<InformasiMenuPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _buildImage(),
-          const SizedBox(height: 14),
-          Text(
-            menu.name,
-            style: ks(24, w: FontWeight.w700, c: _textDark, h: 1.2),
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: kCardDecoration(),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _buildImage(),
+                const SizedBox(height: 14),
+                Text(
+                  menu.name,
+                  style: ks(24, w: FontWeight.w700, c: _textDark, h: 1.2),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  'ID: ${menu.id}',
+                  style: ks(12.5, c: _grey),
+                ),
+              ],
+            ),
           ),
-          const SizedBox(height: 2),
-          Text(
-            'ID: ${menu.id}',
-            style: ks(12.5, c: _grey),
-          ),
-          const SizedBox(height: 28),
+          const SizedBox(height: 16),
 
           // Bagian Detail Menu
-          _buildSectionTitle('Detail Menu', onEdit: _editDetail),
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: kCardDecoration(),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _buildSectionTitle('Detail Menu', onEdit: _editDetail),
+                const SizedBox(height: 16),
+                _buildDetailCard(),
+              ],
+            ),
+          ),
           const SizedBox(height: 16),
-          _buildDetailCard(),
-          const SizedBox(height: 26),
 
           // Bagian Rincian Resep
-          _buildSectionTitle('Rincian Resep', onEdit: _editResep),
-          const SizedBox(height: 14),
-          _buildRecipe(),
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: kCardDecoration(),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _buildSectionTitle('Rincian Resep', onEdit: _editResep),
+                const SizedBox(height: 14),
+                _buildRecipe(),
+              ],
+            ),
+          ),
         ],
       ),
     );
@@ -296,7 +323,7 @@ class _InformasiMenuPageState extends State<InformasiMenuPage> {
         width: double.infinity,
         padding: const EdgeInsets.symmetric(vertical: 22, horizontal: 16),
         decoration: BoxDecoration(
-          color: _beige.withOpacity(0.5),
+          color: _beige.withValues(alpha: 0.5),
           borderRadius: BorderRadius.circular(8),
           border: Border.all(color: _divider),
         ),

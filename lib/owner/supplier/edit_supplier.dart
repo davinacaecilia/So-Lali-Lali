@@ -1,6 +1,7 @@
 import '../../kitchen/kitchen_chrome.dart' show KP, KitchenTopBar;
-import '../../kasir/kasir_theme.dart' show ks;
 import 'package:flutter/material.dart';
+
+import '../../widgets/app_toast.dart';
 import 'package:flutter/services.dart';
 
 import '../../constants/supplier_options.dart';
@@ -171,9 +172,7 @@ class _EditSupplierPageState extends State<EditSupplierPage> {
 
   void _pesan(String teks) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(teks)));
+    showErrorToast(ScaffoldMessenger.of(context), teks);
   }
 
   Future<void> _simpan() async {
@@ -600,7 +599,11 @@ class _EditSupplierPageState extends State<EditSupplierPage> {
                                 )
                               : const Icon(Icons.check_circle_outline, size: 20),
                           label: Text('Simpan Perubahan',
-                              style: ks(15, w: FontWeight.w700)),
+                              style: ks(
+                                15,
+                                w: FontWeight.w700,
+                                c: _valid ? Colors.white : AppColors.buttonText,
+                              )),
                         ),
                       ),
                     ],
@@ -753,7 +756,7 @@ class _HapusSupplierDialog extends StatelessWidget {
                               borderRadius: BorderRadius.circular(8)),
                         ),
                         child: Text('Hapus',
-                            style: ks(15, w: FontWeight.w700)),
+                            style: ks(15, w: FontWeight.w700, c: Colors.white)),
                       ),
                     ),
                   ),
