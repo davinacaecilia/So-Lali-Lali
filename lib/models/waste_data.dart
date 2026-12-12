@@ -41,13 +41,7 @@ class WasteItem {
   /// Jumlah dalam satuan tampil (mis. kg / L / pcs).
   double get displayQuantity => quantity / unit.factor;
 
-  String get formattedQuantity {
-    final v = displayQuantity;
-    final numStr = v == v.roundToDouble()
-        ? v.round().toString()
-        : v.toStringAsFixed(2).replaceFirst(RegExp(r'\.?0+$'), '');
-    return '$numStr ${unit.label}';
-  }
+  String get formattedQuantity => formatQty(quantity, unit);
 
   factory WasteItem.fromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
     final d = doc.data() ?? {};

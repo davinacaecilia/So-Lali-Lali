@@ -100,60 +100,60 @@ class StepperHeader extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 10),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                child: Column(
-                  children: [
-                    Row(
-                      children: [
-                        _StepLabel(
-                          number: '1',
-                          label: 'Pilih item',
-                          active: activeStep == 0,
-                          completed: activeStep > 0,
-                          accent: theme.accent,
-                        ),
-                        Expanded(
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 10),
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(2),
-                              child: SizedBox(
-                                height: 3,
-                                child: Stack(
-                                  children: [
-                                    Container(color: theme.border),
-                                    FractionallySizedBox(
-                                      widthFactor: activeStep >= 1 ? 1.0 : 0.0,
-                                      child: AnimatedContainer(
-                                        duration: dur,
-                                        curve: PurchaseTokens.ease,
-                                        color: theme.accent,
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: Column(
+                    children: [
+                      Row(
+                        children: [
+                          _StepLabel(
+                            number: '1',
+                            label: 'Pilih item',
+                            active: activeStep == 0,
+                            completed: activeStep > 0,
+                            accent: theme.accent,
+                          ),
+                          Expanded(
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 10),
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(2),
+                                child: SizedBox(
+                                  height: 3,
+                                  child: Stack(
+                                    children: [
+                                      Container(color: theme.border),
+                                      FractionallySizedBox(
+                                        widthFactor: activeStep >= 1 ? 1.0 : 0.0,
+                                        child: AnimatedContainer(
+                                          duration: dur,
+                                          curve: PurchaseTokens.ease,
+                                          color: theme.accent,
+                                        ),
                                       ),
-                                    ),
-                                  ],
+                                    ],
+                                  ),
                                 ),
                               ),
                             ),
                           ),
-                        ),
-                        _StepLabel(
-                          number: '2',
-                          label: 'Review',
-                          active: activeStep >= 1,
-                          completed: false,
-                          accent: theme.accent,
-                        ),
-                      ],
-                    ),
-                  ],
+                          _StepLabel(
+                            number: '2',
+                            label: 'Review',
+                            active: activeStep >= 1,
+                            completed: false,
+                            accent: theme.accent,
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
-    ),
     );
   }
 }
@@ -196,13 +196,13 @@ class _StepLabel extends StatelessWidget {
           child: completed
               ? const Icon(Icons.check_rounded, size: 13, color: Colors.white)
               : Text(
-                  number,
-                  style: ks(
-                    11,
-                    w: FontWeight.w700,
-                    c: highlighted ? Colors.white : KP.inkSoft,
-                  ),
-                ),
+            number,
+            style: ks(
+              11,
+              w: FontWeight.w700,
+              c: highlighted ? Colors.white : KP.inkSoft,
+            ),
+          ),
         ),
         const SizedBox(width: 6),
         Text(
@@ -229,12 +229,16 @@ class ItemSupplierCard extends StatefulWidget {
   final ValueChanged<double>? onQtyChanged;
   final VoidCallback? onDelete;
 
+  /// Nama supplier utama bahan ini (bila ada). Dipakai untuk label "Utama".
+  final String? mainSupplier;
+
   const ItemSupplierCard({
     super.key,
     required this.item,
     required this.showCheckbox,
     required this.editableQty,
     this.hasError = false,
+    this.mainSupplier,
     required this.onChecked,
     required this.onPickSupplier,
     this.onQtyChanged,
@@ -335,10 +339,10 @@ class _ItemSupplierCardState extends State<ItemSupplierCard> {
                             ),
                             child: item.checked
                                 ? const Icon(
-                                    Icons.check_rounded,
-                                    size: 15,
-                                    color: Colors.white,
-                                  )
+                              Icons.check_rounded,
+                              size: 15,
+                              color: Colors.white,
+                            )
                                 : null,
                           ),
                         ),
@@ -409,83 +413,88 @@ class _ItemSupplierCardState extends State<ItemSupplierCard> {
               alignment: Alignment.topCenter,
               child: active
                   ? Padding(
-                      padding: const EdgeInsets.only(left: 8, top: 10),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Text(
-                                'Supplier',
-                                style: ks(12.5, w: FontWeight.w600, c: KP.inkSoft),
-                              ),
-                              const Spacer(),
-                              if (hasSupplier &&
-                                  item.lastPrice != null &&
-                                  item.lastPrice! > 0)
-                                Text(
-                                  '${formatPoRupiah(item.lastPrice!)}/${item.unit}',
-                                  style: ks(14, w: FontWeight.w700, c: KP.brown)
-                                      .copyWith(
-                                    fontFeatures: const [
-                                      FontFeature.tabularFigures(),
-                                    ],
-                                  ),
-                                ),
-                            ],
+                padding: const EdgeInsets.only(left: 8, top: 10),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Text(
+                          'Supplier',
+                          style: ks(12.5, w: FontWeight.w600, c: KP.inkSoft),
+                        ),
+                        const Spacer(),
+                        if (hasSupplier &&
+                            item.lastPrice != null &&
+                            item.lastPrice! > 0)
+                          Text(
+                            '${formatPoRupiah(item.lastPrice!)}/${item.unit}',
+                            style: ks(14, w: FontWeight.w700, c: KP.brown)
+                                .copyWith(
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
                           ),
-                          const SizedBox(height: 6),
-                          Semantics(
-                            label: 'Pilih supplier untuk ${item.name}',
-                            button: true,
-                            child: InkWell(
-                              onTap: widget.onPickSupplier,
-                              borderRadius: BorderRadius.circular(12),
-                              child: Container(
-                                height: 48,
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 14,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: Colors.white,
-                                  borderRadius: BorderRadius.circular(12),
-                                  border: Border.all(
-                                    color: widget.hasError && !hasSupplier
-                                        ? theme.error
-                                        : KP.line,
-                                    width: 1.2,
-                                  ),
-                                ),
-                                child: Row(
-                                  children: [
-                                    Icon(
-                                      Icons.storefront_outlined,
-                                      size: 18,
-                                      color: hasSupplier
-                                          ? theme.navy
-                                          : KP.inkSoft,
-                                    ),
-                                    const SizedBox(width: 10),
-                                    Expanded(
-                                      child: AnimatedSwitcher(
-                                        duration: _motionDuration(context, 150),
-                                        layoutBuilder: (current, previous) =>
-                                            Stack(
-                                          alignment: Alignment.centerLeft,
-                                          children: [
-                                            ...previous,
-                                            if (current != null) current,
-                                          ],
-                                        ),
-                                        child: Align(
-                                          key: ValueKey(item.supplier ?? ''),
-                                          alignment: Alignment.centerLeft,
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Semantics(
+                      label: 'Pilih supplier untuk ${item.name}',
+                      button: true,
+                      child: InkWell(
+                        onTap: widget.onPickSupplier,
+                        borderRadius: BorderRadius.circular(12),
+                        child: Container(
+                          height: 48,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: widget.hasError && !hasSupplier
+                                  ? theme.error
+                                  : KP.line,
+                              width: 1.2,
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.storefront_outlined,
+                                size: 18,
+                                color: hasSupplier
+                                    ? theme.navy
+                                    : KP.inkSoft,
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: AnimatedSwitcher(
+                                  duration: _motionDuration(context, 150),
+                                  layoutBuilder: (current, previous) =>
+                                      Stack(
+                                        alignment: Alignment.centerLeft,
+                                        children: [
+                                          ...previous,
+                                          if (current != null) current,
+                                        ],
+                                      ),
+                                  child: Align(
+                                    key: ValueKey(item.supplier ?? ''),
+                                    alignment: Alignment.centerLeft,
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Flexible(
                                           child: Text(
                                             hasSupplier
                                                 ? item.supplier!
                                                 : 'Pilih supplier',
                                             maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
+                                            overflow:
+                                            TextOverflow.ellipsis,
                                             style: ks(
                                               14,
                                               w: hasSupplier
@@ -497,28 +506,38 @@ class _ItemSupplierCardState extends State<ItemSupplierCard> {
                                             ),
                                           ),
                                         ),
-                                      ),
+                                        if (hasSupplier &&
+                                            widget.mainSupplier != null &&
+                                            item.supplier ==
+                                                widget.mainSupplier) ...[
+                                          const SizedBox(width: 8),
+                                          const _UtamaBadge(),
+                                        ],
+                                      ],
                                     ),
-                                    Icon(
-                                      Icons.keyboard_arrow_down_rounded,
-                                      size: 22,
-                                      color: theme.navy,
-                                    ),
-                                  ],
+                                  ),
                                 ),
                               ),
-                            ),
+                              Icon(
+                                Icons.keyboard_arrow_down_rounded,
+                                size: 22,
+                                color: theme.navy,
+                              ),
+                            ],
                           ),
-                          if (widget.hasError && !hasSupplier) ...[
-                            const SizedBox(height: 6),
-                            Text(
-                              'Pilih supplier untuk ${item.name}',
-                              style: ks(12, w: FontWeight.w600, c: theme.error),
-                            ),
-                          ],
-                        ],
+                        ),
                       ),
-                    )
+                    ),
+                    if (widget.hasError && !hasSupplier) ...[
+                      const SizedBox(height: 6),
+                      Text(
+                        'Pilih supplier untuk ${item.name}',
+                        style: ks(12, w: FontWeight.w600, c: theme.error),
+                      ),
+                    ],
+                  ],
+                ),
+              )
                   : const SizedBox.shrink(),
             ),
           ],
@@ -597,6 +616,7 @@ Future<String?> showSupplierPickerSheet({
   required List<String> allSuppliers,
   String? selectedSupplier,
   String? lastUsedSupplier,
+  String? mainSupplier,
 }) {
   return showModalBottomSheet<String>(
     context: context,
@@ -617,6 +637,7 @@ Future<String?> showSupplierPickerSheet({
       allSuppliers: allSuppliers,
       selectedSupplier: selectedSupplier,
       lastUsedSupplier: lastUsedSupplier,
+      mainSupplier: mainSupplier,
     ),
   );
 }
@@ -626,12 +647,14 @@ class _SupplierPickerBody extends StatefulWidget {
   final List<String> allSuppliers;
   final String? selectedSupplier;
   final String? lastUsedSupplier;
+  final String? mainSupplier;
 
   const _SupplierPickerBody({
     required this.itemName,
     required this.allSuppliers,
     required this.selectedSupplier,
     required this.lastUsedSupplier,
+    this.mainSupplier,
   });
 
   @override
@@ -690,16 +713,16 @@ class _SupplierPickerBodyState extends State<_SupplierPickerBody> {
                     ),
                     suffixIcon: _query.isNotEmpty
                         ? IconButton(
-                            onPressed: () {
-                              _searchCtrl.clear();
-                              setState(() => _query = '');
-                            },
-                            icon: const Icon(
-                              Icons.close_rounded,
-                              size: 18,
-                              color: KP.inkSoft,
-                            ),
-                          )
+                      onPressed: () {
+                        _searchCtrl.clear();
+                        setState(() => _query = '');
+                      },
+                      icon: const Icon(
+                        Icons.close_rounded,
+                        size: 18,
+                        color: KP.inkSoft,
+                      ),
+                    )
                         : null,
                     filled: true,
                     fillColor: Colors.white,
@@ -759,8 +782,9 @@ class _SupplierPickerBodyState extends State<_SupplierPickerBody> {
                         ),
                         _SupplierTile(
                           name: widget.lastUsedSupplier!,
+                          isMain: widget.lastUsedSupplier == widget.mainSupplier,
                           selected:
-                              widget.lastUsedSupplier == widget.selectedSupplier,
+                          widget.lastUsedSupplier == widget.selectedSupplier,
                           onTap: () {
                             HapticFeedback.selectionClick();
                             Navigator.pop(context, widget.lastUsedSupplier);
@@ -778,6 +802,7 @@ class _SupplierPickerBodyState extends State<_SupplierPickerBody> {
                       for (final sup in filtered) ...[
                         _SupplierTile(
                           name: sup,
+                          isMain: sup == widget.mainSupplier,
                           selected: sup == widget.selectedSupplier,
                           onTap: () {
                             HapticFeedback.selectionClick();
@@ -797,14 +822,36 @@ class _SupplierPickerBodyState extends State<_SupplierPickerBody> {
   }
 }
 
+/// Label kecil "Utama" di samping nama supplier utama bahan.
+class _UtamaBadge extends StatelessWidget {
+  const _UtamaBadge();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFDFC8),
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Text(
+        'Utama',
+        style: ks(10.5, w: FontWeight.w600, c: const Color(0xFF8A4B14)),
+      ),
+    );
+  }
+}
+
 class _SupplierTile extends StatelessWidget {
   final String name;
   final bool selected;
+  final bool isMain;
   final VoidCallback onTap;
 
   const _SupplierTile({
     required this.name,
     required this.selected,
+    this.isMain = false,
     required this.onTap,
   });
 
@@ -835,13 +882,25 @@ class _SupplierTile extends StatelessWidget {
               ),
               const SizedBox(width: 10),
               Expanded(
-                child: Text(
-                  name,
-                  style: ks(
-                    14.5,
-                    w: selected ? FontWeight.w700 : FontWeight.w500,
-                    c: selected ? kPurchaseAccent : KP.ink,
-                  ),
+                child: Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: ks(
+                          14.5,
+                          w: selected ? FontWeight.w700 : FontWeight.w500,
+                          c: selected ? kPurchaseAccent : KP.ink,
+                        ),
+                      ),
+                    ),
+                    if (isMain) ...[
+                      const SizedBox(width: 8),
+                      const _UtamaBadge(),
+                    ],
+                  ],
                 ),
               ),
               if (selected)
@@ -886,8 +945,8 @@ class OrderSummaryBar extends StatelessWidget {
     final headline = selectedCount == 0
         ? 'Belum ada item dipilih'
         : poCount == 0
-            ? 'Pilih supplier untuk melanjutkan'
-            : '$poCount PO akan dibuat, satu per supplier';
+        ? 'Pilih supplier untuk melanjutkan'
+        : '$poCount PO akan dibuat, satu per supplier';
 
     return Container(
       decoration: BoxDecoration(
@@ -947,26 +1006,26 @@ class OrderSummaryBar extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: enabled ? theme.accent : const Color(0xFFE5DFD3),
                     borderRadius:
-                        BorderRadius.circular(PurchaseTokens.buttonRadius),
+                    BorderRadius.circular(PurchaseTokens.buttonRadius),
                   ),
                   alignment: Alignment.center,
                   child: loading
                       ? const SizedBox(
-                          width: 22,
-                          height: 22,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2.2,
-                            color: Colors.white,
-                          ),
-                        )
+                    width: 22,
+                    height: 22,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2.2,
+                      color: Colors.white,
+                    ),
+                  )
                       : Text(
-                          'Lanjut ke review',
-                          style: ks(
-                            15,
-                            w: FontWeight.w700,
-                            c: enabled ? Colors.white : KP.inkSoft,
-                          ),
-                        ),
+                    'Lanjut ke review',
+                    style: ks(
+                      15,
+                      w: FontWeight.w700,
+                      c: enabled ? Colors.white : KP.inkSoft,
+                    ),
+                  ),
                 ),
               ),
             ],
@@ -981,9 +1040,9 @@ class OrderSummaryBar extends StatelessWidget {
 class _ThousandsFormatter extends TextInputFormatter {
   @override
   TextEditingValue formatEditUpdate(
-    TextEditingValue oldValue,
-    TextEditingValue newValue,
-  ) {
+      TextEditingValue oldValue,
+      TextEditingValue newValue,
+      ) {
     final digits = newValue.text.replaceAll(RegExp(r'[^0-9]'), '');
     if (digits.isEmpty) {
       return const TextEditingValue(
@@ -1089,12 +1148,12 @@ class _MoneyFieldState extends State<MoneyField> {
           ),
           boxShadow: _focused && !widget.readOnly
               ? [
-                  BoxShadow(
-                    color: theme.accent.withValues(alpha: 0.14),
-                    blurRadius: 0,
-                    spreadRadius: 3,
-                  ),
-                ]
+            BoxShadow(
+              color: theme.accent.withValues(alpha: 0.14),
+              blurRadius: 0,
+              spreadRadius: 3,
+            ),
+          ]
               : null,
         ),
         child: Row(
@@ -1230,12 +1289,12 @@ class _ReviewQtyFieldState extends State<_ReviewQtyField> {
           ),
           boxShadow: _focused
               ? [
-                  BoxShadow(
-                    color: theme.accent.withValues(alpha: 0.14),
-                    blurRadius: 0,
-                    spreadRadius: 3,
-                  ),
-                ]
+            BoxShadow(
+              color: theme.accent.withValues(alpha: 0.14),
+              blurRadius: 0,
+              spreadRadius: 3,
+            ),
+          ]
               : null,
         ),
         alignment: Alignment.center,
@@ -1428,7 +1487,7 @@ class _ReviewItemRow extends StatelessWidget {
         final pct = (diffRatio.abs() * 100).round();
         final dir = diffRatio > 0 ? 'Naik' : 'Turun';
         priceDiffText =
-            '$dir $pct% dari harga terakhir (${formatPoRupiah(last)})';
+        '$dir $pct% dari harga terakhir (${formatPoRupiah(last)})';
       }
     }
 
@@ -1732,7 +1791,7 @@ class SuccessView extends StatelessWidget {
     return SuccessPageView(
       title: '$poCount PO Diajukan\nke Owner',
       subtitle:
-          'Purchase Order telah dikirimkan.\nMenunggu persetujuan Owner sebelum diproses.',
+      'Purchase Order telah dikirimkan.\nMenunggu persetujuan Owner sebelum diproses.',
       statusLabel: 'Menunggu persetujuan Owner',
       summary: SummaryCard(
         rows: [
