@@ -11,6 +11,7 @@ import '../../models/ingredient.dart';
 import '../../purchasing/purchase/purchase_widgets.dart' show SheetDropdownField;
 import '../../services/cloudinary_service.dart';
 import '../../services/ingredient_service.dart';
+import '../../widgets/adaptive_layout.dart';
 import '../partials/colors.dart';
 
 /// Hasil yang dikembalikan saat halaman edit ditutup.
@@ -289,9 +290,10 @@ class _EditInformasiBahanPageState extends State<EditInformasiBahanPage> {
         children: [
           _buildHeader(context),
           Expanded(
-            child: SingleChildScrollView(
-              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-              padding: const EdgeInsets.fromLTRB(25, 20, 25, 32),
+            child: AdaptiveCenteredPane(
+              child: SingleChildScrollView(
+                keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                padding: const EdgeInsets.fromLTRB(25, 20, 25, 32),
               child: Form(
                 key: _formKey,
                 child: Column(
@@ -487,6 +489,7 @@ class _EditInformasiBahanPageState extends State<EditInformasiBahanPage> {
                   ],
                 ),
               ),
+            ),
             ),
           ),
         ],

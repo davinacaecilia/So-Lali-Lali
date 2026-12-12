@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 
-import '../../kasir/kasir_theme.dart' show ks;
 import '../../kitchen/kitchen_chrome.dart' show KP, KitchenTopBar;
 import '../../models/purchase_order.dart' show PoStatus, PurchaseOrder, poWaktu;
 import '../../services/po_service.dart' show PoService;
 import '../../services/receipt_service.dart' show ReceiptService;
+import '../../widgets/adaptive_layout.dart';
 import '../../widgets/app_toast.dart';
 import '../partials/colors.dart';
 import '../terima/detail_terima.dart' show DetailTerimaPage;
@@ -33,6 +33,7 @@ class DetailPoPage extends StatelessWidget {
   final String? rejectReason;
   final String receivedAt;
   final PurchaseOrder? po;
+  final bool embedded;
 
   const DetailPoPage({
     super.key,
@@ -44,6 +45,7 @@ class DetailPoPage extends StatelessWidget {
     this.status = PoStatus.diterima,
     this.rejectReason,
     this.receivedAt = '',
+    this.embedded = false,
   });
 
   PoStatus get _status => po?.status ?? status;
@@ -93,17 +95,14 @@ class DetailPoPage extends StatelessWidget {
     final displaySupplier = po?.supplier ?? supplier;
     final displayTotal = po != null ? formatRp(po!.total) : 'Rp 0';
 
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      body: Column(
-        children: [
-          const KitchenTopBar(title: 'Detail Purchase Order'),
-          Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
+    final content = Column(
+      children: [
+        Expanded(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
                   // ---------- HERO STATUS CARD ----------
                   Container(
                     width: double.infinity,
@@ -204,6 +203,19 @@ class DetailPoPage extends StatelessWidget {
                 );
               },
             ),
+        ],
+    );
+
+    if (embedded) return content;
+
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      body: Column(
+        children: [
+          const KitchenTopBar(title: 'Detail Purchase Order'),
+          Expanded(
+            child: AdaptiveCenteredPane(maxWidth: 820, child: content),
+          ),
         ],
       ),
     );

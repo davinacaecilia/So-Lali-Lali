@@ -15,7 +15,7 @@ import 'package:flutter/services.dart';
 
 import '../partials/bottom_nav.dart';
 import '../partials/colors.dart';
-import '../partials/header.dart';
+import '../../widgets/adaptive_layout.dart';
 import '../../purchasing/purchase/purchase_widgets.dart'
     show PurchaseStatusColors, SheetDropdownField, slideFromRightRoute;
 import '../../kitchen/kitchen_model.dart' show KitchenStore, RestockRequest, RestockStatus;
@@ -65,6 +65,7 @@ class _AktivitasPageState extends State<AktivitasPage> {
   DateTimeRange? _range;
   late int _opYear = DateTime.now().year;
   late int _opMonth = DateTime.now().month;
+  String? _selectedCode;
 
   bool get _hasPending => _t <= 2;
 
@@ -192,170 +193,210 @@ class _AktivitasPageState extends State<AktivitasPage> {
 
     final nowYear = DateTime.now().year;
     final opYears = [for (var y = nowYear; y >= nowYear - 2; y--) '$y'];
+    final layout = KasirAdaptive.of(context);
 
-    return Scaffold(
-      extendBody: true,
-      backgroundColor: KP.bg,
-      body: Column(children: [
-        const DashboardHeader(),
-        Expanded(
-          child: ListView(
-            padding: EdgeInsets.fromLTRB(25, 22, 25, 24 + OwnerBottomNav.clearance(context)),
+    final filterSection = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('Aktivitas', style: ak(20, FontWeight.w700, KP.brown)),
+        const SizedBox(height: 12),
+        Row(children: [
+          Expanded(
+            child: _Drop(
+              value: _types[_t],
+              items: const [
+                'Request Restock',
+                'Purchase Order',
+                'Stock Opname',
+                'Transaksi',
+                'Terima',
+                'Waste',
+              ],
+              sheetTitle: 'Pilih Jenis Aktivitas',
+              onChanged: (v) => setState(() {
+                _t = _types.indexOf(v);
+                _filter = const AkFilter();
+                _range = null;
+                _terimaChip = 0;
+                _selectedCode = null;
+              }),
+            ),
+          ),
+          const SizedBox(width: 10),
+          FilterButtonWithBadge(
+            activeCount: _filter.activeCount,
+            onTap: () => _openFilter(baseList),
+          ),
+          if (_t != 2) ...[
+            const SizedBox(width: 10),
+            _buildDateButton(),
+          ],
+        ]),
+        if (!_filter.kosong || (_t != 2 && _range != null)) ...[
+          const SizedBox(height: 10),
+          _buildActiveFilterChips(),
+        ],
+        if (_t == 2) ...[
+          const SizedBox(height: 10),
+          Row(children: [
+            Expanded(
+              child: _Drop(
+                value: '$_opYear',
+                items: opYears,
+                sheetTitle: 'Pilih Tahun',
+                onChanged: (v) => setState(() => _opYear = int.parse(v)),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: _Drop(
+                value: _bulanNama[_opMonth - 1],
+                items: _bulanNama,
+                sheetTitle: 'Pilih Bulan',
+                onChanged: (v) =>
+                    setState(() => _opMonth = _bulanNama.indexOf(v) + 1),
+              ),
+            ),
+          ]),
+        ],
+        if (_t == 4) ...[
+          const SizedBox(height: 12),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(children: [
+              for (int i = 0; i < 3; i++) ...[
+                if (i > 0) const SizedBox(width: 8),
+                GestureDetector(
+                  onTap: () => setState(() => _terimaChip = i),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 200),
+                    height: 40,
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: i == _terimaChip
+                          ? AppColors.barDark
+                          : AppColors.filterRowBg,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      ['Semua', 'Diterima Sebagian', 'Selesai'][i],
+                      maxLines: 1,
+                      softWrap: false,
+                      style: ak(
+                        14,
+                        FontWeight.w600,
+                        i == _terimaChip ? Colors.white : KP.brown,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ]),
+          ),
+        ],
+      ],
+    );
+
+    final listChildren = <Widget>[
+      if (_hasPending &&
+          !(_t == 0 && pendingPo.isEmpty) &&
+          !(_t == 1 && pendingReq.isEmpty) &&
+          !(_t == 2 && pendingOp.isEmpty))
+        _Pending(
+          type: _t,
+          pos: _t == 0 ? pendingPo : null,
+          reqs: _t == 1 ? pendingReq : null,
+          opnames: _t == 2 ? pendingOp : null,
+        ),
+      if (_t == 2 || !(_t == 3 && list.isNotEmpty)) ...[
+        Text(
+          _t == 2 ? 'Riwayat Opname' : (_range == null ? 'Hari Ini' : 'Riwayat'),
+          style: ak(17, FontWeight.w700, KP.ink),
+        ),
+        const SizedBox(height: 10),
+      ],
+      if (list.isEmpty)
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(vertical: 34, horizontal: 20),
+          decoration: kCardDecoration(),
+          child: Column(
             children: [
-              Text('Aktivitas', style: ak(20, FontWeight.w700, KP.brown)),
-              const SizedBox(height: 12),
-              Row(children: [
-                Expanded(
-                  child: _Drop(
-                    value: _types[_t],
-                    items: const [
-                      'Request Restock',
-                      'Purchase Order',
-                      'Stock Opname',
-                      'Transaksi',
-                      'Terima',
-                      'Waste',
-                    ],
-                    sheetTitle: 'Pilih Jenis Aktivitas',
-                    onChanged: (v) => setState(() {
-                      _t = _types.indexOf(v);
-                      _filter = const AkFilter();
-                      _range = null;
-                      _terimaChip = 0;
-                    }),
-                  ),
+              Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  color: AppColors.peach,
+                  borderRadius: BorderRadius.circular(14),
                 ),
-                const SizedBox(width: 10),
-                FilterButtonWithBadge(
-                  activeCount: _filter.activeCount,
-                  onTap: () => _openFilter(baseList),
-                ),
-                if (_t != 2) ...[
-                  const SizedBox(width: 10),
-                  _buildDateButton(),
-                ],
-              ]),
-              if (!_filter.kosong || (_t != 2 && _range != null)) ...[
-                const SizedBox(height: 10),
-                _buildActiveFilterChips(),
-              ],
-              if (_t == 2) ...[
-                const SizedBox(height: 10),
-                Row(children: [
-                  Expanded(
-                    child: _Drop(
-                      value: '$_opYear',
-                      items: opYears,
-                      sheetTitle: 'Pilih Tahun',
-                      onChanged: (v) => setState(() => _opYear = int.parse(v)),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: _Drop(
-                      value: _bulanNama[_opMonth - 1],
-                      items: _bulanNama,
-                      sheetTitle: 'Pilih Bulan',
-                      onChanged: (v) => setState(() => _opMonth = _bulanNama.indexOf(v) + 1),
-                    ),
-                  ),
-                ]),
-              ],
-              if (_t == 4) ...[
-                const SizedBox(height: 12),
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(children: [
-                    for (int i = 0; i < 3; i++) ...[
-                      if (i > 0) const SizedBox(width: 8),
-                      GestureDetector(
-                        onTap: () => setState(() => _terimaChip = i),
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 200),
-                          height: 40,
-                          padding: const EdgeInsets.symmetric(horizontal: 20),
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            color: i == _terimaChip ? AppColors.barDark : AppColors.filterRowBg,
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: Text(['Semua', 'Diterima Sebagian', 'Selesai'][i],
-                              maxLines: 1,
-                              softWrap: false,
-                              style: ak(14, FontWeight.w600,
-                                  i == _terimaChip ? Colors.white : KP.brown)),
-                        ),
-                      ),
-                    ],
-                  ]),
-                ),
-              ],
-              const SizedBox(height: 16),
-              if (_hasPending &&
-                  !(_t == 0 && pendingPo.isEmpty) &&
-                  !(_t == 1 && pendingReq.isEmpty) &&
-                  !(_t == 2 && pendingOp.isEmpty))
-                _Pending(
-                  type: _t,
-                  pos: _t == 0 ? pendingPo : null,
-                  reqs: _t == 1 ? pendingReq : null,
-                  opnames: _t == 2 ? pendingOp : null,
-                ),
-              if (_t == 2 || !(_t == 3 && list.isNotEmpty)) ...[
-                Text(
-                  _t == 2
-                      ? 'Riwayat Opname'
-                      : (_range == null ? 'Hari Ini' : 'Riwayat'),
-                  style: ak(17, FontWeight.w700, KP.ink),
-                ),
-                const SizedBox(height: 10),
-              ],
-              if (list.isEmpty)
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.symmetric(vertical: 34, horizontal: 20),
-                  decoration: kCardDecoration(),
-                  child: Column(
-                    children: [
-                      Container(
-                        width: 48,
-                        height: 48,
-                        decoration: BoxDecoration(
-                          color: AppColors.peach,
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        child: const Icon(Icons.receipt_long_outlined,
-                            size: 24, color: KP.brown),
-                      ),
-                      const SizedBox(height: 10),
-                      Text(
-                        'Belum ada aktivitas',
-                        style: ak(14, FontWeight.w600, KP.ink),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        'Data aktivitas yang sesuai akan tampil di sini.',
-                        textAlign: TextAlign.center,
-                        style: ak(12, FontWeight.w400, KP.inkSoft),
-                      ),
-                    ],
-                  ),
-                ),
-              for (var i = 0; i < list.length; i++) ...[
-                // Transaksi dikelompokkan per hari ("Hari Ini", "28 Nov 2026", ...).
-                if (_t == 3 && (i == 0 || _hariLabel(list[i]) != _hariLabel(list[i - 1]))) ...[
-                  if (i > 0) const SizedBox(height: 12),
-                  Text(_hariLabel(list[i]), style: ak(17, FontWeight.w700, KP.ink)),
-                  const SizedBox(height: 10),
-                ],
-                _Card(type: _t, item: list[i]),
-                const SizedBox(height: 10),
-              ],
+                child: const Icon(Icons.receipt_long_outlined,
+                    size: 24, color: KP.brown),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                'Belum ada aktivitas',
+                style: ak(14, FontWeight.w600, KP.ink),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                'Data aktivitas yang sesuai akan tampil di sini.',
+                textAlign: TextAlign.center,
+                style: ak(12, FontWeight.w400, KP.inkSoft),
+              ),
             ],
           ),
         ),
-      ]),
-      bottomNavigationBar: const OwnerBottomNav(currentIndex: 4),
+    ];
+
+    Widget body;
+    if (layout.isTablet) {
+      final clear = OwnerBottomNav.clearance(context);
+      body = AdaptiveStickyListLayout(
+        bottomPadding: 24 + clear,
+        scrollToTopBottom: 16 + clear,
+        header: filterSection,
+        body: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ...listChildren,
+            if (list.isNotEmpty)
+              AdaptiveCardGrid(
+                children: [
+                  for (var i = 0; i < list.length; i++)
+                    _Card(type: _t, item: list[i]),
+                ],
+              ),
+          ],
+        ),
+      );
+    } else {
+      body = ListView(
+        padding: EdgeInsets.fromLTRB(
+            25, 22, 25, 24 + OwnerBottomNav.clearance(context)),
+        children: [
+          filterSection,
+          const SizedBox(height: 16),
+          ...listChildren,
+          for (var i = 0; i < list.length; i++) ...[
+            // Transaksi dikelompokkan per hari ("Hari Ini", "28 Nov 2026", ...).
+            if (_t == 3 &&
+                (i == 0 || _hariLabel(list[i]) != _hariLabel(list[i - 1]))) ...[
+              if (i > 0) const SizedBox(height: 12),
+              Text(_hariLabel(list[i]), style: ak(17, FontWeight.w700, KP.ink)),
+              const SizedBox(height: 10),
+            ],
+            _Card(type: _t, item: list[i]),
+            const SizedBox(height: 10),
+          ],
+        ],
+      );
+    }
+
+    return OwnerPageScaffold(
+      currentIndex: 4,
+      backgroundColor: KP.bg,
+      body: body,
     );
   }
 
@@ -653,18 +694,31 @@ class _Pending extends StatelessWidget {
 class _Card extends StatelessWidget {
   final int type;
   final AkItem item;
-  const _Card({required this.type, required this.item});
+  final bool selected;
+  final VoidCallback? onTap;
+  const _Card({
+    required this.type,
+    required this.item,
+    this.selected = false,
+    this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
     final waste = type == 5;
     final hasRightSub = item.r1 != null || item.r2 != null;
     return InkWell(
-      onTap: () => _bukaDetail(context, type, item),
+      onTap: onTap ?? () => _bukaDetail(context, type, item),
       borderRadius: BorderRadius.circular(18),
       child: Container(
         padding: const EdgeInsets.all(14),
-        decoration: kCardDecoration(),
+        decoration: selected
+            ? BoxDecoration(
+                color: KP.cream,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: KP.orange, width: 1.5),
+              )
+            : kCardDecoration(),
         child: Column(children: [
           Row(
             crossAxisAlignment: hasRightSub
@@ -1048,6 +1102,109 @@ class _FilterSheetState extends State<_FilterSheet> {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _AktivitasDetailPreview extends StatelessWidget {
+  final String typeName;
+  final AkItem item;
+  final VoidCallback onOpenDetail;
+
+  const _AktivitasDetailPreview({
+    required this.typeName,
+    required this.item,
+    required this.onOpenDetail,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      typeName,
+                      style: ak(13, FontWeight.w600, KP.inkSoft),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      item.code,
+                      style: ak(20, FontWeight.w700, KP.ink),
+                    ),
+                  ],
+                ),
+              ),
+              AkBadge(item.status),
+            ],
+          ),
+          const SizedBox(height: 20),
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: KP.bg,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: KP.line),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (item.l1.isNotEmpty) ...[
+                  Text(item.l1, style: ak(15, FontWeight.w600, KP.ink)),
+                  const SizedBox(height: 8),
+                ],
+                if (item.l2.isNotEmpty)
+                  Text(item.l2, style: ak(13.5, FontWeight.w400, KP.inkSoft)),
+                if (item.note != null && item.note!.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Text(item.note!, style: ak(13, FontWeight.w500, KP.brown)),
+                ],
+                if (item.r1 != null || item.r2 != null) ...[
+                  const Divider(height: 24, color: KP.line),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      if (item.r1 != null)
+                        Text(item.r1!,
+                            style: ak(14, FontWeight.w700, KP.ink)),
+                      if (item.r2 != null)
+                        Text(item.r2!,
+                            style: ak(14, FontWeight.w600, KP.brown)),
+                    ],
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: 24),
+          SizedBox(
+            height: 48,
+            child: ElevatedButton.icon(
+              onPressed: onOpenDetail,
+              icon: const Icon(Icons.open_in_new_rounded, size: 18),
+              label: Text(
+                'Lihat Detail Lengkap',
+                style: ak(15, FontWeight.w700, Colors.white),
+              ),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: KP.navy,
+                foregroundColor: Colors.white,
+                elevation: 0,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

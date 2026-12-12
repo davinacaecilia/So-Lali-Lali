@@ -1,5 +1,4 @@
 import '../../kitchen/kitchen_chrome.dart' show KP, KitchenTopBar, kCardDecoration;
-import '../../kasir/kasir_theme.dart' show ks;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -12,6 +11,7 @@ import '../../models/supplier_data.dart';
 import '../../services/ingredient_service.dart';
 import '../../services/supplier_service.dart';
 import '../../purchasing/purchase/purchase_widgets.dart' show slideFromRightRoute;
+import '../../widgets/adaptive_layout.dart';
 import '../partials/colors.dart';
 import 'edit_supplier.dart';
 import 'popup_pilihbahan.dart' show BahanOption, PilihBahanMode, showPilihBahanSheet;
@@ -67,8 +67,13 @@ class BahanSupplier {
 class DetailSupplierPage extends StatefulWidget {
   /// id dokumen supplier di Firestore
   final String supplierId;
+  final bool embedded;
 
-  const DetailSupplierPage({super.key, required this.supplierId});
+  const DetailSupplierPage({
+    super.key,
+    required this.supplierId,
+    this.embedded = false,
+  });
 
   @override
   State<DetailSupplierPage> createState() => _DetailSupplierPageState();
@@ -86,9 +91,15 @@ class _DetailSupplierPageState extends State<DetailSupplierPage> {
 
   final List<StreamSubscription<dynamic>> _subs = [];
 
-  @override
-  void initState() {
-    super.initState();
+  void _subscribe() {
+    for (final s in _subs) {
+      s.cancel();
+    }
+    _subs.clear();
+    _supplierLoaded = false;
+    _itemsLoaded = false;
+    _ingredientsLoaded = false;
+    _error = null;
     _subs.add(
       SupplierService.instance.watchOne(widget.supplierId).listen(
             (s) {
@@ -125,6 +136,20 @@ class _DetailSupplierPageState extends State<DetailSupplierPage> {
         onError: _onError,
       ),
     );
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _subscribe();
+  }
+
+  @override
+  void didUpdateWidget(covariant DetailSupplierPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.supplierId != widget.supplierId) {
+      setState(() => _subscribe());
+    }
   }
 
   void _onError(Object e) {
@@ -268,20 +293,25 @@ class _DetailSupplierPageState extends State<DetailSupplierPage> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final body = _buildBody();
 
     return Theme(
       data: theme.copyWith(
         textTheme: theme.textTheme.apply(fontFamily: kFont),
       ),
-      child: Scaffold(
-        backgroundColor: KP.bg,
-        body: Column(
-          children: [
-            _Header(onBack: () => Navigator.pop(context)),
-            Expanded(child: _buildBody()),
-          ],
-        ),
-      ),
+      child: widget.embedded
+          ? body
+          : Scaffold(
+              backgroundColor: KP.bg,
+              body: Column(
+                children: [
+                  _Header(onBack: () => Navigator.pop(context)),
+                  Expanded(
+                    child: AdaptiveCenteredPane(maxWidth: 820, child: body),
+                  ),
+                ],
+              ),
+            ),
     );
   }
 

@@ -8,6 +8,7 @@ import '../../models/purchase_order.dart' show PoLine, PurchaseOrder;
 import '../../models/receipt_data.dart' show PoReceipt;
 import '../../services/po_service.dart';
 import '../../services/receipt_service.dart';
+import '../../widgets/adaptive_layout.dart';
 import '../purchase/detail_po.dart' show DetailPoPage;
 import '../purchase/purchase_widgets.dart' show PurchaseTokens;
 import 'nota_detail_widgets.dart';
@@ -78,7 +79,8 @@ class _DetailNotaPageState extends State<DetailNotaPage> {
           children: [
             const KitchenTopBar(title: 'Detail Nota'),
             Expanded(
-              child: ListenableBuilder(
+              child: AdaptiveCenteredPane(
+                child: ListenableBuilder(
                 listenable: Listenable.merge([
                   ReceiptService.instance,
                   PoService.instance,
@@ -170,6 +172,7 @@ class _DetailNotaPageState extends State<DetailNotaPage> {
                     ],
                   );
                 },
+              ),
               ),
             ),
           ],

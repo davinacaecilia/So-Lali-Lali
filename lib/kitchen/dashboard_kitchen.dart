@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../kasir/kasir_theme.dart';
+import '../widgets/adaptive_layout.dart';
 import 'informasi_waste.dart';
 import 'kitchen_inventory.dart';
 import 'kitchen_model.dart';
@@ -17,12 +17,13 @@ class DashboardKitchenPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final store = KitchenStore.instance;
     final inv = KitchenInventory.instance;
+    final layout = KasirAdaptive.of(context);
     return ListenableBuilder(
       listenable: Listenable.merge([store, inv]),
       builder: (context, _) {
         final aktivitas = store.aktivitas.take(5).toList();
-        return ListView(
-          padding: const EdgeInsets.fromLTRB(20, 20, 20, 120),
+        final quickActions = Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const _SectionTitle('Aksi Cepat'),
             const SizedBox(height: 12),
@@ -51,12 +52,18 @@ class DashboardKitchenPage extends StatelessWidget {
                   color: KP.brown,
                   onTap: () => Navigator.push(
                     context,
-                    MaterialPageRoute(builder: (_) => const RequestRestockPage()),
+                    MaterialPageRoute(
+                        builder: (_) => const RequestRestockPage()),
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 28),
+          ],
+        );
+
+        final stockSummary = Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
             const _SectionTitle('Ringkasan Stok'),
             const SizedBox(height: 12),
             IntrinsicHeight(
@@ -87,7 +94,12 @@ class DashboardKitchenPage extends StatelessWidget {
                 ],
               ),
             ),
-            const SizedBox(height: 28),
+          ],
+        );
+
+        final activityCard = Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
             const _SectionTitle('Aktivitas Terbaru'),
             const SizedBox(height: 12),
             Container(
@@ -102,6 +114,62 @@ class DashboardKitchenPage extends StatelessWidget {
                 ],
               ),
             ),
+          ],
+        );
+
+        if (layout.isTablet) {
+          final padH = layout.horizontalPadding;
+          final bottomPad = 24.0 + KitchenBottomNav.clearance(context);
+          if (layout.isLandscape || layout.isExpanded) {
+            return SingleChildScrollView(
+              padding: EdgeInsets.fromLTRB(padH, 20, padH, bottomPad),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    flex: 5,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        stockSummary,
+                        const SizedBox(height: 24),
+                        quickActions,
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 20),
+                  Expanded(
+                    flex: 7,
+                    child: activityCard,
+                  ),
+                ],
+              ),
+            );
+          }
+
+          return SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(padH, 20, padH, bottomPad),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                stockSummary,
+                const SizedBox(height: 24),
+                quickActions,
+                const SizedBox(height: 24),
+                activityCard,
+              ],
+            ),
+          );
+        }
+
+        return ListView(
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 120),
+          children: [
+            quickActions,
+            const SizedBox(height: 28),
+            stockSummary,
+            const SizedBox(height: 28),
+            activityCard,
           ],
         );
       },

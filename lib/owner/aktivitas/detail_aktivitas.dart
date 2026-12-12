@@ -10,6 +10,7 @@ import '../../services/po_service.dart';
 import '../../kitchen/review_hasil_opname.dart' show HasilOpnameView;
 import '../../models/transaction_data.dart';
 import '../../services/opname_service.dart';
+import '../../widgets/adaptive_layout.dart';
 import '../../services/transaction_history_service.dart';
 import '../partials/colors.dart';
 import 'aktivitas_common.dart';
@@ -90,12 +91,14 @@ Widget _scaffold(String title, Widget body, {List<Widget> bottom = const []}) =>
   body: Column(children: [
     AkTopBar(title),
     Expanded(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(25, 20, 25, 16),
-        child: body,
+      child: AdaptiveCenteredPane(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(25, 20, 25, 16),
+          child: body,
+        ),
       ),
     ),
-    if (bottom.isNotEmpty) AkBottom(bottom),
+    if (bottom.isNotEmpty) AdaptiveCenteredPane(child: AkBottom(bottom)),
   ]),
 );
 
@@ -538,14 +541,17 @@ class _DetailOpnamePageState extends State<DetailOpnamePage> {
             children: [
               const AkTopBar('Detail Hasil Opname'),
               Expanded(
-                child: HasilOpnameView(
-                  session: session,
-                  banner: isMenunggu,
-                  showSubmittedInfo: true,
+                child: AdaptiveCenteredPane(
+                  child: HasilOpnameView(
+                    session: session,
+                    banner: isMenunggu,
+                    showSubmittedInfo: true,
+                  ),
                 ),
               ),
               if (isMenunggu)
-                AkBottom([
+                AdaptiveCenteredPane(
+                  child: AkBottom([
                   AkButton('Setujui Hasil Opname', () async {
                     final ok = await akSetuju(
                       context,
@@ -571,6 +577,7 @@ class _DetailOpnamePageState extends State<DetailOpnamePage> {
                     if (ok && context.mounted) Navigator.pop(context);
                   }, danger: true),
                 ]),
+                ),
             ],
           ),
         );

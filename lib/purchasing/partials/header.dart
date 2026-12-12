@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../auth/auth_widgets.dart';
-import '../../kasir/kasir_theme.dart' show ks;
+import '../../kasir/kasir_theme.dart' show KasirAdaptive, ks;
 import '../../kitchen/kitchen_chrome.dart' show KP, KT;
 import '../../widgets/notification_bell.dart';
 import 'colors.dart';
@@ -35,28 +35,13 @@ class AppHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [KP.yellow, KP.cream, KP.paper],
-          stops: [0.0, 0.6, 1.0],
-        ),
-        borderRadius: const BorderRadius.vertical(bottom: Radius.circular(24)),
-        boxShadow: [
-          BoxShadow(
-            color: KP.navy.withOpacity(0.12),
-            blurRadius: 14,
-            offset: const Offset(0, 5),
-          ),
-        ],
-      ),
-      child: SafeArea(
-        bottom: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 18),
-          child: Row(
+    final layout = KasirAdaptive.of(context);
+    final headerContent = Padding(
+      padding: layout.isTablet
+          ? EdgeInsets.fromLTRB(
+              layout.horizontalPadding, 10, layout.horizontalPadding, 14)
+          : const EdgeInsets.fromLTRB(20, 12, 20, 18),
+      child: Row(
             children: [
               SizedBox(
                 width: 50,
@@ -135,7 +120,35 @@ class AppHeader extends StatelessWidget {
               ),
             ],
           ),
+        );
+
+    return Container(
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [KP.yellow, KP.cream, KP.paper],
+          stops: [0.0, 0.6, 1.0],
         ),
+        borderRadius: const BorderRadius.vertical(bottom: Radius.circular(24)),
+        boxShadow: [
+          BoxShadow(
+            color: KP.navy.withOpacity(0.12),
+            blurRadius: 14,
+            offset: const Offset(0, 5),
+          ),
+        ],
+      ),
+      child: SafeArea(
+        bottom: false,
+        child: layout.isTablet
+            ? Center(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: layout.maxContentWidth),
+                  child: headerContent,
+                ),
+              )
+            : headerContent,
       ),
     );
   }

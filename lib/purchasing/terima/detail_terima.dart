@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 
-import '../../kasir/kasir_theme.dart' show ks;
 import '../../kasir/kasir_widgets.dart' show showCustomDateDialog;
 import '../../kitchen/kitchen_chrome.dart' show KP;
 import '../../models/purchase_order.dart' show poWaktu;
+import '../../widgets/adaptive_layout.dart';
 import '../partials/colors.dart';
 import '../purchase/purchase_widgets.dart'
     show
@@ -20,7 +20,8 @@ import 'terima_common.dart';
 // ============================ DETAIL TERIMA ============================
 class DetailTerimaPage extends StatefulWidget {
   final TerimaPo po;
-  const DetailTerimaPage({super.key, required this.po});
+  final bool embedded;
+  const DetailTerimaPage({super.key, required this.po, this.embedded = false});
 
   @override
   State<DetailTerimaPage> createState() => _DetailTerimaPageState();
@@ -48,57 +49,67 @@ class _DetailTerimaPageState extends State<DetailTerimaPage> {
 
   @override
   Widget build(BuildContext context) {
+    final content = Column(
+      children: [
+        Expanded(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
+            child: Column(
+              children: [
+                _summaryCard(),
+                if (widget.po.status != TerimaStatus.menunggu) ...[
+                  const SizedBox(height: 12),
+                  _detailRow(),
+                ],
+                const SizedBox(height: 20),
+                sectionTitle('Daftar Item'),
+                const SizedBox(height: 12),
+                for (final it in _items) ...[
+                  _ItemRow(item: it, onTap: () => _tapItem(it)),
+                  const SizedBox(height: 12),
+                ],
+                const TWarnBox(
+                    'Item yang belum dicek dianggap belum diterima, sehingga penerimaan dicatat sebagai sebagian.'),
+              ],
+            ),
+          ),
+        ),
+        Container(
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            border: Border(top: BorderSide(color: KP.line)),
+          ),
+          padding: EdgeInsets.fromLTRB(
+            20,
+            12,
+            20,
+            (widget.embedded ? 0 : MediaQuery.of(context).padding.bottom) + 14,
+          ),
+          child: TButton(
+            'Konfirmasi Penerimaan',
+            arrow: true,
+            onTap: _sesi == 0
+                ? null
+                : () => Navigator.push(
+                      context,
+                      slideFromRightRoute(
+                        KonfirmasiTerimaPage(po: widget.po),
+                      ),
+                    ),
+          ),
+        ),
+      ],
+    );
+
+    if (widget.embedded) return content;
+
     return Scaffold(
       backgroundColor: AppColors.background,
       body: Column(
         children: [
           TerimaTopBar(title: 'Terima ${widget.po.code}'),
           Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
-              child: Column(
-                children: [
-                  _summaryCard(),
-                  if (widget.po.status != TerimaStatus.menunggu) ...[
-                    const SizedBox(height: 12),
-                    _detailRow(),
-                  ],
-                  const SizedBox(height: 20),
-                  sectionTitle('Daftar Item'),
-                  const SizedBox(height: 12),
-                  for (final it in _items) ...[
-                    _ItemRow(item: it, onTap: () => _tapItem(it)),
-                    const SizedBox(height: 12),
-                  ],
-                  const TWarnBox(
-                      'Item yang belum dicek dianggap belum diterima, sehingga penerimaan dicatat sebagai sebagian.'),
-                ],
-              ),
-            ),
-          ),
-          Container(
-            decoration: const BoxDecoration(
-              color: Colors.white,
-              border: Border(top: BorderSide(color: KP.line)),
-            ),
-            padding: EdgeInsets.fromLTRB(
-              20,
-              12,
-              20,
-              MediaQuery.of(context).padding.bottom + 14,
-            ),
-            child: TButton(
-              'Konfirmasi Penerimaan',
-              arrow: true,
-              onTap: _sesi == 0
-                  ? null
-                  : () => Navigator.push(
-                        context,
-                        slideFromRightRoute(
-                          KonfirmasiTerimaPage(po: widget.po),
-                        ),
-                      ),
-            ),
+            child: AdaptiveCenteredPane(maxWidth: 820, child: content),
           ),
         ],
       ),

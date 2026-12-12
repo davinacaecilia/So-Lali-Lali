@@ -6,6 +6,7 @@ import '../../kitchen/kitchen_chrome.dart' show KP;
 import '../../models/purchase_order.dart'
     show PoDraft, PoLine, PoStatus, PoSupplier, PurchaseOrder;
 import '../../services/po_service.dart' show PoService;
+import '../../widgets/adaptive_layout.dart';
 import 'detail_po.dart' show DetailPoPage;
 import 'pilih_bahan.dart';
 import 'po_draft_state.dart';
@@ -444,18 +445,20 @@ class _BuatPoPageState extends State<BuatPoPage> {
                   onBack: _handleBack,
                 ),
               Expanded(
-                child: PageView(
-                  controller: _pageCtrl,
-                  physics: const NeverScrollableScrollPhysics(),
-                  children: [
-                    _buildStep1(),
-                    _buildStep2(),
-                    SuccessView(
-                      poCount: _state.submittedCount,
-                      onViewPo: _viewSubmittedPo,
-                      onBackToPurchase: _backToPurchase,
-                    ),
-                  ],
+                child: AdaptiveCenteredPane(
+                  child: PageView(
+                    controller: _pageCtrl,
+                    physics: const NeverScrollableScrollPhysics(),
+                    children: [
+                      _buildStep1(),
+                      _buildStep2(),
+                      SuccessView(
+                        poCount: _state.submittedCount,
+                        onViewPo: _viewSubmittedPo,
+                        onBackToPurchase: _backToPurchase,
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ],

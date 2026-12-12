@@ -13,6 +13,7 @@ import '../purchase/purchase_widgets.dart'
     show PurchaseSheetHeader, kPurchaseAccent;
 import 'detail_nota.dart';
 import 'terima_common.dart';
+import '../../widgets/adaptive_layout.dart';
 import 'terima_page.dart';
 
 // ============================ KONFIRMASI PENERIMAAN ============================
@@ -123,8 +124,9 @@ class _KonfirmasiTerimaPageState extends State<KonfirmasiTerimaPage> {
         children: [
           const TerimaTopBar(title: 'Konfirmasi Penerimaan'),
           Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(25, 18, 25, 24),
+            child: AdaptiveCenteredPane(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(25, 18, 25, 24),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -264,6 +266,7 @@ class _KonfirmasiTerimaPageState extends State<KonfirmasiTerimaPage> {
                     ),
                   ],
                 ],
+              ),
               ),
             ),
           ),

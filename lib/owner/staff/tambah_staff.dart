@@ -6,6 +6,7 @@ import '../../models/staff_data.dart';
 import '../../purchasing/purchase/purchase_widgets.dart' show SheetDropdownField;
 import '../../services/ingredient_service.dart' show ServiceException;
 import '../../services/staff_service.dart';
+import '../../widgets/adaptive_layout.dart';
 import '../partials/colors.dart';
 
 TextStyle _t(double s, FontWeight w, Color c, {double? h}) =>
@@ -77,9 +78,10 @@ class _TambahStaffPageState extends State<TambahStaffPage> {
         children: [
           _header(context),
           Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(25, 22, 25, 12),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            child: AdaptiveCenteredPane(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(25, 22, 25, 12),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 _label('Peran'),
                 Padding(
                   padding: const EdgeInsets.only(bottom: 18),
@@ -121,6 +123,7 @@ class _TambahStaffPageState extends State<TambahStaffPage> {
                   Text(_err!, style: _t(12, FontWeight.w500, AppColors.red)),
                 ],
               ]),
+            ),
             ),
           ),
           // ===== Bagian bawah: info + tombol (menempel di bawah) =====

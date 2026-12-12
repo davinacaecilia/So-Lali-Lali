@@ -2,7 +2,6 @@ import '../../purchasing/purchase/purchase_widgets.dart' show slideFromRightRout
 import '../../kitchen/kitchen_chrome.dart' show KP, KT, kCardDecoration;
 import '../../kitchen/kitchen_widgets.dart'
     show FilterButtonWithBadge, RemovableFilterChip;
-import '../../kasir/kasir_theme.dart' show ks;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -11,8 +10,8 @@ import '../../constants/supplier_options.dart';
 import '../../models/supplier_data.dart';
 import 'tambah_supplier.dart';
 import '../../services/supplier_service.dart';
+import '../../widgets/adaptive_layout.dart';
 import '../partials/bottom_nav.dart';
-import '../partials/header.dart';
 import '../partials/colors.dart';
 import 'detail_supplier.dart';
 import 'filter_supplier.dart';
@@ -31,6 +30,7 @@ class _DaftarSupplierPageState extends State<DaftarSupplierPage> {
   StreamSubscription<List<SupplierData>>? _sub;
   String _query = '';
   FilterSupplier _filter = const FilterSupplier();
+  String? _selectedId;
 
   @override
   void initState() {
@@ -136,60 +136,74 @@ class _DaftarSupplierPageState extends State<DaftarSupplierPage> {
   @override
   Widget build(BuildContext context) {
     final list = _visible;
-
+    final layout = KasirAdaptive.of(context);
     final theme = Theme.of(context);
+
+    final searchHeader = Column(
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: _SearchField(
+                onChanged: (v) => setState(() => _query = v),
+              ),
+            ),
+            const SizedBox(width: 10),
+            FilterButtonWithBadge(
+              activeCount: _filter.activeCount,
+              onTap: _openFilter,
+            ),
+          ],
+        ),
+        if (!_filter.isDefault) ...[
+          const SizedBox(height: 10),
+          _buildActiveFilterChips(),
+        ],
+      ],
+    );
+
+    final fab = SizedBox(
+      width: 54,
+      height: 54,
+      child: FloatingActionButton(
+        onPressed: _tambahSupplier,
+        backgroundColor: KP.orange,
+        elevation: 3,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        child: const Icon(Icons.add, color: AppColors.white, size: 26),
+      ),
+    );
+
+    Widget body;
+    if (layout.isTablet) {
+      final clear = OwnerBottomNav.clearance(context);
+      body = AdaptiveStickyListLayout(
+        bottomPadding: 96 + clear,
+        scrollToTopBottom: 86 + clear,
+        header: searchHeader,
+        body: _buildBody(list, tablet: true),
+      );
+    } else {
+      body = Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(25, 22, 25, 12),
+            child: searchHeader,
+          ),
+          Expanded(child: _buildBody(list)),
+        ],
+      );
+    }
 
     return Theme(
       data: theme.copyWith(
         textTheme: theme.textTheme.apply(fontFamily: kFont),
       ),
-      child: Scaffold(
-        extendBody: true,
+      child: OwnerPageScaffold(
+        currentIndex: 2,
         backgroundColor: KP.bg,
-        body: Column(
-          children: [
-            const DashboardHeader(),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(25, 22, 25, 12),
-              child: Column(
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _SearchField(
-                          onChanged: (v) => setState(() => _query = v),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      FilterButtonWithBadge(
-                        activeCount: _filter.activeCount,
-                        onTap: _openFilter,
-                      ),
-                    ],
-                  ),
-                  if (!_filter.isDefault) ...[
-                    const SizedBox(height: 10),
-                    _buildActiveFilterChips(),
-                  ],
-                ],
-              ),
-            ),
-            Expanded(child: _buildBody(list)),
-          ],
-        ),
-        floatingActionButton: SizedBox(
-          width: 54,
-          height: 54,
-          child: FloatingActionButton(
-            onPressed: _tambahSupplier,
-            backgroundColor: KP.orange,
-            elevation: 3,
-            shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14)),
-            child: const Icon(Icons.add, color: AppColors.white, size: 26),
-          ),
-        ),
-        bottomNavigationBar: const OwnerBottomNav(currentIndex: 2),
+        floatingActionButton: fab,
+        body: body,
       ),
     );
   }
@@ -248,7 +262,12 @@ class _DaftarSupplierPageState extends State<DaftarSupplierPage> {
     );
   }
 
-  Widget _buildBody(List<SupplierData> list) {
+  Widget _buildBody(
+    List<SupplierData> list, {
+    bool tablet = false,
+    String? selectedId,
+    ValueChanged<SupplierData>? onSelect,
+  }) {
     if (_loading) {
       return const Center(
         child: CircularProgressIndicator(color: KP.orange),
@@ -279,6 +298,19 @@ class _DaftarSupplierPageState extends State<DaftarSupplierPage> {
       );
     }
 
+    if (tablet) {
+      return AdaptiveCardGrid(
+        children: [
+          for (final s in list)
+            _SupplierTile(
+              supplier: s,
+              tablet: true,
+              onTap: () => _bukaDetail(s),
+            ),
+        ],
+      );
+    }
+
     return ListView.separated(
       // ruang bawah agar item terakhir tidak tertutup tombol +
       padding: EdgeInsets.only(bottom: 90 + OwnerBottomNav.clearance(context)),
@@ -286,7 +318,11 @@ class _DaftarSupplierPageState extends State<DaftarSupplierPage> {
       separatorBuilder: (_, __) => const SizedBox.shrink(),
       itemBuilder: (_, i) => _SupplierTile(
         supplier: list[i],
-        onTap: () => _bukaDetail(list[i]),
+        tablet: tablet,
+        selected: tablet && selectedId == list[i].id,
+        onTap: () => tablet && onSelect != null
+            ? onSelect(list[i])
+            : _bukaDetail(list[i]),
       ),
     );
   }
@@ -323,7 +359,14 @@ class _SearchField extends StatelessWidget {
 class _SupplierTile extends StatelessWidget {
   final SupplierData supplier;
   final VoidCallback onTap;
-  const _SupplierTile({required this.supplier, required this.onTap});
+  final bool tablet;
+  final bool selected;
+  const _SupplierTile({
+    required this.supplier,
+    required this.onTap,
+    this.tablet = false,
+    this.selected = false,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -331,13 +374,21 @@ class _SupplierTile extends StatelessWidget {
     final catCount = supplier.categoryKeys.length;
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(25, 0, 25, 12),
+      padding: tablet
+          ? const EdgeInsets.only(bottom: 12)
+          : const EdgeInsets.fromLTRB(25, 0, 25, 12),
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(18),
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-          decoration: kCardDecoration(),
+          decoration: selected
+              ? BoxDecoration(
+                  color: KP.cream,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: KP.orange, width: 1.5),
+                )
+              : kCardDecoration(),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [

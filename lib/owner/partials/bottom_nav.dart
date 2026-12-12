@@ -6,7 +6,8 @@ import '../staff/daftar_staff.dart';
 import '../aktivitas/aktivitas_page.dart';
 import 'dart:math' as math;
 import '../../kitchen/kitchen_chrome.dart' show KP, KT;
-import '../../kasir/kasir_theme.dart' show ks;
+import '../../widgets/adaptive_layout.dart';
+import 'header.dart';
 
 class OwnerBottomNav extends StatelessWidget {
   final int currentIndex;
@@ -22,7 +23,7 @@ class OwnerBottomNav extends StatelessWidget {
 
   /// Pindah halaman sesuai tab. Urutan: 0 Beranda, 1 Item, 2 Supplier,
   /// 3 Staff, 4 Aktivitas.
-  void _navigate(BuildContext context, int index) {
+  static void navigateToTab(BuildContext context, int currentIndex, int index) {
     if (index == currentIndex) return;
 
     final Widget page;
@@ -57,6 +58,17 @@ class OwnerBottomNav extends StatelessWidget {
     );
   }
 
+  void _navigate(BuildContext context, int index) =>
+      navigateToTab(context, currentIndex, index);
+
+  static const List<KasirNavItem> navItems = [
+    (icon: Icons.home_outlined, activeIcon: Icons.home, label: 'Beranda'),
+    (icon: Icons.grid_view_outlined, activeIcon: Icons.grid_view_rounded, label: 'Item'),
+    (icon: Icons.local_shipping_outlined, activeIcon: Icons.local_shipping, label: 'Supplier'),
+    (icon: Icons.people_alt_outlined, activeIcon: Icons.people_alt, label: 'Staff'),
+    (icon: Icons.history_rounded, activeIcon: Icons.history_rounded, label: 'Aktivitas'),
+  ];
+
   static const _items = [
     (Icons.home_outlined, Icons.home, 'Beranda'),
     (Icons.grid_view_outlined, Icons.grid_view_rounded, 'Item'),
@@ -71,7 +83,9 @@ class OwnerBottomNav extends StatelessWidget {
 
   /// Tinggi area yang tertutup nav (untuk padding daftar & tombol melayang).
   static double clearance(BuildContext context) =>
-      _rise + _barH + 8 + MediaQuery.of(context).viewPadding.bottom;
+      KasirAdaptive.of(context).useSideRail
+          ? 0
+          : _rise + _barH + 8 + MediaQuery.of(context).viewPadding.bottom;
 
   // --- ukuran (px), sama dengan nav Kitchen ---
   static const double _rise = 34;
@@ -276,4 +290,55 @@ class _NotchPainter extends CustomPainter {
   @override
   bool shouldRepaint(_NotchPainter old) =>
       old.cx != cx || old.rise != rise || old.barH != barH || old.side != side;
+}
+
+/// Kerangka halaman utama Owner yang adaptif:
+/// - Mobile: identik dengan Scaffold + DashboardHeader + OwnerBottomNav.
+/// - Tablet portrait: bottom nav terpusat (maxWidth 560).
+/// - Tablet landscape: AdaptiveNavRail di kiri + konten utama di kanan.
+class OwnerPageScaffold extends StatelessWidget {
+  final int currentIndex;
+  final ValueChanged<int>? onTabTap;
+  final Color backgroundColor;
+  final Widget? floatingActionButton;
+  final Widget body;
+
+  const OwnerPageScaffold({
+    super.key,
+    required this.currentIndex,
+    required this.body,
+    this.onTabTap,
+    this.backgroundColor = KP.bg,
+    this.floatingActionButton,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final layout = KasirAdaptive.of(context);
+    return Scaffold(
+      extendBody: !layout.useSideRail,
+      backgroundColor: backgroundColor,
+      floatingActionButton: floatingActionButton,
+      body: Column(
+        children: [
+          const DashboardHeader(),
+          Expanded(
+            child: AdaptiveRoleBody(
+              index: currentIndex,
+              navItems: OwnerBottomNav.navItems,
+              onNavTap: (i) {
+                OwnerBottomNav.navigateToTab(context, currentIndex, i);
+                onTabTap?.call(i);
+              },
+              child: body,
+            ),
+          ),
+        ],
+      ),
+      bottomNavigationBar: adaptiveBottomNav(
+        context,
+        OwnerBottomNav(currentIndex: currentIndex, onTap: onTabTap),
+      ),
+    );
+  }
 }

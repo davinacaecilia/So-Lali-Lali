@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../partials/colors.dart';
 import '../partials/owner_stepper.dart';
+import '../../widgets/adaptive_layout.dart';
 import 'tambah_supplier(2).dart';
 
 /// Langkah 1 dari 2: Identitas Perusahaan.
@@ -279,11 +280,12 @@ class _TambahSupplierPageState extends State<TambahSupplierPage> {
             _Header(onBack: () => Navigator.pop(context)),
             _buildProgress(),
             Expanded(
-              child: SingleChildScrollView(
-                keyboardDismissBehavior:
-                    ScrollViewKeyboardDismissBehavior.onDrag,
-                padding: const EdgeInsets.fromLTRB(25, 22, 25, 12),
-                child: Column(
+              child: AdaptiveCenteredPane(
+                child: SingleChildScrollView(
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
+                  padding: const EdgeInsets.fromLTRB(25, 22, 25, 12),
+                  child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     _field(
@@ -317,6 +319,7 @@ class _TambahSupplierPageState extends State<TambahSupplierPage> {
                       errorText: _errWajib(_alamat, 'Alamat wajib diisi'),
                     ),
                   ],
+                ),
                 ),
               ),
             ),

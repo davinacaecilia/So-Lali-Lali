@@ -12,8 +12,8 @@ import '../services/transaction_service.dart';
 import '../services/waste_service.dart';
 import 'aktivitas/aktivitas_common.dart' show akWaktu, akTanggalPendek;
 
-import '../kasir/kasir_theme.dart' show ks;
 import '../kitchen/kitchen_chrome.dart' show KP, KitchenTopBar;
+import '../widgets/adaptive_layout.dart';
 import '../kitchen/kitchen_model.dart' show KitchenStore, RestockStatus;
 import '../models/opname_data.dart' show OpnameSession, OpnameStatus;
 import '../models/purchase_order.dart' show PoStatus;
@@ -23,7 +23,6 @@ import '../services/po_service.dart';
 import 'aktivitas/aktivitas_page.dart';
 import 'partials/bottom_nav.dart';
 import 'partials/colors.dart';
-import 'partials/header.dart';
 
 // ============================ DATA PERGERAKAN (dibaca dari backend) ============================
 const _kMasukColor = Color(0xFFE39B2A);
@@ -315,78 +314,149 @@ class _DashboardOwnerPageState extends State<DashboardOwnerPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      extendBody: true,
+    final layout = KasirAdaptive.of(context);
+    return OwnerPageScaffold(
+      currentIndex: _navIndex,
+      onTabTap: (i) => setState(() => _navIndex = i),
       backgroundColor: AppColors.background,
-      body: Column(
-        children: [
-          const DashboardHeader(),
-          Expanded(
-            child: ListenableBuilder(
-              listenable: Listenable.merge([PoService.instance, KitchenStore.instance, ReceiptService.instance]),
-              builder: (context, _) {
-                final nReq = KitchenStore.instance.requests
-                    .where((r) => r.status == RestockStatus.menunggu)
-                    .length;
-                final nPo = PoService.instance.orders
-                    .where((o) => o.status == PoStatus.menunggu)
-                    .length;
-                final nOp = _sesi.where((s) => s.status == OpnameStatus.menunggu).length;
-                final all = _susunGerakan(ing: _ing, waste: _waste, sesi: _sesi, trx: _trx);
-                final list = all
-                    .where((g) => _filterGerak == 0 || g.masuk == (_filterGerak == 1))
-                    .take(5)
-                    .toList();
-                final week = _mingguIni(all);
-                return SingleChildScrollView(
-                  padding: EdgeInsets.fromLTRB(
-                      16, 20, 16, 36 + OwnerBottomNav.clearance(context)),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      _ApprovalCard(
-                        request: nReq,
-                        po: nPo,
-                        opname: nOp,
-                        onTap: _lihatAktivitas,
-                      ),
-                      const SizedBox(height: 24),
-                      _SectionTitle(
-                        'Ringkasan Mingguan',
-                        infoKey: _weeklyInfoKey,
-                        onInfo: _showWeeklyPopover,
-                      ),
-                      const SizedBox(height: 12),
-                      _WeeklyChart(data: _hitungHarian(week)),
-                      const SizedBox(height: 16),
-                      _TopUsedCard(rows: _topTerpakai(week)),
-                      const SizedBox(height: 24),
-                      _SectionTitle(
-                        'Rincian Pergerakan',
-                        action: 'Lihat Semua',
-                        onAction: () => Navigator.push(
-                          context,
-                          slideFromRightRoute(RincianPergerakanPage(items: all)),
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      _FilterChips(
-                        selected: _filterGerak,
-                        onChanged: (i) => setState(() => _filterGerak = i),
-                      ),
-                      const SizedBox(height: 12),
-                      _GerakCard(items: list),
-                    ],
-                  ),
-                );
-              },
+      body: ListenableBuilder(
+        listenable: Listenable.merge([PoService.instance, KitchenStore.instance, ReceiptService.instance]),
+        builder: (context, _) {
+          final nReq = KitchenStore.instance.requests
+              .where((r) => r.status == RestockStatus.menunggu)
+              .length;
+          final nPo = PoService.instance.orders
+              .where((o) => o.status == PoStatus.menunggu)
+              .length;
+          final nOp = _sesi.where((s) => s.status == OpnameStatus.menunggu).length;
+          final all = _susunGerakan(ing: _ing, waste: _waste, sesi: _sesi, trx: _trx);
+          final list = all
+              .where((g) => _filterGerak == 0 || g.masuk == (_filterGerak == 1))
+              .take(5)
+              .toList();
+          final week = _mingguIni(all);
+
+          final approvalCard = _ApprovalCard(
+            request: nReq,
+            po: nPo,
+            opname: nOp,
+            onTap: _lihatAktivitas,
+          );
+          final weeklyHeader = _SectionTitle(
+            'Ringkasan Mingguan',
+            infoKey: _weeklyInfoKey,
+            onInfo: _showWeeklyPopover,
+          );
+          final weeklyChart = _WeeklyChart(data: _hitungHarian(week));
+          final topUsedCard = _TopUsedCard(rows: _topTerpakai(week));
+          final pergerakanHeader = _SectionTitle(
+            'Rincian Pergerakan',
+            action: 'Lihat Semua',
+            onAction: () => Navigator.push(
+              context,
+              slideFromRightRoute(RincianPergerakanPage(items: all)),
             ),
-          ),
-        ],
-      ),
-      bottomNavigationBar: OwnerBottomNav(
-        currentIndex: _navIndex,
-        onTap: (i) => setState(() => _navIndex = i),
+          );
+          final filterChips = _FilterChips(
+            selected: _filterGerak,
+            onChanged: (i) => setState(() => _filterGerak = i),
+          );
+          final gerakCard = _GerakCard(items: list);
+
+          if (layout.isTablet) {
+            final padH = layout.horizontalPadding;
+            final bottomPad = 24.0 + OwnerBottomNav.clearance(context);
+
+            if (layout.isLandscape || layout.isExpanded) {
+              return SingleChildScrollView(
+                padding: EdgeInsets.fromLTRB(padH, 20, padH, bottomPad),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      flex: 5,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          approvalCard,
+                          const SizedBox(height: 20),
+                          topUsedCard,
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 20),
+                    Expanded(
+                      flex: 7,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          weeklyHeader,
+                          const SizedBox(height: 12),
+                          weeklyChart,
+                          const SizedBox(height: 24),
+                          pergerakanHeader,
+                          const SizedBox(height: 12),
+                          filterChips,
+                          const SizedBox(height: 12),
+                          gerakCard,
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            }
+
+            return SingleChildScrollView(
+              padding: EdgeInsets.fromLTRB(padH, 20, padH, bottomPad),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  approvalCard,
+                  const SizedBox(height: 24),
+                  weeklyHeader,
+                  const SizedBox(height: 12),
+                  AdaptiveSplitRow(
+                    leftFlex: 6,
+                    rightFlex: 5,
+                    minWidthForRow: 540,
+                    left: weeklyChart,
+                    right: topUsedCard,
+                  ),
+                  const SizedBox(height: 24),
+                  pergerakanHeader,
+                  const SizedBox(height: 12),
+                  filterChips,
+                  const SizedBox(height: 12),
+                  gerakCard,
+                ],
+              ),
+            );
+          }
+
+          return SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(
+                16, 20, 16, 36 + OwnerBottomNav.clearance(context)),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                approvalCard,
+                const SizedBox(height: 24),
+                weeklyHeader,
+                const SizedBox(height: 12),
+                weeklyChart,
+                const SizedBox(height: 16),
+                topUsedCard,
+                const SizedBox(height: 24),
+                pergerakanHeader,
+                const SizedBox(height: 12),
+                filterChips,
+                const SizedBox(height: 12),
+                gerakCard,
+              ],
+            ),
+          );
+        },
       ),
     );
   }
@@ -1070,22 +1140,25 @@ class _RincianPergerakanPageState extends State<RincianPergerakanPage> {
             child: _FilterChips(selected: _filter, onChanged: (i) => setState(() => _filter = i)),
           ),
           Expanded(
-            child: list.isEmpty
-                ? Center(child: Text('Belum ada pergerakan', style: ks(14, c: KP.inkSoft)))
-                : ListView(
-                    padding: EdgeInsets.only(bottom: 16 + MediaQuery.of(context).padding.bottom),
-                    children: [
-                      for (int i = 0; i < list.length; i++) ...[
-                        if (i == 0 || _hariLabel(list[i]) != _hariLabel(list[i - 1]))
-                          Padding(
-                            padding: EdgeInsets.fromLTRB(25, i == 0 ? 0 : 18, 25, 10),
-                            child: Text(_hariLabel(list[i]),
-                                style: ks(17, w: FontWeight.w700, c: KP.ink)),
-                          ),
-                        _LogTile(list[i]),
+            child: AdaptiveCenteredPane(
+              maxWidth: 880,
+              child: list.isEmpty
+                  ? Center(child: Text('Belum ada pergerakan', style: ks(14, c: KP.inkSoft)))
+                  : ListView(
+                      padding: EdgeInsets.only(bottom: 16 + MediaQuery.of(context).padding.bottom),
+                      children: [
+                        for (int i = 0; i < list.length; i++) ...[
+                          if (i == 0 || _hariLabel(list[i]) != _hariLabel(list[i - 1]))
+                            Padding(
+                              padding: EdgeInsets.fromLTRB(25, i == 0 ? 0 : 18, 25, 10),
+                              child: Text(_hariLabel(list[i]),
+                                  style: ks(17, w: FontWeight.w700, c: KP.ink)),
+                            ),
+                          _LogTile(list[i]),
+                        ],
                       ],
-                    ],
-                  ),
+                    ),
+            ),
           ),
         ],
       ),

@@ -3,7 +3,6 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import '../kasir/kasir_theme.dart' show ks;
 import '../kitchen/detail_request.dart' as kitchen_req;
 import '../kitchen/informasi_bahan.dart' as kitchen_bahan;
 import '../kitchen/kitchen_chrome.dart'
@@ -23,6 +22,7 @@ import '../purchasing/stok/informasi_bahan.dart' as purchasing_bahan;
 import '../services/ingredient_service.dart';
 import '../services/opname_service.dart';
 import '../services/restock_service.dart';
+import 'adaptive_layout.dart';
 
 enum NotificationRole { owner, purchasing, kitchen }
 
@@ -373,7 +373,11 @@ class _NotificationBellButtonState extends State<NotificationBellButton> {
     final screenWidth = MediaQuery.of(context).size.width;
     final topOffset = topRightOffset.dy + 8;
     final panelWidth = math.min(360.0, screenWidth - 32.0);
-    final leftInset = (screenWidth - panelWidth) / 2;
+    final isTablet = KasirAdaptive.of(context).isTablet;
+    final leftInset = isTablet
+        ? (topRightOffset.dx - panelWidth)
+            .clamp(16.0, screenWidth - panelWidth - 16.0)
+        : (screenWidth - panelWidth) / 2;
 
     showGeneralDialog(
       context: context,
@@ -839,15 +843,17 @@ class _NotifikasiFullPage extends StatelessWidget {
                                       ],
                                     ),
                                   )
-                                : ListView.builder(
-                                    padding: const EdgeInsets.fromLTRB(
-                                        20, 16, 20, 24),
-                                    itemCount: active.length,
-                                    itemBuilder: (context, i) {
-                                      final item = active[i];
-                                      return Padding(
-                                        padding:
-                                            const EdgeInsets.only(bottom: 10),
+                                : AdaptiveCenteredPane(
+                                    maxWidth: 680,
+                                    child: ListView.builder(
+                                      padding: const EdgeInsets.fromLTRB(
+                                          20, 16, 20, 24),
+                                      itemCount: active.length,
+                                      itemBuilder: (context, i) {
+                                        final item = active[i];
+                                        return Padding(
+                                          padding:
+                                              const EdgeInsets.only(bottom: 10),
                                         child: Material(
                                           color: Colors.white,
                                           borderRadius:
@@ -960,6 +966,7 @@ class _NotifikasiFullPage extends StatelessWidget {
                                         ),
                                       );
                                     },
+                                  ),
                                   ),
                           ),
                         ],

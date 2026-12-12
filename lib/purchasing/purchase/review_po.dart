@@ -5,6 +5,7 @@ import '../../kitchen/kitchen_chrome.dart' show KP;
 import '../../models/purchase_order.dart'
     show PoDraft, PoLine, PoStatus, PurchaseOrder;
 import '../../services/po_service.dart' show PoService;
+import '../../widgets/adaptive_layout.dart';
 import 'detail_po.dart' show DetailPoPage;
 import 'po_draft_state.dart';
 import 'po_flow_widgets.dart';
@@ -213,33 +214,35 @@ class _ReviewPoPageState extends State<ReviewPoPage> {
                     onBack: () => Navigator.pop(context),
                   ),
                   Expanded(
-                    child: SingleChildScrollView(
-                      padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Periksa jumlah dan harga sebelum diajukan ke Owner',
-                            style: ks(13, w: FontWeight.w500, c: KP.inkSoft),
-                          ),
-                          const SizedBox(height: 14),
-                          for (int i = 0; i < _draftGroups.length; i++) ...[
-                            PoReviewCard(
-                              group: _draftGroups[i],
-                              index: i,
-                              totalCount: _draftGroups.length,
-                              onQtyChanged: (uid, qty) => _updateItem(
-                                uid,
-                                (curr) => curr.copyWith(qty: qty),
-                              ),
-                              onPriceChanged: (uid, price) => _updateItem(
-                                uid,
-                                (curr) => curr.copyWith(price: price),
-                              ),
+                    child: AdaptiveCenteredPane(
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Periksa jumlah dan harga sebelum diajukan ke Owner',
+                              style: ks(13, w: FontWeight.w500, c: KP.inkSoft),
                             ),
                             const SizedBox(height: 14),
+                            for (int i = 0; i < _draftGroups.length; i++) ...[
+                              PoReviewCard(
+                                group: _draftGroups[i],
+                                index: i,
+                                totalCount: _draftGroups.length,
+                                onQtyChanged: (uid, qty) => _updateItem(
+                                  uid,
+                                  (curr) => curr.copyWith(qty: qty),
+                                ),
+                                onPriceChanged: (uid, price) => _updateItem(
+                                  uid,
+                                  (curr) => curr.copyWith(price: price),
+                                ),
+                              ),
+                              const SizedBox(height: 14),
+                            ],
                           ],
-                        ],
+                        ),
                       ),
                     ),
                   ),
