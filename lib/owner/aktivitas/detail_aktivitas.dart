@@ -7,6 +7,7 @@ import '../../kitchen/kitchen_model.dart' show KitchenStore, RestockRequest, Res
 import '../../models/opname_data.dart';
 import '../../models/purchase_order.dart' show PoStatus, PurchaseOrder;
 import '../../services/po_service.dart';
+import '../../services/receipt_service.dart' show ReceiptService;
 import '../../kitchen/review_hasil_opname.dart' show HasilOpnameView;
 import '../../models/transaction_data.dart';
 import '../../services/opname_service.dart';
@@ -103,26 +104,26 @@ Widget _scaffold(String title, Widget body, {List<Widget> bottom = const []}) =>
 );
 
 Widget _pcard(Widget child, {EdgeInsets pad = const EdgeInsets.all(16)}) => Container(
-      width: double.infinity,
-      padding: pad,
-      decoration: PurchaseTokens.card(),
-      child: child,
-    );
+  width: double.infinity,
+  padding: pad,
+  decoration: PurchaseTokens.card(),
+  child: child,
+);
 
 Widget _pmeta(String k, String v) => Row(children: [
-      Text(k, style: ks(13, w: FontWeight.w400, c: KP.inkSoft)),
-      const SizedBox(width: 12),
-      Expanded(
-          child: Text(v.isEmpty ? '-' : v,
-              textAlign: TextAlign.right, style: ks(13, w: FontWeight.w600, c: KP.ink))),
-    ]);
+  Text(k, style: ks(13, w: FontWeight.w400, c: KP.inkSoft)),
+  const SizedBox(width: 12),
+  Expanded(
+      child: Text(v.isEmpty ? '-' : v,
+          textAlign: TextAlign.right, style: ks(13, w: FontWeight.w600, c: KP.ink))),
+]);
 
 const _blnPendek = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 
 String? _shortDT(DateTime? d) => d == null
     ? null
     : '${d.day} ${_blnPendek[d.month - 1]}\n'
-        '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
+    '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
 
 // ============================ DETAIL PURCHASE ORDER ============================
 String _rp(int v) {
@@ -265,7 +266,19 @@ class DetailPoPage extends StatelessWidget {
         if (diterima)
           AkButton('Lihat Detail Terima', () => Navigator.push(context,
               slideFromRightRoute(DetailRiwayatTerimaPage(poCode: kode)))),
-        if (dikirim) const AkButton('Belum ada riwayat terima', null),
+        // PO sudah disetujui tapi belum lengkap: kalau sudah ada penerimaan
+        // (sebagian), tombol langsung membuka riwayat terimanya.
+        if (dikirim)
+          ListenableBuilder(
+            listenable: ReceiptService.instance,
+            builder: (context, _) {
+              final adaTerima = ReceiptService.instance.of(kode).isNotEmpty;
+              return adaTerima
+                  ? AkButton('Lihat Riwayat Terima', () => Navigator.push(context,
+                  slideFromRightRoute(DetailRiwayatTerimaPage(poCode: kode))))
+                  : const AkButton('Belum ada riwayat terima', null);
+            },
+          ),
         if (s == AkStatus.menunggu) ...[
           AkButton('Setujui Purchase Order', () async {
             final ok = await akSetuju(context,
@@ -293,13 +306,13 @@ class DetailPoPage extends StatelessWidget {
 }
 
 Widget _reqInfo(String label, String value) => Row(children: [
-      Text(label, style: ks(12.5, w: FontWeight.w600, c: KColors.rust)),
-      const SizedBox(width: 12),
-      Expanded(
-        child: Text(value,
-            textAlign: TextAlign.right, style: ks(12.5, w: FontWeight.w500, c: KColors.inkSoft)),
-      ),
-    ]);
+  Text(label, style: ks(12.5, w: FontWeight.w600, c: KColors.rust)),
+  const SizedBox(width: 12),
+  Expanded(
+    child: Text(value,
+        textAlign: TextAlign.right, style: ks(12.5, w: FontWeight.w500, c: KColors.inkSoft)),
+  ),
+]);
 
 // ============================ DETAIL REQUEST RESTOCK ============================
 class DetailRequestPage extends StatelessWidget {
@@ -335,24 +348,24 @@ class DetailRequestPage extends StatelessWidget {
     final tPo = _shortDT(r?.poDibuat ?? r?.tglPurchasing);
     final steps = switch (rs) {
       RestockStatus.menunggu => [
-          HorizontalCheckpointStep(label: 'Diajukan', time: tAjukan, done: true),
-          const HorizontalCheckpointStep(label: 'Review Owner', active: true),
-          const HorizontalCheckpointStep(label: 'Proses PO'),
-        ],
+        HorizontalCheckpointStep(label: 'Diajukan', time: tAjukan, done: true),
+        const HorizontalCheckpointStep(label: 'Review Owner', active: true),
+        const HorizontalCheckpointStep(label: 'Proses PO'),
+      ],
       RestockStatus.diproses => [
-          HorizontalCheckpointStep(label: 'Diajukan', time: tAjukan, done: true),
-          HorizontalCheckpointStep(label: 'Disetujui', time: tVerif, done: true),
-          HorizontalCheckpointStep(label: 'Proses PO', time: tPo, active: true),
-        ],
+        HorizontalCheckpointStep(label: 'Diajukan', time: tAjukan, done: true),
+        HorizontalCheckpointStep(label: 'Disetujui', time: tVerif, done: true),
+        HorizontalCheckpointStep(label: 'Proses PO', time: tPo, active: true),
+      ],
       RestockStatus.selesai => [
-          HorizontalCheckpointStep(label: 'Diajukan', time: tAjukan, done: true),
-          HorizontalCheckpointStep(label: 'Disetujui', time: tVerif, done: true),
-          HorizontalCheckpointStep(label: 'PO Dibuat', time: tPo, done: true),
-        ],
+        HorizontalCheckpointStep(label: 'Diajukan', time: tAjukan, done: true),
+        HorizontalCheckpointStep(label: 'Disetujui', time: tVerif, done: true),
+        HorizontalCheckpointStep(label: 'PO Dibuat', time: tPo, done: true),
+      ],
       RestockStatus.ditolak => [
-          HorizontalCheckpointStep(label: 'Diajukan', time: tAjukan, done: true),
-          HorizontalCheckpointStep(label: 'Ditolak Owner', time: tVerif, rejected: true),
-        ],
+        HorizontalCheckpointStep(label: 'Diajukan', time: tAjukan, done: true),
+        HorizontalCheckpointStep(label: 'Ditolak Owner', time: tVerif, rejected: true),
+      ],
     };
     final items = r != null
         ? [for (final it in r.items) (it.bahan.nama, it.teks)]
@@ -552,31 +565,31 @@ class _DetailOpnamePageState extends State<DetailOpnamePage> {
               if (isMenunggu)
                 AdaptiveCenteredPane(
                   child: AkBottom([
-                  AkButton('Setujui Hasil Opname', () async {
-                    final ok = await akSetuju(
-                      context,
-                      prefix: 'Setujui Hasil ',
-                      highlight: nama,
-                      done: 'Hasil opname disetujui & stok diperbarui',
-                      kirim: () =>
-                          OpnameService.instance.approveOpname(session.id),
-                    );
-                    if (ok && context.mounted) Navigator.pop(context);
-                  }),
-                  AkButton('Tolak Hasil Opname', () async {
-                    final ok = await akTolak(
-                      context,
-                      prefix: 'Tolak Hasil ',
-                      highlight: nama,
-                      sub:
-                      'Stok bahan tidak akan diubah dan hasil opname ditandai ditolak',
-                      done: 'Hasil opname ditolak',
-                      kirim: (alasan) => OpnameService.instance
-                          .rejectOpname(session.id, note: alasan),
-                    );
-                    if (ok && context.mounted) Navigator.pop(context);
-                  }, danger: true),
-                ]),
+                    AkButton('Setujui Hasil Opname', () async {
+                      final ok = await akSetuju(
+                        context,
+                        prefix: 'Setujui Hasil ',
+                        highlight: nama,
+                        done: 'Hasil opname disetujui & stok diperbarui',
+                        kirim: () =>
+                            OpnameService.instance.approveOpname(session.id),
+                      );
+                      if (ok && context.mounted) Navigator.pop(context);
+                    }),
+                    AkButton('Tolak Hasil Opname', () async {
+                      final ok = await akTolak(
+                        context,
+                        prefix: 'Tolak Hasil ',
+                        highlight: nama,
+                        sub:
+                        'Stok bahan tidak akan diubah dan hasil opname ditandai ditolak',
+                        done: 'Hasil opname ditolak',
+                        kirim: (alasan) => OpnameService.instance
+                            .rejectOpname(session.id, note: alasan),
+                      );
+                      if (ok && context.mounted) Navigator.pop(context);
+                    }, danger: true),
+                  ]),
                 ),
             ],
           ),

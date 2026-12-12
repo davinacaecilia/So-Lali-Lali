@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -6,6 +8,8 @@ import '../../kitchen/kitchen_chrome.dart' show KP;
 import '../../models/purchase_order.dart'
     show PoDraft, PoLine, PoStatus, PoSupplier, PurchaseOrder;
 import '../../services/po_service.dart' show PoService;
+import '../../models/ingredient.dart' show Ingredient;
+import '../../services/ingredient_service.dart' show IngredientService;
 import '../../widgets/adaptive_layout.dart';
 import 'detail_po.dart' show DetailPoPage;
 import 'pilih_bahan.dart';
@@ -64,6 +68,9 @@ class _BuatPoPageState extends State<BuatPoPage> {
   late PoDraftState _state;
   List<PoSupplier> _supplierList = [];
   Map<String, Map<String, int>> _hargaBySupplier = {};
+  /// ingredientId -> id supplier utama bahan tersebut.
+  Map<String, String> _mainSupplierIds = {};
+  StreamSubscription<List<Ingredient>>? _ingSub;
   bool _loadingSuppliers = true;
   int _uidSeq = 0;
 
@@ -89,11 +96,13 @@ class _BuatPoPageState extends State<BuatPoPage> {
           ),
       ],
     );
+    _dengarSupplierUtama();
     _muatSupplier();
   }
 
   @override
   void dispose() {
+    _ingSub?.cancel();
     _pageCtrl.dispose();
     super.dispose();
   }
@@ -102,11 +111,11 @@ class _BuatPoPageState extends State<BuatPoPage> {
       _cardKeys.putIfAbsent(uid, () => GlobalKey());
 
   List<String> _suppliersUntuk(String ingredientId) => [
-        for (final s in _supplierList)
-          if (ingredientId.isEmpty ||
-              (_hargaBySupplier[s.name]?.containsKey(ingredientId) ?? false))
-            s.name,
-      ];
+    for (final s in _supplierList)
+      if (ingredientId.isEmpty ||
+          (_hargaBySupplier[s.name]?.containsKey(ingredientId) ?? false))
+        s.name,
+  ];
 
   int? _lookupHarga(String? supplierName, String ingredientId) {
     if (supplierName == null || ingredientId.isEmpty) return null;
@@ -131,6 +140,47 @@ class _BuatPoPageState extends State<BuatPoPage> {
     return null;
   }
 
+  /// Pantau data bahan terus-menerus (bukan sekali ambil) supaya label
+  /// "Utama" tetap muncul walau data bahan datang belakangan atau berubah.
+  void _dengarSupplierUtama() {
+    _ingSub = IngredientService.instance.watchAll().listen((ings) {
+      if (!mounted) return;
+      setState(() {
+        _mainSupplierIds = {
+          for (final i in ings)
+            if (i.mainSupplierId != null && i.mainSupplierId!.isNotEmpty)
+              i.id: i.mainSupplierId!,
+        };
+        // Item yang belum punya supplier ikut mendapat supplier utamanya.
+        _state = _state.copyWith(items: [
+          for (final item in _state.items)
+            if (!item.sudahPo &&
+                (item.supplier == null || item.supplier!.isEmpty) &&
+                _mainSupplierFor(item.ingredientId) != null)
+              item.copyWith(supplier: _mainSupplierFor(item.ingredientId))
+            else
+              item,
+        ]);
+      });
+    }, onError: (e) => debugPrint('Gagal memuat supplier utama: $e'));
+  }
+
+  /// Supplier utama bahan (bila masih aktif dan memang menyuplai bahan ini).
+  String? _mainSupplierFor(String ingredientId) {
+    final id = _mainSupplierIds[ingredientId];
+    if (id == null || id.isEmpty) return null;
+    final allowed = _suppliersUntuk(ingredientId).toSet();
+    for (final s in _supplierList) {
+      if (s.id == id && allowed.contains(s.name)) return s.name;
+    }
+    return null;
+  }
+
+  /// Supplier awal: supplier utama bahan; kalau tidak ada, supplier yang
+  /// terakhir dipakai; kalau tidak ada juga, kosong ("Pilih supplier").
+  String? _defaultSupplierFor(String ingredientId) =>
+      _mainSupplierFor(ingredientId) ?? _lastSupplierFor(ingredientId);
+
   Future<void> _muatSupplier() async {
     try {
       final list = await PoService.instance.loadSuppliers();
@@ -146,7 +196,7 @@ class _BuatPoPageState extends State<BuatPoPage> {
       _hargaBySupplier = hargaMap;
       _loadingSuppliers = false;
 
-      // Isi otomatis supplier terakhir & harga terakhir bila tersedia.
+      // Isi otomatis: supplier utama, atau supplier terakhir, plus harganya.
       final updated = <PoDraftItem>[];
       for (final item in _state.items) {
         if (item.sudahPo) {
@@ -155,7 +205,7 @@ class _BuatPoPageState extends State<BuatPoPage> {
         }
         var sup = item.supplier;
         if (sup == null || sup.isEmpty) {
-          sup = _lastSupplierFor(item.ingredientId);
+          sup = _defaultSupplierFor(item.ingredientId);
         }
         final lastPrice = _lookupHarga(sup, item.ingredientId);
         updated.add(
@@ -240,6 +290,7 @@ class _BuatPoPageState extends State<BuatPoPage> {
       allSuppliers: all,
       selectedSupplier: item.supplier,
       lastUsedSupplier: _lastSupplierFor(item.ingredientId),
+      mainSupplier: _mainSupplierFor(item.ingredientId),
     );
     if (picked == null || !mounted) return;
     _updateItem(item.uid, (curr) => _applySupplier(curr, picked));
@@ -257,8 +308,8 @@ class _BuatPoPageState extends State<BuatPoPage> {
         items: [
           ..._state.items,
           for (final picked in pickedList)
-            () {
-              final lastSup = _lastSupplierFor(picked.id);
+                () {
+              final lastSup = _defaultSupplierFor(picked.id);
               final lastPrice = _lookupHarga(lastSup, picked.id);
               return PoDraftItem(
                 uid: 'item_${_uidSeq++}',
@@ -319,9 +370,9 @@ class _BuatPoPageState extends State<BuatPoPage> {
       for (final entry in grouped.entries)
         PoDraftGroup(
           supplierId: _supplierList
-                  .where((s) => s.name == entry.key)
-                  .firstOrNull
-                  ?.id ??
+              .where((s) => s.name == entry.key)
+              .firstOrNull
+              ?.id ??
               '',
           supplier: entry.key,
           items: entry.value,
@@ -378,9 +429,9 @@ class _BuatPoPageState extends State<BuatPoPage> {
     if (groups.length == 1) {
       createdSinglePo = PoService.instance.orders
           .where((o) =>
-              !existingCodes.contains(o.code) &&
-              o.status == PoStatus.menunggu &&
-              o.supplier == groups.first.supplier)
+      !existingCodes.contains(o.code) &&
+          o.status == PoStatus.menunggu &&
+          o.supplier == groups.first.supplier)
           .firstOrNull;
     }
 
@@ -414,14 +465,14 @@ class _BuatPoPageState extends State<BuatPoPage> {
       Navigator.pushAndRemoveUntil(
         context,
         MaterialPageRoute(builder: (_) => DetailPoPage(po: single)),
-        (r) => r.isFirst,
+            (r) => r.isFirst,
       );
       return;
     }
     Navigator.pushAndRemoveUntil(
       context,
       MaterialPageRoute(builder: (_) => const PurchasePage()),
-      (r) => r.isFirst,
+          (r) => r.isFirst,
     );
   }
 
@@ -482,7 +533,7 @@ class _BuatPoPageState extends State<BuatPoPage> {
     final showSameSupplierBtn =
         selected.length >= 2 && firstSupplier != null;
     final missingItem =
-        _state.showValidationErrors ? _state.firstMissingSupplier : null;
+    _state.showValidationErrors ? _state.firstMissingSupplier : null;
 
     return Column(
       children: [
@@ -586,24 +637,25 @@ class _BuatPoPageState extends State<BuatPoPage> {
                       showCheckbox: _fromRequest,
                       editableQty: !_fromRequest,
                       hasError: _state.showValidationErrors,
+                      mainSupplier: _mainSupplierFor(item.ingredientId),
                       onChecked: (v) => _updateItem(
                         item.uid,
-                        (curr) => curr.copyWith(checked: v),
+                            (curr) => curr.copyWith(checked: v),
                       ),
                       onPickSupplier: () => _pickSupplier(item),
                       onQtyChanged: (q) => _updateItem(
                         item.uid,
-                        (curr) => curr.copyWith(qty: q),
+                            (curr) => curr.copyWith(qty: q),
                       ),
                       onDelete: _fromRequest
                           ? null
                           : () => setState(() {
-                                _state = _state.copyWith(
-                                  items: _state.items
-                                      .where((e) => e.uid != item.uid)
-                                      .toList(),
-                                );
-                              }),
+                        _state = _state.copyWith(
+                          items: _state.items
+                              .where((e) => e.uid != item.uid)
+                              .toList(),
+                        );
+                      }),
                     ),
                     const SizedBox(height: 12),
                   ],
@@ -653,11 +705,11 @@ class _BuatPoPageState extends State<BuatPoPage> {
                     totalCount: groups.length,
                     onQtyChanged: (uid, qty) => _updateItem(
                       uid,
-                      (curr) => curr.copyWith(qty: qty),
+                          (curr) => curr.copyWith(qty: qty),
                     ),
                     onPriceChanged: (uid, price) => _updateItem(
                       uid,
-                      (curr) => curr.copyWith(price: price),
+                          (curr) => curr.copyWith(price: price),
                     ),
                   ),
                   const SizedBox(height: 14),
@@ -705,26 +757,26 @@ class _BuatPoPageState extends State<BuatPoPage> {
                       decoration: BoxDecoration(
                         color: valid ? theme.accent : const Color(0xFFE5DFD3),
                         borderRadius:
-                            BorderRadius.circular(PurchaseTokens.buttonRadius),
+                        BorderRadius.circular(PurchaseTokens.buttonRadius),
                       ),
                       alignment: Alignment.center,
                       child: _state.submitting
                           ? const SizedBox(
-                              width: 22,
-                              height: 22,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2.2,
-                                color: Colors.white,
-                              ),
-                            )
+                        width: 22,
+                        height: 22,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2.2,
+                          color: Colors.white,
+                        ),
+                      )
                           : Text(
-                              'Ajukan ${groups.length} PO',
-                              style: ks(
-                                15,
-                                w: FontWeight.w700,
-                                c: valid ? Colors.white : KP.inkSoft,
-                              ),
-                            ),
+                        'Ajukan ${groups.length} PO',
+                        style: ks(
+                          15,
+                          w: FontWeight.w700,
+                          c: valid ? Colors.white : KP.inkSoft,
+                        ),
+                      ),
                     ),
                   ),
                 ],

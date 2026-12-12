@@ -80,13 +80,23 @@ UnitOption unitByKey(String key) {
 }
 
 /// Ubah jumlah satuan dasar (mis. 16000 g) menjadi teks tampilan ("16 kg").
+///
+/// Untuk satuan besar (kg, L) jumlah yang kurang dari 1 satuan ditampilkan
+/// dalam satuan dasarnya supaya tidak terbulat jadi 0: 500 g -> "500 g",
+/// bukan "0,5 kg"; 5 g -> "5 g", bukan "0,01 kg". Jumlah 0 tetap memakai
+/// satuan bahan ("0 kg").
 String formatQty(int baseQty, UnitOption unit) {
+  if (unit.factor > 1 && baseQty != 0 && baseQty.abs() < unit.factor) {
+    return '$baseQty ${unit.baseLabel}';
+  }
   final value = baseQty / unit.factor;
+  // Satuan besar: sampai 3 desimal agar gram tidak hilang (1,005 kg).
+  final dec = unit.factor > 1 ? 3 : 2;
   final text = value == value.roundToDouble()
       ? value.toInt().toString()
       : value
-      .toStringAsFixed(2)
-      .replaceAll(RegExp(r'\.?0+$'), '')
+      .toStringAsFixed(dec)
+      .replaceFirst(RegExp(r'\.?0+$'), '')
       .replaceAll('.', ',');
   return '$text ${unit.label}';
 }

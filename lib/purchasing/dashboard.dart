@@ -72,14 +72,21 @@ class _DashboardPurchasingState extends State<DashboardPurchasing> {
   List<_RestockItem> _buildActivities(List<OpnameSession> sessions) {
     final items = <_RestockItem>[];
 
+    // Request restock baru muncul setelah disetujui Owner. Yang masih
+    // menunggu (belum di-ACC) atau ditolak tidak ditampilkan di sini.
     for (final r in KitchenStore.instance.requests) {
+      if (r.status == RestockStatus.menunggu ||
+          r.status == RestockStatus.ditolak) {
+        continue;
+      }
+      final at = r.tglVerifikasi ?? r.waktu; // waktu disetujui Owner
       items.add(
         _RestockItem(
           type: _ItemType.box,
           title: 'Request Restock',
           subtitle: r.kode,
-          time: _fmtJamWib(r.waktu),
-          sortAt: r.waktu,
+          time: _fmtJamWib(at),
+          sortAt: at,
           trailingText: '${r.items.length} item',
         ),
       );
@@ -156,9 +163,9 @@ class _DashboardPurchasingState extends State<DashboardPurchasing> {
           final requestCount = KitchenStore.instance.requestUntukPO
               .where(
                 (r) =>
-                    PoService.instance.statusEfektif(r) ==
-                    RestockStatus.diproses,
-              )
+            PoService.instance.statusEfektif(r) ==
+                RestockStatus.diproses,
+          )
               .length;
           final poMenungguCount = PoService.instance.orders
               .where((o) => o.status == PoStatus.menunggu)
@@ -168,7 +175,7 @@ class _DashboardPurchasingState extends State<DashboardPurchasing> {
             stream: _opnameStream,
             builder: (context, opSnap) {
               final activities =
-                  _buildActivities(opSnap.data ?? const <OpnameSession>[]);
+              _buildActivities(opSnap.data ?? const <OpnameSession>[]);
 
               final quickSection = Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -417,7 +424,7 @@ class _SummaryCards extends StatelessWidget {
                 context,
                 MaterialPageRoute(
                     builder: (_) =>
-                        const PurchasePage(initialFilter: PoStatus.menunggu))),
+                    const PurchasePage(initialFilter: PoStatus.menunggu))),
             child: _SummaryCard(
               value: '$poMenungguCount',
               label: 'PO Menunggu',
@@ -586,19 +593,19 @@ class _RestockRow extends StatelessWidget {
   }
 
   static String _statusLabel(AppStatus s) => switch (s) {
-        AppStatus.diproses => 'Diproses',
-        AppStatus.menunggu => 'Menunggu',
-        AppStatus.disetujui => 'Disetujui',
-        AppStatus.ditolak => 'Ditolak',
-        AppStatus.selesai => 'Selesai',
-      };
+    AppStatus.diproses => 'Diproses',
+    AppStatus.menunggu => 'Menunggu',
+    AppStatus.disetujui => 'Disetujui',
+    AppStatus.ditolak => 'Ditolak',
+    AppStatus.selesai => 'Selesai',
+  };
 
   @override
   Widget build(BuildContext context) => InkWell(
-        borderRadius: BorderRadius.circular(12),
-        onTap: () => _open(context),
-        child: _content(context),
-      );
+    borderRadius: BorderRadius.circular(12),
+    onTap: () => _open(context),
+    child: _content(context),
+  );
 
   Widget _content(BuildContext context) {
     final (bg, fg) = _warna;
