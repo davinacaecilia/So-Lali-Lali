@@ -77,7 +77,7 @@ class DashboardKitchenPage extends StatelessWidget {
                       caption: 'di bawah minimum',
                       icon: Icons.warning_amber_rounded,
                       accent: KP.orange,
-                      tint: KP.yellow.withOpacity(0.45),
+                      tint: KP.yellow.withValues(alpha: 0.45),
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -105,14 +105,24 @@ class DashboardKitchenPage extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               decoration: kCardDecoration(),
-              child: Column(
-                children: [
-                  for (var i = 0; i < aktivitas.length; i++) ...[
-                    if (i > 0) const Divider(height: 1, color: KP.line),
-                    _AktivitasRow(item: aktivitas[i]),
-                  ],
-                ],
-              ),
+              child: aktivitas.isEmpty
+                  ? Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 20),
+                      child: Center(
+                        child: Text(
+                          'Belum ada aktivitas terbaru',
+                          style: ks(14, c: KP.inkSoft),
+                        ),
+                      ),
+                    )
+                  : Column(
+                      children: [
+                        for (var i = 0; i < aktivitas.length; i++) ...[
+                          if (i > 0) const Divider(height: 1, color: KP.line),
+                          _AktivitasRow(item: aktivitas[i]),
+                        ],
+                      ],
+                    ),
             ),
           ],
         );
@@ -231,7 +241,7 @@ class _QuickAction extends StatelessWidget {
                   borderRadius: BorderRadius.circular(18),
                   boxShadow: [
                     BoxShadow(
-                      color: color.withOpacity(0.35),
+                      color: color.withValues(alpha: 0.35),
                       blurRadius: 10,
                       offset: const Offset(0, 4),
                     ),
@@ -318,7 +328,7 @@ class _AktivitasRow extends StatelessWidget {
       };
 
   (Color, Color) get _warna => switch (item.jenis) {
-        AktivitasJenis.restock => (KP.yellow.withOpacity(0.6), KP.brown),
+        AktivitasJenis.restock => (KP.yellow.withValues(alpha: 0.6), KP.brown),
         AktivitasJenis.waste => (KP.sand, KP.brown),
         AktivitasJenis.opname => (const Color(0xFFDCE4F2), KP.navy),
       };

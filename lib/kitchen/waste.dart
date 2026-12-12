@@ -143,7 +143,7 @@ class _WastePageState extends State<WastePage> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
               decoration: BoxDecoration(
-                color: KP.yellow.withOpacity(0.5),
+                color: KP.yellow.withValues(alpha: 0.5),
                 borderRadius: BorderRadius.circular(18),
               ),
               child: Row(
@@ -194,21 +194,42 @@ class _WastePageState extends State<WastePage> {
               AdaptiveStickyListLayout(
                 bottomPadding: 96 + clear,
                 scrollToTopBottom: 84 + clear,
+                onRefresh: () async {
+                  setState(() {});
+                  await Future<void>.delayed(const Duration(milliseconds: 350));
+                },
                 header: searchAndInfo,
-                body: list.isEmpty
-                    ? Padding(
-                        padding: const EdgeInsets.only(top: 40),
-                        child: Center(
-                          child: Text('Data waste tidak ditemukan',
-                              style: ks(14, c: KColors.muted)),
-                        ),
+                body: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Daftar Waste',
+                      style: ks(17, w: FontWeight.w700, c: KP.ink),
+                    ),
+                    const SizedBox(height: 10),
+                    if (list.isEmpty)
+                      AppEmptyState(
+                        icon: Icons.delete_outline,
+                        title: store.waste.isEmpty
+                            ? 'Belum ada waste yang dicatat'
+                            : _filter.periode != null && _query.trim().isEmpty
+                                ? 'Tidak ada waste di tanggal ini'
+                                : 'Data waste tidak ditemukan',
+                        subtitle: store.waste.isEmpty
+                            ? 'Catatan bahan rusak, tumpah, atau expired akan muncul di sini.'
+                            : _filter.periode != null && _query.trim().isEmpty
+                                ? 'Coba pilih rentang tanggal lain.'
+                                : 'Tidak ada data waste yang sesuai dengan pencarian atau filter.',
                       )
-                    : AdaptiveCardGrid(
+                    else
+                      AdaptiveCardGrid(
                         children: [
                           for (final w in list)
                             _WasteRow(waste: w, tablet: true),
                         ],
                       ),
+                  ],
+                ),
               ),
               fab,
             ],
@@ -223,16 +244,52 @@ class _WastePageState extends State<WastePage> {
                   padding: const EdgeInsets.fromLTRB(20, 18, 20, 8),
                   child: searchAndInfo,
                 ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 10),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      'Daftar Waste',
+                      style: ks(17, w: FontWeight.w700, c: KP.ink),
+                    ),
+                  ),
+                ),
                 Expanded(
                   child: list.isEmpty
-                      ? Center(
-                          child: Text('Data waste tidak ditemukan',
-                              style: ks(14, c: KColors.muted)))
-                      : ListView.builder(
-                          padding: const EdgeInsets.only(top: 4, bottom: 170),
-                          itemCount: list.length,
-                          itemBuilder: (context, i) =>
-                              _WasteRow(waste: list[i]),
+                      ? Padding(
+                          padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
+                          child: Align(
+                            alignment: Alignment.topCenter,
+                            child: AppEmptyState(
+                              icon: Icons.delete_outline,
+                              title: store.waste.isEmpty
+                                  ? 'Belum ada waste yang dicatat'
+                                  : _filter.periode != null &&
+                                          _query.trim().isEmpty
+                                      ? 'Tidak ada waste di tanggal ini'
+                                      : 'Data waste tidak ditemukan',
+                              subtitle: store.waste.isEmpty
+                                  ? 'Catatan bahan rusak, tumpah, atau expired akan muncul di sini.'
+                                  : _filter.periode != null &&
+                                          _query.trim().isEmpty
+                                      ? 'Coba pilih rentang tanggal lain.'
+                                      : 'Tidak ada data waste yang sesuai dengan pencarian atau filter.',
+                            ),
+                          ),
+                        )
+                      : appRefreshIndicator(
+                          onRefresh: () async {
+                            setState(() {});
+                            await Future<void>.delayed(
+                                const Duration(milliseconds: 350));
+                          },
+                          child: ListView.builder(
+                            physics: const AlwaysScrollableScrollPhysics(),
+                            padding: const EdgeInsets.only(top: 4, bottom: 170),
+                            itemCount: list.length,
+                            itemBuilder: (context, i) =>
+                                _WasteRow(waste: list[i]),
+                          ),
                         ),
                 ),
               ],
@@ -253,9 +310,8 @@ class _WasteRow extends StatelessWidget {
   const _WasteRow({
     required this.waste,
     this.tablet = false,
-    this.selected = false,
-    this.onTap,
-  });
+  })  : selected = false,
+        onTap = null;
 
   @override
   Widget build(BuildContext context) {

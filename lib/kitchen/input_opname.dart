@@ -4,6 +4,7 @@ import '../constants/ingredient_options.dart';
 import '../kasir/kasir_theme.dart';
 import '../kasir/kasir_widgets.dart';
 import '../widgets/adaptive_layout.dart';
+import '../widgets/app_toast.dart';
 import '../models/opname_data.dart';
 import '../services/ingredient_service.dart' show ServiceException;
 import '../services/opname_service.dart';
@@ -37,9 +38,7 @@ class _InputOpnamePageState extends State<InputOpnamePage> {
       );
     } on ServiceException catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.message)),
-      );
+      showErrorToast(ScaffoldMessenger.of(context), e.message);
     }
   }
 
@@ -373,7 +372,9 @@ class _BahanRow extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  item.formatQty(item.systemStock),
+                  item.isCounted
+                      ? item.formatQty(item.systemStock)
+                      : '${item.displaySystem == item.displaySystem.roundToDouble() ? '${item.displaySystem.toInt()},0' : item.displaySystem.toStringAsFixed(2).replaceFirst(RegExp(r'0+$'), '').replaceAll('.', ',')} ${item.unit.label}',
                   style: ks(14, w: FontWeight.w700),
                 ),
               ],

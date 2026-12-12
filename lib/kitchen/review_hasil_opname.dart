@@ -6,6 +6,7 @@ import 'kitchen_widgets.dart';
 import '../kasir/kasir_theme.dart';
 import '../kasir/kasir_widgets.dart';
 import '../widgets/adaptive_layout.dart';
+import '../widgets/app_toast.dart';
 import '../models/opname_data.dart';
 import '../services/cloudinary_service.dart';
 import '../services/ingredient_service.dart' show ServiceException;
@@ -67,14 +68,10 @@ class _ReviewHasilOpnamePageState extends State<ReviewHasilOpnamePage> {
       );
     } on ServiceException catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.message)),
-      );
+      showErrorToast(ScaffoldMessenger.of(context), e.message);
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.toString())),
-      );
+      showErrorToast(ScaffoldMessenger.of(context), e.toString());
     } finally {
       if (mounted) setState(() => _submitting = false);
     }

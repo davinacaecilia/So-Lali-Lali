@@ -6,6 +6,7 @@ import '../kasir/kasir_theme.dart';
 import '../models/opname_data.dart';
 import '../services/ingredient_service.dart' show ServiceException;
 import '../services/opname_service.dart';
+import '../widgets/app_toast.dart';
 import 'detail_stock.dart';
 
 /// Scan QR / Barcode Bahan dengan kamera live (`mobile_scanner`).
@@ -100,9 +101,7 @@ class _ScanQrPageState extends State<ScanQrPage> {
       if (!mounted) return;
       await _scannerCtrl.start();
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.message)),
-      );
+      showErrorToast(ScaffoldMessenger.of(context), e.message);
     }
   }
 
@@ -185,59 +184,70 @@ class _ScanQrPageState extends State<ScanQrPage> {
                     // Overlay frame & kontrol flash
                     Container(
                       color: Colors.black.withValues(alpha: 0.22),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          SizedBox(
-                            width: 224,
-                            height: 190,
-                            child: Stack(
-                              children: [
-                                _corner(top: true, left: true),
-                                _corner(top: true, left: false),
-                                _corner(top: false, left: true),
-                                _corner(top: false, left: false),
-                                Center(
-                                  child: Container(
-                                    width: 192,
-                                    height: 2,
-                                    color: KColors.amber,
+                      alignment: Alignment.center,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 12,
+                          ),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              SizedBox(
+                                width: 224,
+                                height: 190,
+                                child: Stack(
+                                  children: [
+                                    _corner(top: true, left: true),
+                                    _corner(top: true, left: false),
+                                    _corner(top: false, left: true),
+                                    _corner(top: false, left: false),
+                                    Center(
+                                      child: Container(
+                                        width: 192,
+                                        height: 2,
+                                        color: KColors.amber,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(height: 16),
+                              Text(
+                                'Arahkan kamera ke barcode atau QR',
+                                style: ks(13, w: FontWeight.w600, c: Colors.white),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                'Pastikan kode terlihat jelas dan tidak buram',
+                                style: ks(12.5, c: const Color(0xFFF3DFC0)),
+                              ),
+                              const SizedBox(height: 16),
+                              GestureDetector(
+                                onTap: _toggleFlash,
+                                child: Container(
+                                  width: 48,
+                                  height: 48,
+                                  decoration: BoxDecoration(
+                                    color: _flash
+                                        ? KColors.amber
+                                        : const Color(0xFF4A5468)
+                                            .withValues(alpha: 0.85),
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: Icon(
+                                    _flash ? Icons.flash_on : Icons.flash_off,
+                                    color: Colors.white,
+                                    size: 22,
                                   ),
                                 ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(height: 20),
-                          Text(
-                            'Arahkan kamera ke barcode atau QR',
-                            style: ks(13, w: FontWeight.w600, c: Colors.white),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            'Pastikan kode terlihat jelas dan tidak buram',
-                            style: ks(12.5, c: const Color(0xFFF3DFC0)),
-                          ),
-                          const SizedBox(height: 20),
-                          GestureDetector(
-                            onTap: _toggleFlash,
-                            child: Container(
-                              width: 48,
-                              height: 48,
-                              decoration: BoxDecoration(
-                                color: _flash
-                                    ? KColors.amber
-                                    : const Color(0xFF4A5468)
-                                        .withValues(alpha: 0.85),
-                                shape: BoxShape.circle,
                               ),
-                              child: Icon(
-                                _flash ? Icons.flash_on : Icons.flash_off,
-                                color: Colors.white,
-                                size: 22,
-                              ),
-                            ),
+                            ],
                           ),
-                        ],
+                        ),
                       ),
                     ),
                   ],

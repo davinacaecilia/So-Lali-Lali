@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../kasir/kasir_model.dart'; // formatWaktu (format singkat: 29 Nov 2026, 19:41)
-import '../kasir/kasir_theme.dart';
+import '../kasir/kasir_widgets.dart' show showCustomDateRangeDialog;
 import '../widgets/adaptive_layout.dart';
 import 'detail_request.dart';
 import 'filter_riwayat_restock.dart';
@@ -18,6 +18,19 @@ class RiwayatRestockPage extends StatefulWidget {
 class _RiwayatRestockPageState extends State<RiwayatRestockPage> {
   String _query = '';
   RestockFilter _filter = const RestockFilter();
+
+  Future<void> _pickDateRange() async {
+    final now = DateTime.now();
+    final res = await showCustomDateRangeDialog(
+      context,
+      firstDate: DateTime(now.year - 2),
+      lastDate: DateTime(now.year + 1),
+      initial: _filter.periode,
+    );
+    if (res != null && mounted) {
+      setState(() => _filter = _filter.copyWith(periode: res));
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -56,6 +69,35 @@ class _RiwayatRestockPageState extends State<RiwayatRestockPage> {
                                     context, _filter);
                                 if (res != null) setState(() => _filter = res);
                               },
+                            ),
+                            const SizedBox(width: 10),
+                            Material(
+                              color: _filter.periode != null
+                                  ? KP.cream
+                                  : Colors.white,
+                              borderRadius: BorderRadius.circular(18),
+                              child: InkWell(
+                                onTap: _pickDateRange,
+                                borderRadius: BorderRadius.circular(18),
+                                child: Container(
+                                  width: 52,
+                                  height: 52,
+                                  decoration: _filter.periode != null
+                                      ? BoxDecoration(
+                                          borderRadius:
+                                              BorderRadius.circular(18),
+                                          border: Border.all(color: KP.orange),
+                                        )
+                                      : kCardDecoration(),
+                                  child: Icon(
+                                    Icons.calendar_month_rounded,
+                                    color: _filter.periode != null
+                                        ? KP.orange
+                                        : KP.brown,
+                                    size: 24,
+                                  ),
+                                ),
+                              ),
                             ),
                           ],
                         ),
@@ -102,16 +144,61 @@ class _RiwayatRestockPageState extends State<RiwayatRestockPage> {
                             ),
                           ),
                         ),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(20, 4, 20, 10),
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            'Riwayat Request',
+                            style: ks(17, w: FontWeight.w700, c: KP.ink),
+                          ),
+                        ),
+                      ),
                       Expanded(
                         child: list.isEmpty
-                            ? Center(
-                                child: Text('Request tidak ditemukan',
-                                    style: ks(KT.secondary, c: KP.inkSoft)))
-                            : ListView.separated(
-                                padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
-                                itemCount: list.length,
-                                separatorBuilder: (_, __) => const SizedBox(height: 10),
-                                itemBuilder: (context, i) => _Row(req: list[i]),
+                            ? Padding(
+                                padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
+                                child: Align(
+                                  alignment: Alignment.topCenter,
+                                  child: AppEmptyState(
+                                    icon: store.requests.isEmpty
+                                        ? Icons.history_rounded
+                                        : _filter.periode != null &&
+                                                _query.trim().isEmpty
+                                            ? Icons.event_busy_outlined
+                                            : Icons.search_off_rounded,
+                                    title: store.requests.isEmpty
+                                        ? 'Belum ada request restock'
+                                        : _filter.periode != null &&
+                                                _query.trim().isEmpty
+                                            ? 'Tidak ada request di tanggal ini'
+                                            : 'Request tidak ditemukan',
+                                    subtitle: store.requests.isEmpty
+                                        ? 'Riwayat pengajuan restock akan muncul di sini.'
+                                        : _filter.periode != null &&
+                                                _query.trim().isEmpty
+                                            ? 'Coba pilih rentang tanggal lain.'
+                                            : 'Tidak ada request yang sesuai dengan pencarian atau filter.',
+                                  ),
+                                ),
+                              )
+                            : appRefreshIndicator(
+                                onRefresh: () async {
+                                  setState(() {});
+                                  await Future<void>.delayed(
+                                      const Duration(milliseconds: 350));
+                                },
+                                child: ListView.separated(
+                                  physics:
+                                      const AlwaysScrollableScrollPhysics(),
+                                  padding:
+                                      const EdgeInsets.fromLTRB(20, 4, 20, 20),
+                                  itemCount: list.length,
+                                  separatorBuilder: (_, __) =>
+                                      const SizedBox(height: 10),
+                                  itemBuilder: (context, i) =>
+                                      _Row(req: list[i]),
+                                ),
                               ),
                       ),
                     ],
