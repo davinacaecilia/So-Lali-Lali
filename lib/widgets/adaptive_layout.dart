@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../kasir/kasir_theme.dart';
 import '../kasir/kasir_widgets.dart' show AdaptiveNavRail, KasirNavItem;
-import '../kitchen/kitchen_chrome.dart' show KP;
+import '../kitchen/kitchen_chrome.dart' show KP, kCardDecoration;
 import 'scroll_to_top_button.dart';
 
 export '../kasir/kasir_theme.dart' show KasirAdaptive, KasirSizeClass, ks;
@@ -310,6 +310,75 @@ class AdaptiveSplitRow extends StatelessWidget {
   }
 }
 
+/// Empty state standar (kotak ikon peach 72x72 + judul + subjudul), seragam dengan halaman Owner.
+class AppEmptyState extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final bool showSubtitle;
+
+  const AppEmptyState({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    this.showSubtitle = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 32),
+      decoration: kCardDecoration(),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 48,
+            height: 48,
+            decoration: BoxDecoration(
+              color: const Color(0xFFFFEAD8),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Icon(
+              icon,
+              size: 24,
+              color: KP.brown,
+            ),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            title,
+            textAlign: TextAlign.center,
+            style: ks(14, w: FontWeight.w700, c: KP.ink),
+          ),
+          if (showSubtitle && subtitle.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text(
+              subtitle,
+              textAlign: TextAlign.center,
+              style: ks(12.5, c: KP.inkSoft, h: 1.4),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Membungkus [child] dengan [RefreshIndicator] bertema aplikasi.
+Widget appRefreshIndicator({
+  required Future<void> Function() onRefresh,
+  required Widget child,
+}) =>
+    RefreshIndicator(
+      color: KP.orange,
+      backgroundColor: Colors.white,
+      onRefresh: onRefresh,
+      child: child,
+    );
+
 /// Layout daftar tablet dengan bar pencarian/filter menempel (sticky) di atas,
 /// konten yang bisa di-scroll di bawah, dan tombol kembali ke atas.
 class AdaptiveStickyListLayout extends StatefulWidget {
@@ -319,6 +388,7 @@ class AdaptiveStickyListLayout extends StatefulWidget {
   final double bottomPadding;
   final bool showScrollToTop;
   final double scrollToTopBottom;
+  final Future<void> Function()? onRefresh;
 
   const AdaptiveStickyListLayout({
     super.key,
@@ -328,6 +398,7 @@ class AdaptiveStickyListLayout extends StatefulWidget {
     this.bottomPadding = 24,
     this.showScrollToTop = true,
     this.scrollToTopBottom = 16,
+    this.onRefresh,
   });
 
   @override
@@ -357,11 +428,21 @@ class _AdaptiveStickyListLayoutState extends State<AdaptiveStickyListLayout> {
         Expanded(
           child: Stack(
             children: [
-              SingleChildScrollView(
-                controller: _ctrl,
-                padding: EdgeInsets.fromLTRB(padH, 4, padH, widget.bottomPadding),
-                child: widget.body,
-              ),
+              () {
+                final scroll = SingleChildScrollView(
+                  controller: _ctrl,
+                  physics: widget.onRefresh != null
+                      ? const AlwaysScrollableScrollPhysics()
+                      : null,
+                  padding: EdgeInsets.fromLTRB(padH, 4, padH, widget.bottomPadding),
+                  child: widget.body,
+                );
+                if (widget.onRefresh == null) return scroll;
+                return appRefreshIndicator(
+                  onRefresh: widget.onRefresh!,
+                  child: scroll,
+                );
+              }(),
               if (widget.showScrollToTop)
                 ScrollToTopButton(
                   controller: _ctrl,

@@ -1,8 +1,11 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../services/auth_service.dart';
+import '../services/company_service.dart';
+import '../widgets/app_toast.dart';
 
 const Color authNavy = Color(0xFF2F4366);
 const Color authOrange = Color(0xFFE59E2C);
@@ -93,7 +96,7 @@ class AuthLogoHeader extends StatelessWidget {
           textAlign: TextAlign.center,
           style: GoogleFonts.plusJakartaSans(
             color: authBrown,
-            fontSize: 21,
+            fontSize: 24,
             fontWeight: FontWeight.w800,
           ),
         ),
@@ -105,7 +108,7 @@ class AuthLogoHeader extends StatelessWidget {
             textAlign: TextAlign.center,
             style: GoogleFonts.plusJakartaSans(
               color: authBrown,
-              fontSize: 12,
+              fontSize: 14,
               height: 1.5,
             ),
           ),
@@ -173,7 +176,7 @@ class AuthTextField extends StatelessWidget {
           label,
           style: GoogleFonts.plusJakartaSans(
             color: authBrown,
-            fontSize: 12,
+            fontSize: 14,
             fontWeight: FontWeight.w500,
           ),
         ),
@@ -186,25 +189,25 @@ class AuthTextField extends StatelessWidget {
           onChanged: onChanged,
           style: GoogleFonts.plusJakartaSans(
             color: authBrown,
-            fontSize: 13,
+            fontSize: 15,
           ),
           decoration: InputDecoration(
             isDense: true,
             hintText: hint,
             hintStyle: GoogleFonts.plusJakartaSans(
-              color: authBrown.withOpacity(0.4),
-              fontSize: 12,
+              color: authBrown.withValues(alpha: 0.4),
+              fontSize: 14,
             ),
             errorText: errorText,
             errorMaxLines: 2,
             errorStyle: GoogleFonts.plusJakartaSans(
               color: errColor,
-              fontSize: 11.5,
+              fontSize: 12.5,
               fontWeight: FontWeight.w500,
               height: 1.3,
             ),
             filled: true,
-            fillColor: Colors.white.withOpacity(0.9),
+            fillColor: Colors.white.withValues(alpha: 0.9),
             contentPadding: const EdgeInsets.symmetric(
               horizontal: 14,
               vertical: 13,
@@ -219,7 +222,7 @@ class AuthTextField extends StatelessWidget {
               borderSide: BorderSide(
                 color: showErrBorder
                     ? errColor
-                    : authBrown.withOpacity(0.65),
+                    : authBrown.withValues(alpha: 0.65),
                 width: showErrBorder ? 1.2 : 0.8,
               ),
             ),
@@ -248,11 +251,13 @@ class AuthTextField extends StatelessWidget {
 class AuthPrimaryButton extends StatelessWidget {
   final String text;
   final VoidCallback onPressed;
+  final bool loading;
 
   const AuthPrimaryButton({
     super.key,
     required this.text,
     required this.onPressed,
+    this.loading = false,
   });
 
   @override
@@ -261,22 +266,33 @@ class AuthPrimaryButton extends StatelessWidget {
       width: double.infinity,
       height: 48,
       child: ElevatedButton(
-        onPressed: onPressed,
+        onPressed: loading ? null : onPressed,
         style: ElevatedButton.styleFrom(
           backgroundColor: authOrange,
+          disabledBackgroundColor: authOrange.withValues(alpha: 0.7),
           foregroundColor: Colors.white,
+          disabledForegroundColor: Colors.white,
           elevation: 0,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(11),
           ),
         ),
-        child: Text(
-          text,
-          style: GoogleFonts.plusJakartaSans(
-            fontSize: 14,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
+        child: loading
+            ? const SizedBox(
+                width: 20,
+                height: 20,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2.4,
+                  color: Colors.white,
+                ),
+              )
+            : Text(
+                text,
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
       ),
     );
   }
@@ -295,7 +311,7 @@ class AuthGoogleButton extends StatelessWidget {
         onPressed: onPressed,
         style: OutlinedButton.styleFrom(
           foregroundColor: authNavy,
-          side: BorderSide(color: authNavy.withOpacity(0.7)),
+          side: BorderSide(color: authNavy.withValues(alpha: 0.7)),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(11),
           ),
@@ -313,7 +329,7 @@ class AuthGoogleButton extends StatelessWidget {
               'Lanjutkan dengan Google',
               style: GoogleFonts.plusJakartaSans(
                 color: authNavy,
-                fontSize: 12,
+                fontSize: 14,
                 fontWeight: FontWeight.w500,
               ),
             ),
@@ -343,14 +359,14 @@ class AuthBottomLink extends StatelessWidget {
       children: [
         Text(
           text,
-          style: GoogleFonts.plusJakartaSans(fontSize: 11, color: Colors.black87),
+          style: GoogleFonts.plusJakartaSans(fontSize: 13, color: Colors.black87),
         ),
         GestureDetector(
           onTap: onTap,
           child: Text(
             action,
             style: GoogleFonts.plusJakartaSans(
-              fontSize: 11,
+              fontSize: 13,
               color: authBrown,
               fontWeight: FontWeight.w800,
             ),
@@ -362,8 +378,43 @@ class AuthBottomLink extends StatelessWidget {
 }
 
 void showAuthMessage(BuildContext context, String message) {
-  ScaffoldMessenger.of(context).showSnackBar(
-    SnackBar(content: Text(message)),
+  showErrorToast(ScaffoldMessenger.of(context), message);
+}
+
+const _kDefaultBusinessName = 'Bubblingo Cafe and Restaurant';
+
+Future<({String name, String company})> _loadAccountProfile(
+  User? user,
+  String fallbackName,
+) async {
+  var name = (user?.displayName ?? '').trim();
+  var company = '';
+  try {
+    await CompanyService.instance.ensureLoaded();
+    final db = FirebaseFirestore.instance;
+    if (user != null) {
+      final userDoc = await db.collection('users').doc(user.uid).get();
+      final data = userDoc.data();
+      if (data != null) {
+        final docName = (data['name'] as String? ?? '').trim();
+        if (docName.isNotEmpty) name = docName;
+        company = (data['businessName'] as String? ?? '').trim();
+      }
+    }
+    if (company.isEmpty && CompanyService.instance.ready) {
+      final ownerDoc =
+          await db.collection('users').doc(CompanyService.instance.id).get();
+      final ownerData = ownerDoc.data();
+      if (ownerData != null) {
+        company = (ownerData['businessName'] as String? ?? '').trim();
+      }
+    }
+  } catch (_) {}
+  final isTestCompany = company.toLowerCase() == 'tes';
+  return (
+    name: name.isNotEmpty ? name : fallbackName,
+    company:
+        company.isNotEmpty && !isTestCompany ? company : _kDefaultBusinessName,
   );
 }
 
@@ -373,7 +424,10 @@ void showProfileLogoutSheet(
   required String roleLabel,
 }) {
   final user = FirebaseAuth.instance.currentUser;
-  final email = user?.email ?? '-';
+  final initialName = (user?.displayName ?? '').trim().isNotEmpty
+      ? user!.displayName!.trim()
+      : roleLabel;
+  final profileFuture = _loadAccountProfile(user, roleLabel);
   final hasPasswordProvider =
       user?.providerData.any((p) => p.providerId == 'password') ?? false;
 
@@ -405,31 +459,60 @@ void showProfileLogoutSheet(
             ),
           ),
           const SizedBox(height: 18),
-          Container(
-            width: 56,
-            height: 56,
-            decoration: const BoxDecoration(
-              color: authCream,
-              shape: BoxShape.circle,
-            ),
-            child: const Icon(Icons.person_outline, color: authBrown, size: 30),
-          ),
-          const SizedBox(height: 12),
-          Text(
-            roleLabel,
-            style: GoogleFonts.plusJakartaSans(
-              fontSize: 16,
-              fontWeight: FontWeight.w700,
-              color: authNavy,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            email,
-            style: GoogleFonts.plusJakartaSans(
-              fontSize: 13,
-              color: const Color(0xFF7B6F63),
-            ),
+          FutureBuilder<({String name, String company})>(
+            future: profileFuture,
+            initialData: (name: initialName, company: _kDefaultBusinessName),
+            builder: (_, snap) {
+              final data = snap.data ??
+                  (name: initialName, company: _kDefaultBusinessName);
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Container(
+                    width: 56,
+                    height: 56,
+                    decoration: const BoxDecoration(
+                      color: authCream,
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      Icons.person_outline,
+                      color: authBrown,
+                      size: 30,
+                    ),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          data.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                            color: authNavy,
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          data.company,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 13,
+                            color: const Color(0xFF7B6F63),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              );
+            },
           ),
           const SizedBox(height: 20),
           if (hasPasswordProvider) ...[

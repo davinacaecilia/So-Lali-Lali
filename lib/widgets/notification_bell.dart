@@ -6,7 +6,7 @@ import 'package:flutter/material.dart';
 import '../kitchen/detail_request.dart' as kitchen_req;
 import '../kitchen/informasi_bahan.dart' as kitchen_bahan;
 import '../kitchen/kitchen_chrome.dart'
-    show KP, KT, KitchenTopBar, kCardDecoration;
+    show KP, KitchenTopBar, kCardDecoration;
 import '../kitchen/input_opname.dart' as kitchen_opname;
 import '../kitchen/kitchen_model.dart' as kitchen_model;
 import '../kitchen/riwayat_restock.dart' as kitchen_restock;
@@ -32,8 +32,11 @@ class _NotificationReadStore extends ChangeNotifier {
   static final _NotificationReadStore instance = _NotificationReadStore._();
 
   final Set<String> _readIds = <String>{};
+  final Map<String, DateTime> _firstSeenAt = <String, DateTime>{};
 
   bool isRead(String id) => _readIds.contains(id);
+
+  DateTime seenAt(String id) => _firstSeenAt.putIfAbsent(id, DateTime.now);
 
   void markRead(String id) {
     if (_readIds.add(id)) {
@@ -276,13 +279,15 @@ class _NotificationBellButtonState extends State<NotificationBellButton> {
     final today = DateTime(now.year, now.month, now.day);
     for (final ing in ingredients.where((i) => i.isActive)) {
       if (ing.totalStock <= 0) {
+        final id = 'stock_empty_${ing.id}';
         entries.add(_NotifEntry(
-          id: 'stock_empty_${ing.id}',
+          id: id,
           title: 'Stok Habis',
           subtitle: '${ing.name} (${ing.code})',
           icon: Icons.error_outline,
           bg: const Color(0xFFFEE2E2),
           fg: const Color(0xFFC62828),
+          time: _NotificationReadStore.instance.seenAt(id),
           onTap: openIngredient(ing),
         ));
       } else if (ing.totalStock <= ing.minStock) {
@@ -290,13 +295,15 @@ class _NotificationBellButtonState extends State<NotificationBellButton> {
         final qty = val == val.roundToDouble()
             ? val.round().toString()
             : val.toStringAsFixed(1);
+        final id = 'stock_low_${ing.id}';
         entries.add(_NotifEntry(
-          id: 'stock_low_${ing.id}',
+          id: id,
           title: 'Stok Menipis',
           subtitle: '${ing.name} tersisa $qty ${ing.unit.label}',
           icon: Icons.warning_amber_rounded,
           bg: const Color(0xFFFEF3C7),
           fg: const Color(0xFFB45309),
+          time: _NotificationReadStore.instance.seenAt(id),
           onTap: openIngredient(ing),
         ));
       }
@@ -309,8 +316,9 @@ class _NotificationBellButtonState extends State<NotificationBellButton> {
         );
         final diffDays = exp.difference(today).inDays;
         if (diffDays <= 3) {
+          final id = 'expiry_${ing.id}_$diffDays';
           entries.add(_NotifEntry(
-            id: 'expiry_${ing.id}_$diffDays',
+            id: id,
             title: diffDays < 0 ? 'Bahan Kadaluarsa' : 'Mendekati Kadaluarsa',
             subtitle: diffDays < 0
                 ? '${ing.name} sudah melewati masa simpan'
@@ -324,6 +332,7 @@ class _NotificationBellButtonState extends State<NotificationBellButton> {
             fg: diffDays <= 0
                 ? const Color(0xFFC62828)
                 : const Color(0xFFC2410C),
+            time: _NotificationReadStore.instance.seenAt(id),
             onTap: openIngredient(ing),
           ));
         }
@@ -370,10 +379,13 @@ class _NotificationBellButtonState extends State<NotificationBellButton> {
       Offset(renderBox.size.width, renderBox.size.height),
       ancestor: overlayBox,
     );
-    final screenWidth = MediaQuery.of(context).size.width;
+    final screenSize = MediaQuery.of(context).size;
+    final screenWidth = screenSize.width;
     final topOffset = topRightOffset.dy + 8;
-    final panelWidth = math.min(360.0, screenWidth - 32.0);
     final isTablet = KasirAdaptive.of(context).isTablet;
+    final panelWidth =
+        math.min(isTablet ? 420.0 : 380.0, screenWidth - 28.0);
+    final maxPanelHeight = math.min(480.0, screenSize.height * 0.62);
     final leftInset = isTablet
         ? (topRightOffset.dx - panelWidth)
             .clamp(16.0, screenWidth - panelWidth - 16.0)
@@ -406,12 +418,12 @@ class _NotificationBellButtonState extends State<NotificationBellButton> {
                         entries.where((e) => !readStore.isRead(e.id)).toList();
                     final unreadCount = activeEntries.length;
                     return ConstrainedBox(
-                      constraints: const BoxConstraints(maxHeight: 400),
+                      constraints: BoxConstraints(maxHeight: maxPanelHeight),
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Container(
-                            padding: const EdgeInsets.fromLTRB(16, 12, 12, 10),
+                            padding: const EdgeInsets.fromLTRB(18, 14, 14, 12),
                             decoration: const BoxDecoration(
                               color: Color(0xFFFAF6F0),
                               border: Border(
@@ -423,7 +435,7 @@ class _NotificationBellButtonState extends State<NotificationBellButton> {
                                 const Text(
                                   'Notifikasi',
                                   style: TextStyle(
-                                    fontSize: 14,
+                                    fontSize: 16.5,
                                     fontWeight: FontWeight.w700,
                                     color: Color(0xFF4A2E14),
                                   ),
@@ -431,17 +443,17 @@ class _NotificationBellButtonState extends State<NotificationBellButton> {
                                 const SizedBox(width: 8),
                                 Container(
                                   padding: const EdgeInsets.symmetric(
-                                      horizontal: 7, vertical: 2),
+                                      horizontal: 8, vertical: 3),
                                   decoration: BoxDecoration(
                                     color: unreadCount == 0
                                         ? const Color(0xFFE5DED4)
                                         : const Color(0xFFC62828),
-                                    borderRadius: BorderRadius.circular(10),
+                                    borderRadius: BorderRadius.circular(12),
                                   ),
                                   child: Text(
                                     '$unreadCount',
                                     style: TextStyle(
-                                      fontSize: 11,
+                                      fontSize: 12,
                                       fontWeight: FontWeight.w700,
                                       color: unreadCount == 0
                                           ? const Color(0xFF6B5B4D)
@@ -457,7 +469,7 @@ class _NotificationBellButtonState extends State<NotificationBellButton> {
                                     ),
                                     style: TextButton.styleFrom(
                                       padding: const EdgeInsets.symmetric(
-                                          horizontal: 8, vertical: 2),
+                                          horizontal: 10, vertical: 6),
                                       minimumSize: Size.zero,
                                       tapTargetSize:
                                           MaterialTapTargetSize.shrinkWrap,
@@ -465,20 +477,21 @@ class _NotificationBellButtonState extends State<NotificationBellButton> {
                                     child: const Text(
                                       'Tandai dibaca',
                                       style: TextStyle(
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.w600,
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w700,
                                         color: Color(0xFF8A5A00),
                                       ),
                                     ),
                                   ),
+                                const SizedBox(width: 4),
                                 InkWell(
                                   onTap: () => Navigator.pop(dialogCtx),
-                                  borderRadius: BorderRadius.circular(12),
+                                  borderRadius: BorderRadius.circular(14),
                                   child: const Padding(
-                                    padding: EdgeInsets.all(4),
+                                    padding: EdgeInsets.all(6),
                                     child: Icon(
-                                      Icons.close,
-                                      size: 18,
+                                      Icons.close_rounded,
+                                      size: 20,
                                       color: Color(0xFF7A6855),
                                     ),
                                   ),
@@ -489,22 +502,34 @@ class _NotificationBellButtonState extends State<NotificationBellButton> {
                           if (activeEntries.isEmpty)
                             const Padding(
                               padding: EdgeInsets.symmetric(
-                                  vertical: 28, horizontal: 20),
+                                  vertical: 34, horizontal: 20),
                               child: Column(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  Icon(
-                                    Icons.notifications_none_rounded,
-                                    size: 34,
-                                    color: Color(0xFFA69888),
+                                  SizedBox(
+                                    width: 48,
+                                    height: 48,
+                                    child: DecoratedBox(
+                                      decoration: BoxDecoration(
+                                        color: Color(0xFFFFEAD8),
+                                        borderRadius: BorderRadius.all(
+                                            Radius.circular(14)),
+                                      ),
+                                      child: Icon(
+                                        Icons.notifications_none_rounded,
+                                        size: 24,
+                                        color: KP.brown,
+                                      ),
+                                    ),
                                   ),
-                                  SizedBox(height: 8),
+                                  SizedBox(height: 12),
                                   Text(
-                                    'Semua aman, belum ada notifikasi baru.',
+                                    'Belum ada notifikasi',
                                     textAlign: TextAlign.center,
                                     style: TextStyle(
-                                      fontSize: 12.5,
-                                      color: Color(0xFF7A6855),
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w700,
+                                      color: KP.ink,
                                     ),
                                   ),
                                 ],
@@ -514,7 +539,7 @@ class _NotificationBellButtonState extends State<NotificationBellButton> {
                             Flexible(
                               child: ListView.separated(
                                 padding:
-                                    const EdgeInsets.symmetric(vertical: 6),
+                                    const EdgeInsets.symmetric(vertical: 4),
                                 shrinkWrap: true,
                                 itemCount: activeEntries.length,
                                 separatorBuilder: (_, __) => const Divider(
@@ -534,70 +559,54 @@ class _NotificationBellButtonState extends State<NotificationBellButton> {
                                     child: Container(
                                       color: const Color(0xFFFFFBF4),
                                       padding: const EdgeInsets.symmetric(
-                                          horizontal: 14, vertical: 10),
+                                          horizontal: 16, vertical: 14),
                                       child: Row(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
                                         children: [
                                           Container(
-                                            width: 34,
-                                            height: 34,
+                                            width: 42,
+                                            height: 42,
                                             decoration: BoxDecoration(
                                               color: item.bg,
-                                              shape: BoxShape.circle,
+                                              borderRadius:
+                                                  BorderRadius.circular(12),
                                             ),
                                             child: Icon(
                                               item.icon,
-                                              size: 18,
+                                              size: 21,
                                               color: item.fg,
                                             ),
                                           ),
-                                          const SizedBox(width: 10),
+                                          const SizedBox(width: 12),
                                           Expanded(
                                             child: Column(
                                               crossAxisAlignment:
                                                   CrossAxisAlignment.start,
                                               children: [
-                                                Row(
-                                                  children: [
-                                                    Expanded(
-                                                      child: Text(
-                                                        item.title,
-                                                        style: const TextStyle(
-                                                          fontSize: 12.5,
-                                                          fontWeight:
-                                                              FontWeight.w700,
-                                                          color:
-                                                              Color(0xFF4A2E14),
-                                                        ),
-                                                      ),
-                                                    ),
-                                                    Container(
-                                                      width: 7,
-                                                      height: 7,
-                                                      margin:
-                                                          const EdgeInsets.only(
-                                                              left: 6),
-                                                      decoration:
-                                                          const BoxDecoration(
-                                                        color:
-                                                            Color(0xFFC62828),
-                                                        shape: BoxShape.circle,
-                                                      ),
-                                                    ),
-                                                  ],
+                                                Text(
+                                                  item.title,
+                                                  style: const TextStyle(
+                                                    fontSize: 14,
+                                                    fontWeight: FontWeight.w700,
+                                                    color: Color(0xFF4A2E14),
+                                                    height: 1.3,
+                                                  ),
                                                 ),
-                                                  const SizedBox(height: 2),
+                                                const SizedBox(height: 3),
                                                 Text(
                                                   item.subtitle,
                                                   maxLines: 2,
                                                   overflow:
                                                       TextOverflow.ellipsis,
                                                   style: const TextStyle(
-                                                    fontSize: 11.5,
-                                                    color: Color(0xFF7A6855),
+                                                    fontSize: 13,
+                                                    color: Color(0xFF6E5D4F),
+                                                    height: 1.35,
                                                   ),
                                                 ),
                                                 if (item.time != null) ...[
-                                                  const SizedBox(height: 3),
+                                                  const SizedBox(height: 5),
                                                   StreamBuilder<int>(
                                                     stream: Stream.periodic(
                                                       const Duration(seconds: 30),
@@ -606,9 +615,11 @@ class _NotificationBellButtonState extends State<NotificationBellButton> {
                                                     builder: (_, __) => Text(
                                                       _formatNotifTime(item.time),
                                                       style: const TextStyle(
-                                                        fontSize: 10.5,
-                                                        fontWeight: FontWeight.w600,
-                                                        color: Color(0xFF9E8D7A),
+                                                        fontSize: 11.5,
+                                                        fontWeight:
+                                                            FontWeight.w500,
+                                                        color:
+                                                            Color(0xFF968574),
                                                       ),
                                                     ),
                                                   ),
@@ -617,10 +628,14 @@ class _NotificationBellButtonState extends State<NotificationBellButton> {
                                             ),
                                           ),
                                           if (item.onTap != null)
-                                            const Icon(
-                                              Icons.chevron_right,
-                                              size: 18,
-                                              color: Color(0xFFA69888),
+                                            const Padding(
+                                              padding:
+                                                  EdgeInsets.only(left: 8, top: 10),
+                                              child: Icon(
+                                                Icons.chevron_right_rounded,
+                                                size: 20,
+                                                color: Color(0xFFA69888),
+                                              ),
                                             ),
                                         ],
                                       ),
@@ -823,24 +838,16 @@ class _NotifikasiFullPage extends StatelessWidget {
                           ),
                           Expanded(
                             child: active.isEmpty
-                                ? Center(
-                                    child: Column(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        const Icon(
-                                          Icons.notifications_none_rounded,
-                                          size: 48,
-                                          color: Color(0xFFA69888),
-                                        ),
-                                        const SizedBox(height: 10),
-                                        Text(
-                                          'Semua aman, belum ada notifikasi baru.',
-                                          style: ks(
-                                            KT.secondary,
-                                            c: KP.inkSoft,
-                                          ),
-                                        ),
-                                      ],
+                                ? const Padding(
+                                    padding: EdgeInsets.symmetric(
+                                        horizontal: 20, vertical: 24),
+                                    child: Align(
+                                      alignment: Alignment.topCenter,
+                                      child: AppEmptyState(
+                                        icon: Icons.notifications_none_rounded,
+                                        title: 'Belum ada notifikasi',
+                                        subtitle: '',
+                                      ),
                                     ),
                                   )
                                 : AdaptiveCenteredPane(
@@ -854,119 +861,117 @@ class _NotifikasiFullPage extends StatelessWidget {
                                         return Padding(
                                           padding:
                                               const EdgeInsets.only(bottom: 10),
-                                        child: Material(
-                                          color: Colors.white,
-                                          borderRadius:
-                                              BorderRadius.circular(18),
-                                          child: InkWell(
+                                          child: Material(
+                                            color: Colors.white,
                                             borderRadius:
                                                 BorderRadius.circular(18),
-                                            onTap: () {
-                                              readStore.markRead(item.id);
-                                              if (item.onTap != null) {
-                                                item.onTap!();
-                                              }
-                                            },
-                                            child: Container(
-                                              padding:
-                                                  const EdgeInsets.all(14),
-                                              decoration: kCardDecoration(),
-                                              child: Row(
-                                                children: [
-                                                  Container(
-                                                    width: 42,
-                                                    height: 42,
-                                                    decoration: BoxDecoration(
-                                                      color: item.bg,
-                                                      shape: BoxShape.circle,
+                                            child: InkWell(
+                                              borderRadius:
+                                                  BorderRadius.circular(18),
+                                              onTap: () {
+                                                readStore.markRead(item.id);
+                                                if (item.onTap != null) {
+                                                  item.onTap!();
+                                                }
+                                              },
+                                              child: Container(
+                                                padding:
+                                                    const EdgeInsets.all(16),
+                                                decoration: kCardDecoration(),
+                                                child: Row(
+                                                  crossAxisAlignment:
+                                                      CrossAxisAlignment.start,
+                                                  children: [
+                                                    Container(
+                                                      width: 44,
+                                                      height: 44,
+                                                      decoration: BoxDecoration(
+                                                        color: item.bg,
+                                                        borderRadius:
+                                                            BorderRadius
+                                                                .circular(12),
+                                                      ),
+                                                      child: Icon(
+                                                        item.icon,
+                                                        size: 22,
+                                                        color: item.fg,
+                                                      ),
                                                     ),
-                                                    child: Icon(
-                                                      item.icon,
-                                                      size: 20,
-                                                      color: item.fg,
-                                                    ),
-                                                  ),
-                                                  const SizedBox(width: 12),
-                                                  Expanded(
-                                                    child: Column(
-                                                      crossAxisAlignment:
-                                                          CrossAxisAlignment
-                                                              .start,
-                                                      children: [
-                                                        Row(
-                                                          children: [
-                                                            Expanded(
-                                                              child: Text(
-                                                                item.title,
+                                                    const SizedBox(width: 14),
+                                                    Expanded(
+                                                      child: Column(
+                                                        crossAxisAlignment:
+                                                            CrossAxisAlignment
+                                                                .start,
+                                                        children: [
+                                                          Text(
+                                                            item.title,
+                                                            style: ks(
+                                                              14.5,
+                                                              w: FontWeight.w700,
+                                                              c: KP.ink,
+                                                            ),
+                                                          ),
+                                                          const SizedBox(
+                                                              height: 3),
+                                                          Text(
+                                                            item.subtitle,
+                                                            style: ks(
+                                                              13,
+                                                              c: KP.inkSoft,
+                                                            ),
+                                                          ),
+                                                          if (item.time !=
+                                                              null) ...[
+                                                            const SizedBox(
+                                                                height: 5),
+                                                            StreamBuilder<int>(
+                                                              stream: Stream
+                                                                  .periodic(
+                                                                const Duration(
+                                                                    seconds:
+                                                                        30),
+                                                                (i) => i,
+                                                              ),
+                                                              builder: (_,
+                                                                      __) =>
+                                                                  Text(
+                                                                _formatNotifTime(
+                                                                    item.time),
                                                                 style: ks(
-                                                                  KT.secondary,
+                                                                  11.5,
                                                                   w: FontWeight
-                                                                      .w700,
-                                                                  c: KP.ink,
+                                                                      .w500,
+                                                                  c: const Color(
+                                                                      0xFF968574),
                                                                 ),
                                                               ),
                                                             ),
-                                                            Container(
-                                                              width: 8,
-                                                              height: 8,
-                                                              margin:
-                                                                  const EdgeInsets
-                                                                      .only(
-                                                                      left: 6),
-                                                              decoration:
-                                                                  const BoxDecoration(
-                                                                color: Color(
-                                                                    0xFFC62828),
-                                                                shape: BoxShape
-                                                                    .circle,
-                                                              ),
-                                                            ),
                                                           ],
-                                                        ),
-                                                        const SizedBox(
-                                                            height: 3),
-                                                        Text(
-                                                          item.subtitle,
-                                                          style: ks(
-                                                            KT.caption,
-                                                            c: KP.inkSoft,
-                                                          ),
-                                                        ),
-                                                        if (item.time != null) ...[
-                                                          const SizedBox(height: 4),
-                                                          StreamBuilder<int>(
-                                                            stream: Stream.periodic(
-                                                              const Duration(seconds: 30),
-                                                              (i) => i,
-                                                            ),
-                                                            builder: (_, __) => Text(
-                                                              _formatNotifTime(item.time),
-                                                              style: ks(
-                                                                11,
-                                                                w: FontWeight.w600,
-                                                                c: const Color(0xFF9E8D7A),
-                                                              ),
-                                                            ),
-                                                          ),
                                                         ],
-                                                      ],
+                                                      ),
                                                     ),
-                                                  ),
-                                                  if (item.onTap != null)
-                                                    const Icon(
-                                                      Icons
-                                                          .chevron_right_rounded,
-                                                      size: 20,
-                                                      color: KP.inkSoft,
-                                                    ),
-                                                ],
+                                                    if (item.onTap != null)
+                                                      const Padding(
+                                                        padding:
+                                                            EdgeInsets.only(
+                                                                left: 8,
+                                                                top: 10),
+                                                        child: Icon(
+                                                          Icons
+                                                              .chevron_right_rounded,
+                                                          size: 20,
+                                                          color: KP.inkSoft,
+                                                        ),
+                                                      ),
+                                                  ],
+                                                ),
                                               ),
                                             ),
                                           ),
-                                        ),
-                                      );
-                                    },
-                                  ),
+                                        );
+                                      },
+                                    ),
                                   ),
                           ),
                         ],

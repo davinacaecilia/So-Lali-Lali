@@ -43,14 +43,22 @@ class StaffService {
         email: email.trim(),
         password: password,
       );
+      final ownerUid = FirebaseAuth.instance.currentUser?.uid;
+      var businessName = '';
+      if (ownerUid != null) {
+        final ownerDoc = await _col.doc(ownerUid).get();
+        businessName =
+            (ownerDoc.data()?['businessName'] as String? ?? '').trim();
+      }
       // Ditulis dengan sesi Owner (Firestore bawaan).
       await _col.doc(cred.user!.uid).set({
         'name': name.trim(),
         'email': email.trim(),
+        if (businessName.isNotEmpty) 'businessName': businessName,
         'role': role,
         'isActive': true,
-        'ownerId': FirebaseAuth.instance.currentUser?.uid, // perusahaan Owner pembuat
-        'createdBy': FirebaseAuth.instance.currentUser?.uid,
+        'ownerId': ownerUid, // perusahaan Owner pembuat
+        'createdBy': ownerUid,
         'createdAt': FieldValue.serverTimestamp(),
       });
       await auth.signOut();

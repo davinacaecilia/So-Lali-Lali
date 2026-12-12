@@ -122,11 +122,11 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
           contentPadding: EdgeInsets.zero,
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(8),
-            borderSide: BorderSide(color: authBrown.withOpacity(0.6)),
+            borderSide: BorderSide(color: authBrown.withValues(alpha: 0.6)),
           ),
           enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(8),
-            borderSide: BorderSide(color: authBrown.withOpacity(0.6)),
+            borderSide: BorderSide(color: authBrown.withValues(alpha: 0.6)),
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(8),
@@ -188,7 +188,7 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
                   child: Text(
                     'Kirim ulang kode',
                     style: GoogleFonts.plusJakartaSans(
-                      color: authBrown.withOpacity(canResend ? 1 : 0.4),
+                      color: authBrown.withValues(alpha: canResend ? 1 : 0.4),
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
                       decoration: TextDecoration.underline,

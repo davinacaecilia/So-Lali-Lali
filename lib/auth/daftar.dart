@@ -140,7 +140,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       icon: Icon(
                         _hidePassword ? Icons.visibility_off : Icons.visibility,
                         size: 19,
-                        color: authBrown.withOpacity(0.7),
+                        color: authBrown.withValues(alpha: 0.7),
                       ),
                     ),
                     validator: (v) => v == null || v.length < 6
@@ -150,10 +150,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   const SizedBox(height: 18),
                   AuthPrimaryButton(
                     text: 'Daftar',
+                    loading: _loading,
                     onPressed: _daftar,
                   ),
                   const SizedBox(height: 12),
-                  Text('atau', style: GoogleFonts.plusJakartaSans(fontSize: 11)),
+                  Text('atau', style: GoogleFonts.plusJakartaSans(fontSize: 13)),
                   const SizedBox(height: 12),
                   AuthGoogleButton(
                     onPressed: _daftarWithGoogle,

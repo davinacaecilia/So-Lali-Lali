@@ -202,7 +202,7 @@ class _SplashScreenState extends State<SplashScreen>
           margin: const EdgeInsets.symmetric(horizontal: 4),
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: _orange.withOpacity(o),
+            color: _orange.withValues(alpha: o),
           ),
         );
       }),
@@ -416,8 +416,8 @@ class _SplashScreenState extends State<SplashScreen>
                               shape: BoxShape.circle,
                               gradient: RadialGradient(
                                 colors: [
-                                  _yellow.withOpacity(0.55),
-                                  _yellow.withOpacity(0.0),
+                                  _yellow.withValues(alpha: 0.55),
+                                  _yellow.withValues(alpha: 0.0),
                                 ],
                               ),
                             ),
