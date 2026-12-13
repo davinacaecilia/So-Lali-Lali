@@ -47,7 +47,7 @@ class KT {
 /// Bayangan kartu yang seragam.
 List<BoxShadow> kCardShadow = [
   BoxShadow(
-    color: KP.navy.withOpacity(0.07),
+    color: KP.navy.withValues(alpha: 0.07),
     blurRadius: 14,
     offset: const Offset(0, 5),
   ),
@@ -143,7 +143,7 @@ class _FlatSurface extends StatelessWidget {
         borderRadius: const BorderRadius.vertical(bottom: Radius.circular(24)),
         boxShadow: [
           BoxShadow(
-            color: KP.navy.withOpacity(0.12),
+            color: KP.navy.withValues(alpha: 0.12),
             blurRadius: 14,
             offset: const Offset(0, 5),
           ),
@@ -205,7 +205,7 @@ class KitchenHeader extends StatelessWidget {
                           vertical: 2,
                         ),
                         decoration: BoxDecoration(
-                          color: Colors.white.withOpacity(0.6),
+                          color: Colors.white.withValues(alpha: 0.6),
                           borderRadius: BorderRadius.circular(20),
                         ),
                         child: Text(
@@ -245,7 +245,7 @@ class KitchenHeader extends StatelessWidget {
                       shape: BoxShape.circle,
                       boxShadow: [
                         BoxShadow(
-                          color: KP.navy.withOpacity(0.22),
+                          color: KP.navy.withValues(alpha: 0.22),
                           blurRadius: 8,
                           offset: const Offset(0, 3),
                         ),
@@ -378,7 +378,7 @@ class KitchenBottomNav extends StatelessWidget {
                                     child: Icon(
                                       _items[i].$1,
                                       size: 24,
-                                      color: KP.sand.withOpacity(0.85),
+                                      color: KP.sand.withValues(alpha: 0.85),
                                     ),
                                   ),
                                 ),
@@ -393,7 +393,7 @@ class KitchenBottomNav extends StatelessWidget {
                                           : FontWeight.w500,
                                       c: i == index
                                           ? KP.yellow
-                                          : KP.sand.withOpacity(0.8),
+                                          : KP.sand.withValues(alpha: 0.8),
                                     ),
                                   ),
                                 ),
@@ -415,7 +415,7 @@ class KitchenBottomNav extends StatelessWidget {
                               shape: BoxShape.circle,
                               boxShadow: [
                                 BoxShadow(
-                                  color: KP.orange.withOpacity(0.55),
+                                  color: KP.orange.withValues(alpha: 0.55),
                                   blurRadius: 14,
                                   offset: const Offset(0, 5),
                                 ),
@@ -502,7 +502,7 @@ class _NotchPainter extends CustomPainter {
       ..arcToPoint(Offset(left, bottom - r), radius: corner)
       ..close();
 
-    canvas.drawShadow(path, KP.navy.withOpacity(0.55), 10, true);
+    canvas.drawShadow(path, KP.navy.withValues(alpha: 0.55), 10, true);
     // border putih tipis mengikuti bentuk bar (termasuk lekukan)
     canvas.drawPath(
       path,
@@ -565,7 +565,7 @@ class KitchenTopBar extends StatelessWidget {
                               shape: BoxShape.circle,
                               boxShadow: [
                                 BoxShadow(
-                                  color: KP.navy.withOpacity(0.22),
+                                  color: KP.navy.withValues(alpha: 0.22),
                                   blurRadius: 8,
                                   offset: const Offset(0, 3),
                                 ),

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../kasir/kasir_theme.dart';
 import '../kasir/kasir_widgets.dart';
 import '../widgets/adaptive_layout.dart';
+import '../widgets/app_toast.dart';
 import 'riwayat_restock.dart';
 import 'kitchen_model.dart';
 import 'kitchen_widgets.dart';
@@ -64,9 +65,7 @@ class _RequestRestockPageState extends State<RequestRestockPage> {
     try {
       await KitchenStore.instance.addRequest(_items, _tanggal!);
       if (!mounted) return;
-      messenger
-        ..hideCurrentSnackBar()
-        ..showSnackBar(const SnackBar(content: Text('Request restock berhasil diajukan')));
+      showSuccessToast(messenger, 'Request restock berhasil diajukan');
       // Ke riwayat request; daftarnya ikut update otomatis dari Firestore.
       Navigator.pushReplacement(
         context,
@@ -75,9 +74,10 @@ class _RequestRestockPageState extends State<RequestRestockPage> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _mengirim = false);
-      messenger
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))));
+      showErrorToast(
+        messenger,
+        e.toString().replaceFirst('Exception: ', ''),
+      );
     }
   }
 

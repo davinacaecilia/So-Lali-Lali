@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../kitchen/kitchen_chrome.dart' show KP, KT, kCardDecoration;
+import '../widgets/adaptive_layout.dart' show AppEmptyState;
 import 'filter_menu.dart';
 import 'informasi_menu.dart';
 import 'kasir_model.dart';
@@ -80,11 +81,16 @@ class _DaftarMenuPageState extends State<DaftarMenuPage> {
           const SizedBox(height: 12),
           Expanded(
             child: menus.isEmpty
-                ? Center(
-                    child: Text(
-                      'Menu tidak ditemukan',
-                      style: ks(KT.secondary, c: KP.inkSoft),
-                    ),
+                ? AppEmptyState(
+                    icon: store.menus.isEmpty
+                        ? Icons.restaurant_menu_rounded
+                        : Icons.search_off_rounded,
+                    title: store.menus.isEmpty
+                        ? 'Menu belum tersedia'
+                        : 'Menu tidak ditemukan',
+                    subtitle: store.menus.isEmpty
+                        ? 'Menu yang ditambahkan Owner akan muncul di sini.'
+                        : 'Tidak ada menu yang sesuai dengan pencarian atau filter.',
                   )
                 : ListView.builder(
                     padding: EdgeInsets.only(
@@ -148,11 +154,16 @@ class _DaftarMenuPageState extends State<DaftarMenuPage> {
         const SizedBox(height: 12),
         Expanded(
           child: menus.isEmpty
-              ? Center(
-                  child: Text(
-                    'Menu tidak ditemukan',
-                    style: ks(KT.secondary, c: KP.inkSoft),
-                  ),
+              ? AppEmptyState(
+                  icon: store.menus.isEmpty
+                      ? Icons.restaurant_menu_rounded
+                      : Icons.search_off_rounded,
+                  title: store.menus.isEmpty
+                      ? 'Menu belum tersedia'
+                      : 'Menu tidak ditemukan',
+                  subtitle: store.menus.isEmpty
+                      ? 'Menu yang ditambahkan Owner akan muncul di sini.'
+                      : 'Tidak ada menu yang sesuai dengan pencarian atau filter.',
                 )
               : ListView.builder(
                   padding: EdgeInsets.fromLTRB(

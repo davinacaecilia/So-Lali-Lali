@@ -3,6 +3,8 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
+import 'app_toast.dart';
+
 const int _maxOpnamePhotoBytes = 5 * 1024 * 1024; // 5 MB
 
 /// Membuka pilihan kamera / galeri untuk mengambil foto bukti opname.
@@ -59,11 +61,7 @@ Future<File?> pickOpnameProofPhoto(
   final size = await file.length();
   if (!context.mounted) return null;
   if (size > _maxOpnamePhotoBytes) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        const SnackBar(content: Text('Ukuran foto maksimal 5 MB')),
-      );
+    showErrorToast(ScaffoldMessenger.of(context), 'Ukuran foto maksimal 5 MB');
     return null;
   }
   return file;

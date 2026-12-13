@@ -182,8 +182,10 @@ class _PurchasePageState extends State<PurchasePage> {
         ),
         const SizedBox(height: 12),
         if (visibleRequests.isEmpty)
-          const _SectionEmpty(
-            text: 'Semua request restock sudah dibuatkan PO.',
+          const AppEmptyState(
+            icon: Icons.assignment_outlined,
+            title: 'Belum ada request yang membutuhkan PO',
+            subtitle: 'Request restock yang perlu dibuatkan PO akan tampil di sini.',
           )
         else
           for (final r in visibleRequests) ...[
@@ -247,10 +249,10 @@ class _PurchasePageState extends State<PurchasePage> {
           children: [
             searchAndRequests,
             if (items.isEmpty)
-              _SectionEmpty(
-                text: 'Belum ada Purchase Order. Buat PO dari request di atas.',
-                actionLabel: 'Buat PO',
-                onAction: _openBuatPoManual,
+              const AppEmptyState(
+                icon: Icons.shopping_bag_outlined,
+                title: 'Belum ada purchase order',
+                subtitle: 'Purchase order yang sesuai akan tampil di sini.',
               )
             else
               AdaptiveCardGrid(
@@ -277,10 +279,10 @@ class _PurchasePageState extends State<PurchasePage> {
           children: [
             searchAndRequests,
             if (items.isEmpty)
-              _SectionEmpty(
-                text: 'Belum ada Purchase Order. Buat PO dari request di atas.',
-                actionLabel: 'Buat PO',
-                onAction: _openBuatPoManual,
+              const AppEmptyState(
+                icon: Icons.shopping_bag_outlined,
+                title: 'Belum ada purchase order',
+                subtitle: 'Purchase order yang sesuai akan tampil di sini.',
               )
             else
               for (final po in items) ...[
@@ -357,46 +359,6 @@ class _SectionHeader extends StatelessWidget {
         ),
         if (trailing != null) trailing!,
       ],
-    );
-  }
-}
-
-class _SectionEmpty extends StatelessWidget {
-  final String text;
-  final String? actionLabel;
-  final VoidCallback? onAction;
-
-  const _SectionEmpty({
-    required this.text,
-    this.actionLabel,
-    this.onAction,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 16),
-      decoration: PurchaseTokens.card(),
-      child: Column(
-        children: [
-          Text(
-            text,
-            textAlign: TextAlign.center,
-            style: ks(13, w: FontWeight.w400, c: KP.inkSoft, h: 1.4),
-          ),
-          if (actionLabel != null && onAction != null) ...[
-            const SizedBox(height: 12),
-            TextButton(
-              onPressed: onAction,
-              child: Text(
-                actionLabel!,
-                style: ks(13, w: FontWeight.w700, c: kPurchaseAccent),
-              ),
-            ),
-          ],
-        ],
-      ),
     );
   }
 }
@@ -561,8 +523,11 @@ class _SemuaRequestRestockPageState extends State<SemuaRequestRestockPage> {
                       ),
                       const SizedBox(height: 16),
                       if (requests.isEmpty)
-                        const _SectionEmpty(
-                          text: 'Tidak ada request restock yang perlu dibuatkan PO.',
+                        const AppEmptyState(
+                          icon: Icons.assignment_outlined,
+                          title: 'Belum ada request yang membutuhkan PO',
+                          subtitle:
+                              'Request restock yang perlu dibuatkan PO akan tampil di sini.',
                         )
                       else
                         for (final r in requests) ...[

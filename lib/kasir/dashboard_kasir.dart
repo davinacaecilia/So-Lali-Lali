@@ -47,24 +47,25 @@ class DashboardPage extends StatelessWidget {
         final aktivitasHeader = Row(
           children: [
             const Expanded(child: _DashSectionTitle('Aktivitas Terbaru')),
-            GestureDetector(
-              onTap: () => store.tab.value = 2,
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 5,
-                ),
-                decoration: BoxDecoration(
-                  color: KP.cream,
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: KP.line),
-                ),
-                child: Text(
-                  'Lihat Semua',
-                  style: ks(KT.caption, w: FontWeight.w700, c: KP.brown),
+            if (terbaru.isNotEmpty)
+              GestureDetector(
+                onTap: () => store.tab.value = 2,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: KP.cream,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: KP.line),
+                  ),
+                  child: Text(
+                    'Lihat Semua',
+                    style: ks(KT.caption, w: FontWeight.w700, c: KP.brown),
+                  ),
                 ),
               ),
-            ),
           ],
         );
         final aktivitasCard = Container(

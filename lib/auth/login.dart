@@ -226,7 +226,7 @@ class _LoginScreenState extends State<LoginScreen>
         icon: Icon(
           _hidePassword ? Icons.visibility_off : Icons.visibility,
           size: 19,
-          color: authBrown.withOpacity(0.7),
+          color: authBrown.withValues(alpha: 0.7),
         ),
       ),
       validator: (value) =>
@@ -246,7 +246,7 @@ class _LoginScreenState extends State<LoginScreen>
           'Lupa Password?',
           style: GoogleFonts.plusJakartaSans(
             color: authBrown,
-            fontSize: 11,
+            fontSize: 13,
             fontWeight: FontWeight.w700,
           ),
         ),
@@ -269,7 +269,7 @@ class _LoginScreenState extends State<LoginScreen>
               'Akun Purchasing, Kitchen Staff, dan Kasir dibuat oleh Owner. Hubungi Owner jika belum punya akses.',
               style: GoogleFonts.plusJakartaSans(
                 color: authBrown,
-                fontSize: 10,
+                fontSize: 12,
                 height: 1.45,
               ),
             ),
@@ -380,6 +380,7 @@ class _LoginScreenState extends State<LoginScreen>
                                       _primaryBtnAnim,
                                       AuthPrimaryButton(
                                         text: 'Masuk',
+                                        loading: _loading,
                                         onPressed: _login,
                                       ),
                                     ),
@@ -392,7 +393,7 @@ class _LoginScreenState extends State<LoginScreen>
                                           Text(
                                             'atau',
                                             style: GoogleFonts.plusJakartaSans(
-                                                fontSize: 11),
+                                                fontSize: 13),
                                           ),
                                           const SizedBox(height: 10),
                                           AuthGoogleButton(
@@ -453,6 +454,7 @@ class _LoginScreenState extends State<LoginScreen>
                       _primaryBtnAnim,
                       AuthPrimaryButton(
                         text: 'Masuk',
+                        loading: _loading,
                         onPressed: _login,
                       ),
                     ),
@@ -462,7 +464,7 @@ class _LoginScreenState extends State<LoginScreen>
                       Column(
                         children: [
                           Text('atau',
-                              style: GoogleFonts.plusJakartaSans(fontSize: 11)),
+                              style: GoogleFonts.plusJakartaSans(fontSize: 13)),
                           const SizedBox(height: 12),
                           AuthGoogleButton(
                             onPressed: _loginWithGoogle,

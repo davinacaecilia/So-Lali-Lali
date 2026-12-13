@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+
+import '../../widgets/app_toast.dart';
 import 'package:flutter/services.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
@@ -766,9 +768,7 @@ class _StockSheetState extends State<_StockSheet> {
       if (mounted) Navigator.pop(context);
     } on ServiceException catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.message)),
-      );
+      showErrorToast(ScaffoldMessenger.of(context), e.message);
     } finally {
       if (mounted) setState(() => _saving = false);
     }

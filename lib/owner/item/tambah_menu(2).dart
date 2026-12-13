@@ -1,9 +1,9 @@
 import '../../kitchen/kitchen_chrome.dart' show KP, KT, KitchenTopBar, KitchenSearchRow, kCardDecoration;
-import '../../kasir/kasir_theme.dart' show ks;
 import 'dart:async';
-import 'dart:io';
 
 import 'package:flutter/material.dart';
+
+import '../../widgets/app_toast.dart';
 import 'package:flutter/services.dart';
 
 import '../../constants/menu_options.dart';
@@ -101,9 +101,7 @@ class _TambahMenuResepPageState extends State<TambahMenuResepPage> {
   // ---------- Aksi ----------
   void _pesan(String teks) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(teks)));
+    showErrorToast(ScaffoldMessenger.of(context), teks);
   }
 
   void _removeRow(int i) {
@@ -217,33 +215,7 @@ class _TambahMenuResepPageState extends State<TambahMenuResepPage> {
   }
 
   void _showSuccessToast(ScaffoldMessengerState messenger) {
-    messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          behavior: SnackBarBehavior.floating,
-          backgroundColor: AppColors.toastBg,
-          elevation: 6,
-          duration: const Duration(seconds: 3),
-          margin: const EdgeInsets.fromLTRB(25, 0, 25, 24),
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
-          content: Row(
-            children: [
-              Icon(Icons.check, size: 20, color: AppColors.toastCheck),
-              SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  'Menu berhasil ditambahkan',
-                  style: ks(14, c: Colors.white),
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
+    showSuccessToast(messenger, 'Menu berhasil ditambahkan');
   }
 
   // ---------- Format ----------
@@ -579,7 +551,7 @@ class _TambahMenuResepPageState extends State<TambahMenuResepPage> {
               )
                   : Text(
                 'Tambahkan Menu',
-                style: ks(15, w: FontWeight.w700),
+                style: ks(15, w: FontWeight.w700, c: Colors.white),
               ),
             ),
           ),

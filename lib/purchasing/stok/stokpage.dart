@@ -95,6 +95,10 @@ class _StokPageState extends State<StokPage> {
             return AdaptiveStickyListLayout(
               bottomPadding: 24 + clear,
               scrollToTopBottom: 16 + clear,
+              onRefresh: () async {
+                inv.muatUlang();
+                await Future<void>.delayed(const Duration(milliseconds: 350));
+              },
               header: filterBar,
               body: inv.loading && inv.bahan.isEmpty
                   ? const Padding(
@@ -103,14 +107,11 @@ class _StokPageState extends State<StokPage> {
                           child: CircularProgressIndicator(color: KP.orange)),
                     )
                   : list.isEmpty
-                      ? Padding(
-                          padding: const EdgeInsets.only(top: 40),
-                          child: Center(
-                            child: Text(
-                              'Belum ada bahan yang sesuai',
-                              style: ks(KT.secondary, c: KP.inkSoft),
-                            ),
-                          ),
+                      ? const AppEmptyState(
+                          icon: Icons.inventory_2_outlined,
+                          title: 'Belum ada bahan yang sesuai',
+                          subtitle:
+                              'Daftar stok bahan yang sesuai akan tampil di sini.',
                         )
                       : AdaptiveCardGrid(
                           children: [
@@ -125,9 +126,15 @@ class _StokPageState extends State<StokPage> {
             );
           }
 
-          return SingleChildScrollView(
-            padding: EdgeInsets.only(
-                top: 20, bottom: 16 + AppBottomNav.clearance(context)),
+          return appRefreshIndicator(
+            onRefresh: () async {
+              inv.muatUlang();
+              await Future<void>.delayed(const Duration(milliseconds: 350));
+            },
+            child: SingleChildScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: EdgeInsets.only(
+                  top: 20, bottom: 16 + AppBottomNav.clearance(context)),
             child: Column(
               children: [
                 Padding(
@@ -141,11 +148,13 @@ class _StokPageState extends State<StokPage> {
                     child: CircularProgressIndicator(color: KP.orange),
                   )
                 else if (list.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 40),
-                    child: Text(
-                      'Belum ada bahan yang sesuai',
-                      style: ks(KT.secondary, c: KP.inkSoft),
+                  const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 20),
+                    child: AppEmptyState(
+                      icon: Icons.inventory_2_outlined,
+                      title: 'Belum ada bahan yang sesuai',
+                      subtitle:
+                          'Daftar stok bahan yang sesuai akan tampil di sini.',
                     ),
                   )
                 else
@@ -155,6 +164,7 @@ class _StokPageState extends State<StokPage> {
                       status: StokFilter.statusOf(bahan),
                     ),
               ],
+            ),
             ),
           );
         },
@@ -229,9 +239,8 @@ class _StokRow extends StatelessWidget {
     required this.bahan,
     required this.status,
     this.tablet = false,
-    this.selected = false,
-    this.onTap,
-  });
+  })  : selected = false,
+        onTap = null;
 
   @override
   Widget build(BuildContext context) {
@@ -325,7 +334,7 @@ class _StokRow extends StatelessWidget {
                         bahan.category.label,
                         style: const TextStyle(
                           fontFamily: kFont,
-                          fontSize: 12,
+                          fontSize: 13.5,
                           fontWeight: FontWeight.w400,
                           color: AppColors.subText,
                         ),
@@ -408,7 +417,7 @@ class _StokChip extends StatelessWidget {
             label,
             style: TextStyle(
               fontFamily: kFont,
-              fontSize: 12,
+              fontSize: 13,
               fontWeight: FontWeight.w500,
               color: fg,
             ),

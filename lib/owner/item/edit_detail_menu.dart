@@ -1,8 +1,9 @@
 import '../../kitchen/kitchen_chrome.dart' show KP, KT, KitchenTopBar, KitchenSearchRow, kCardDecoration;
-import '../../kasir/kasir_theme.dart' show ks;
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+
+import '../../widgets/app_toast.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 
@@ -84,9 +85,7 @@ class _EditDetailMenuPageState extends State<EditDetailMenuPage> {
 
   void _showError(String msg) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(msg)));
+    showErrorToast(ScaffoldMessenger.of(context), msg);
   }
 
   // ---------- Foto ----------
@@ -509,7 +508,7 @@ class _EditDetailMenuPageState extends State<EditDetailMenuPage> {
             onPressed: _busy ? null : _save,
             style: ElevatedButton.styleFrom(
               backgroundColor: _orange,
-              disabledBackgroundColor: _orange.withOpacity(0.6),
+              disabledBackgroundColor: _orange.withValues(alpha: 0.6),
               foregroundColor: Colors.white,
               elevation: 0,
               shape:

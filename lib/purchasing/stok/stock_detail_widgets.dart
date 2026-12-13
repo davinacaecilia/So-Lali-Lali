@@ -498,15 +498,29 @@ class _InfoRow extends StatelessWidget {
   }
 }
 
-/// Banner peringatan tunggal di bawah kartu Stok saat status Menipis/Habis.
+/// Kondisi banner peringatan stok di halaman detail bahan.
+bool shouldShowLowStockBanner(Ingredient ing, int totalBaseQty) {
+  if (totalBaseQty <= 0 || totalBaseQty < ing.minStock) return true;
+  if (ing.minStock > 0 &&
+      totalBaseQty <= ing.minStock + (5 * ing.unit.factor)) {
+    return true;
+  }
+  return false;
+}
+
+/// Banner peringatan tunggal di bawah kartu Stok saat status Habis / di bawah / mendekati minimal.
 class LowStockBanner extends StatelessWidget {
   final StokStatus status;
-  final VoidCallback onCreatePo;
+  final bool isBelowMin;
+  final VoidCallback? onCreatePo;
+  final String actionLabel;
 
   const LowStockBanner({
     super.key,
     required this.status,
-    required this.onCreatePo,
+    this.isBelowMin = true,
+    this.onCreatePo,
+    this.actionLabel = 'Buat PO',
   });
 
   @override
@@ -518,7 +532,9 @@ class LowStockBanner extends StatelessWidget {
     final fg = isHabis ? theme.danger : theme.low;
     final msg = isHabis
         ? 'Stok bahan habis, segera pesan ke supplier'
-        : 'Stok mendekati batas minimal';
+        : isBelowMin
+            ? 'Stok di bawah batas minimal'
+            : 'Stok mendekati batas minimal';
 
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
@@ -542,25 +558,26 @@ class LowStockBanner extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 8),
-          PressScale(
-            onTap: () {
-              HapticFeedback.selectionClick();
-              onCreatePo();
-            },
-            child: Container(
-              constraints: const BoxConstraints(minHeight: 44),
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              decoration: BoxDecoration(
-                color: theme.accent,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              alignment: Alignment.center,
-              child: Text(
-                'Buat PO',
-                style: ks(12.5, w: FontWeight.w700, c: Colors.white),
+          if (onCreatePo != null)
+            PressScale(
+              onTap: () {
+                HapticFeedback.selectionClick();
+                onCreatePo!();
+              },
+              child: Container(
+                constraints: const BoxConstraints(minHeight: 44),
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                decoration: BoxDecoration(
+                  color: theme.accent,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                alignment: Alignment.center,
+                child: Text(
+                  actionLabel,
+                  style: ks(12.5, w: FontWeight.w700, c: Colors.white),
+                ),
               ),
             ),
-          ),
         ],
       ),
     );

@@ -1,5 +1,4 @@
 import '../../kitchen/kitchen_chrome.dart' show KP, KT, KitchenTopBar, kCardDecoration;
-import '../../kasir/kasir_theme.dart' show ks;
 import 'package:flutter/material.dart';
 
 import '../../models/waste_data.dart';

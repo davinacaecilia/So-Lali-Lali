@@ -1,7 +1,8 @@
 import '../../kitchen/kitchen_chrome.dart' show KP, KT, KitchenTopBar, KitchenSearchRow, kCardDecoration;
-import '../../kasir/kasir_theme.dart' show ks;
 import 'dart:io';
 import 'package:flutter/material.dart';
+
+import '../../widgets/app_toast.dart';
 import 'package:flutter/services.dart';
 
 import '../../services/cloudinary_service.dart';
@@ -79,9 +80,7 @@ class _TambahBahanLangkah2PageState extends State<TambahBahanLangkah2Page> {
       error = 'Stok awal tidak valid';
     }
     if (error != null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error)),
-      );
+      showErrorToast(ScaffoldMessenger.of(context), error);
       return;
     }
 
@@ -113,9 +112,7 @@ class _TambahBahanLangkah2PageState extends State<TambahBahanLangkah2Page> {
       Navigator.popUntil(context, (_) => count++ >= 2);
     } on ServiceException catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.message)),
-        );
+        showErrorToast(ScaffoldMessenger.of(context), e.message);
       }
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -123,50 +120,7 @@ class _TambahBahanLangkah2PageState extends State<TambahBahanLangkah2Page> {
   }
 
   void _showSuccessToast() {
-    // Ambil messenger dulu, karena halaman ini akan ditutup setelahnya.
-    final messenger = ScaffoldMessenger.of(context);
-
-    messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          behavior: SnackBarBehavior.floating,
-          backgroundColor: AppColors.toastBg,
-          elevation: 6,
-          duration: const Duration(seconds: 4),
-          margin: const EdgeInsets.fromLTRB(25, 0, 25, 24),
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
-          content: Row(
-            children: [
-              const Icon(Icons.check, size: 20, color: AppColors.toastCheck),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  'Bahan berhasil ditambahkan',
-                  style: ks(14, c: Colors.white),
-                ),
-              ),
-              GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () {
-                  messenger.hideCurrentSnackBar();
-                  // TODO: buka detail bahan yang baru ditambahkan
-                },
-                child: Padding(
-                  padding: EdgeInsets.only(left: 12),
-                  child: Text(
-                    'Lihat',
-                    style: ks(14, w: FontWeight.w700, c: AppColors.toastAction),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
+    showSuccessToast(ScaffoldMessenger.of(context), 'Bahan berhasil ditambahkan');
   }
 
   // ======================================================
@@ -468,7 +422,7 @@ class _TambahBahanLangkah2PageState extends State<TambahBahanLangkah2Page> {
             onPressed: _saving ? null : _onTambah,
             style: ElevatedButton.styleFrom(
               backgroundColor: KP.orange,
-              disabledBackgroundColor: KP.orange.withOpacity(0.6),
+              disabledBackgroundColor: KP.orange.withValues(alpha: 0.6),
               elevation: 0,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(10),

@@ -90,26 +90,7 @@ class MenuModel {
   int get materialCost => 0;
 }
 
-IconData _menuIconFor(String categoryKey) {
-  switch (categoryKey) {
-    case 'makanan_utama':
-      return Icons.lunch_dining_outlined;
-    case 'camilan_penutup':
-      return Icons.icecream_outlined;
-    case 'roti_kue':
-      return Icons.bakery_dining_outlined;
-    case 'minuman_kopi':
-      return Icons.coffee_outlined;
-    case 'minuman_non_kopi':
-      return Icons.emoji_food_beverage_outlined;
-    case 'paket_combo':
-      return Icons.takeout_dining_outlined;
-    case 'tambahan_topping':
-      return Icons.add_circle_outline;
-    default:
-      return Icons.restaurant_menu;
-  }
-}
+IconData _menuIconFor(String categoryKey) => menuIconForCategory(categoryKey);
 
 // =====================================================
 // KONTEN TAB "MENU"
@@ -238,6 +219,10 @@ class _DaftarMenuState extends State<DaftarMenu>
       return AdaptiveStickyListLayout(
         bottomPadding: 100 + clear,
         scrollToTopBottom: 86 + clear,
+        onRefresh: () async {
+          setState(() {});
+          await Future<void>.delayed(const Duration(milliseconds: 350));
+        },
         header: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -478,7 +463,7 @@ class _DaftarMenuState extends State<DaftarMenu>
               icon: const Icon(Icons.add, size: 20),
               label: Text(
                 buttonLabel,
-                style: ks(14, w: FontWeight.w500),
+                style: ks(14, w: FontWeight.w600, c: Colors.white),
               ),
             ),
           ),
@@ -560,10 +545,10 @@ class _MenuTile extends StatelessWidget {
           children: [
             // Foto menu
             ClipRRect(
-              borderRadius: BorderRadius.circular(8),
-              child: SizedBox(width: 63, height: 63, child: _buildThumb()),
+              borderRadius: BorderRadius.circular(10),
+              child: SizedBox(width: 56, height: 56, child: _buildThumb()),
             ),
-            const SizedBox(width: 15),
+            const SizedBox(width: 14),
             // Nama + kategori
             Expanded(
               child: Column(
@@ -571,13 +556,13 @@ class _MenuTile extends StatelessWidget {
                 children: [
                   Text(
                     item.name,
-                    maxLines: 2,
+                    maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: ks(17.5, w: FontWeight.w600, c: KP.ink, h: 1.25),
+                    style: ks(16, w: FontWeight.w700, c: KP.ink, h: 1.3),
                   ),
                   Text(
                     item.category,
-                    style: ks(14, c: _subtitle, h: 1.3),
+                    style: ks(12, c: _subtitle, h: 1.3),
                   ),
                 ],
               ),

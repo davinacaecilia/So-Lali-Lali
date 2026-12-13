@@ -304,6 +304,14 @@ class KasirStore extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Mengecek apakah satu bahan resep masih cukup stoknya.
+  bool isBahanCukup(Bahan b) {
+    final bahan = _bahan;
+    if (bahan == null || b.ingredientId == null) return true;
+    final ing = bahan[b.ingredientId!];
+    return ing != null && ing.totalStock >= b.qty;
+  }
+
   /// Menu "tersedia" kalau semua bahan di resepnya masih cukup stoknya.
   bool _cukupStok(MenuData m) {
     final bahan = _bahan;

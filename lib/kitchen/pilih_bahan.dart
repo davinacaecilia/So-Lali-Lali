@@ -144,6 +144,19 @@ class _PilihBahanSheetState extends State<_PilihBahanSheet> {
                   .map(_keBahan)
                   .where((b) => b.nama.toLowerCase().contains(_query.toLowerCase()))
                   .toList();
+              if (list.isEmpty) {
+                return Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Center(
+                    child: Text(
+                      snap.data!.isEmpty
+                          ? 'Belum ada bahan'
+                          : 'Bahan tidak ditemukan',
+                      style: ks(14, c: KColors.muted),
+                    ),
+                  ),
+                );
+              }
               return ListView.builder(
                 shrinkWrap: true,
                 padding: const EdgeInsets.only(bottom: 16),

@@ -198,7 +198,7 @@ class TWarnBox extends StatelessWidget {
   const TWarnBox(this.text, {super.key, this.boldText});
 
   Widget _isi() {
-    final style = ts(12, FontWeight.w400, AppColors.menungguText, h: 1.4);
+    final style = ts(13, FontWeight.w400, AppColors.menungguText, h: 1.4);
     final b = boldText;
     final i = (b == null || b.isEmpty) ? -1 : text.indexOf(b);
     if (i < 0) return Text(text, style: style);
@@ -259,7 +259,7 @@ class TItemTile extends StatelessWidget {
               sub,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: ts(11, FontWeight.w400, AppColors.subText),
+              style: ts(13, FontWeight.w400, AppColors.subText),
             ),
           ],
         ),

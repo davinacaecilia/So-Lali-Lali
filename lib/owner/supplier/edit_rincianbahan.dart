@@ -2,8 +2,9 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../widgets/app_toast.dart';
+
 import '../../constants/supplier_options.dart';
-import '../../kasir/kasir_theme.dart' show ks;
 import '../../kitchen/kitchen_chrome.dart' show KP, KitchenTopBar;
 import '../../models/ingredient.dart';
 import '../../models/supplier_data.dart';
@@ -130,9 +131,7 @@ class _EditRincianBahanPageState extends State<EditRincianBahanPage> {
 
   void _pesan(String teks) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(teks)));
+    showErrorToast(ScaffoldMessenger.of(context), teks);
   }
 
   Future<void> _tambah() async {
@@ -451,7 +450,7 @@ class _SaveButton extends StatelessWidget {
         style: ElevatedButton.styleFrom(
           backgroundColor: _C.primary,
           foregroundColor: Colors.white,
-          disabledBackgroundColor: _C.primary.withOpacity(0.45),
+          disabledBackgroundColor: _C.primary.withValues(alpha: 0.45),
           disabledForegroundColor: Colors.white,
           elevation: 0,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -463,7 +462,8 @@ class _SaveButton extends StatelessWidget {
           child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
         )
             : const Icon(Icons.check_circle_outline, size: 20),
-        label: Text('Simpan Perubahan', style: ks(16, w: FontWeight.w600)),
+        label: Text('Simpan Perubahan',
+            style: ks(16, w: FontWeight.w600, c: Colors.white)),
       ),
     );
   }

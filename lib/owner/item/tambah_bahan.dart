@@ -1,8 +1,9 @@
 import '../../kitchen/kitchen_chrome.dart' show KP, KT, KitchenTopBar, KitchenSearchRow, kCardDecoration;
-import '../../kasir/kasir_theme.dart' show ks;
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+
+import '../../widgets/app_toast.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../constants/ingredient_options.dart';
@@ -72,7 +73,7 @@ class _TambahBahanBaruPageState extends State<TambahBahanBaruPage> {
               width: 42,
               height: 4,
               decoration: BoxDecoration(
-                color: KP.brown.withOpacity(0.3),
+                color: KP.brown.withValues(alpha: 0.3),
                 borderRadius: BorderRadius.circular(10),
               ),
             ),
@@ -154,9 +155,7 @@ class _TambahBahanBaruPageState extends State<TambahBahanBaruPage> {
 
   void _pesan(String teks) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(teks)),
-    );
+    showErrorToast(ScaffoldMessenger.of(context), teks);
   }
 
   void _onBerikutnya() {

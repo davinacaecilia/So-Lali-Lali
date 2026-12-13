@@ -442,7 +442,7 @@ class KFab extends StatelessWidget {
     return Material(
       color: KP.orange,
       elevation: 6,
-      shadowColor: KP.orange.withOpacity(0.5),
+      shadowColor: KP.orange.withValues(alpha: 0.5),
       borderRadius: BorderRadius.circular(18),
       child: InkWell(
         borderRadius: BorderRadius.circular(18),

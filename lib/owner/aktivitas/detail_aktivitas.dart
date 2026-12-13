@@ -1,7 +1,11 @@
 import '../../kitchen/kitchen_chrome.dart' show KP, KT, KitchenTopBar, kCardDecoration;
+import '../../kasir/detail_transaksi.dart' show DetailTransaksiBody;
+import '../../kasir/kasir_model.dart' show CartItem, MenuProduk, Transaksi;
 import '../../kasir/kasir_theme.dart' show ks, KColors;
 import '../../kitchen/kitchen_widgets.dart' show KPill, HorizontalCheckpointStep, HorizontalCheckpointStepper, RejectReasonSection;
 import 'package:flutter/material.dart';
+
+import '../../widgets/app_toast.dart';
 
 import '../../kitchen/kitchen_model.dart' show KitchenStore, RestockRequest, RestockStatus, RestockStatusX, fmtQty;
 import '../../models/opname_data.dart';
@@ -17,7 +21,6 @@ import '../partials/colors.dart';
 import 'aktivitas_common.dart';
 import '../../purchasing/purchase/purchase_widgets.dart' show slideFromRightRoute, StatusPill, PurchaseTokens, OrderStepper, DeliveryTrack;
 import 'detail_riwayat_terima.dart';
-import 'detail_terima_waste.dart';
 
 // ============================ KOMPONEN BERSAMA ============================
 class _Head extends StatelessWidget {
@@ -449,8 +452,10 @@ class DetailRequestPage extends StatelessWidget {
                 .where((o) => o.requestCode == kode && o.status != PoStatus.ditolak)
                 .firstOrNull;
             if (po == null) {
-              ScaffoldMessenger.of(context)
-                  .showSnackBar(const SnackBar(content: Text('PO untuk request ini belum ditemukan')));
+              showErrorToast(
+                ScaffoldMessenger.of(context),
+                'PO untuk request ini belum ditemukan',
+              );
               return;
             }
             Navigator.push(context,
@@ -612,69 +617,40 @@ class DetailTransaksiPage extends StatelessWidget {
   );
 
   Widget _body(BuildContext context, TransactionData t) {
-    return _scaffold(
-      'Detail Transaksi',
-      Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        _pcard(Row(children: [
-          Expanded(child: Text(t.code, style: ks(20, w: FontWeight.w700, c: KP.ink))),
-          const SizedBox(width: 8),
-          AkBadge(akDariTrxStatus(t.status)),
-        ])),
-        const SizedBox(height: 12),
-        _pcard(Column(children: [
-          _pmeta('Tanggal & waktu', akWaktu(t.createdAt)),
-          const Divider(height: 20, color: KP.line),
-          _pmeta('Kasir', t.cashierName),
-          const Divider(height: 20, color: KP.line),
-          _pmeta('Metode pembayaran', t.paymentMethod),
-        ])),
-        const SizedBox(height: 16),
-        Container(
-          width: double.infinity,
-          clipBehavior: Clip.antiAlias,
-          decoration: PurchaseTokens.card(),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
-              child: Text('Detail pesanan', style: ks(16, w: FontWeight.w700, c: KP.navy)),
+    final mapped = Transaksi(
+      id: t.id,
+      kode: t.code,
+      waktu: t.createdAt,
+      kasir: t.cashierName,
+      namaPembeli: t.customerName,
+      metodeBayar: t.paymentMethod,
+      status: t.status,
+      alasanBatal: t.cancelReason,
+      items: t.items
+          .map(
+            (e) => CartItem(
+              MenuProduk(
+                id: e.menuId,
+                kode: e.code,
+                nama: e.name,
+                harga: e.price,
+              ),
+              e.qty,
             ),
-            const Divider(height: 1, color: KP.line),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Column(children: [
-                for (int i = 0; i < t.items.length; i++) ...[
-                  if (i > 0) const Divider(height: 1, color: KP.line),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    child: Row(children: [
-                      Expanded(
-                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Text(t.items[i].name, style: ks(14, w: FontWeight.w600, c: KP.ink)),
-                          const SizedBox(height: 2),
-                          Text('${t.items[i].qty} × ${akRupiah(t.items[i].price)}',
-                              style: ks(13, w: FontWeight.w400, c: KP.inkSoft)),
-                        ]),
-                      ),
-                      const SizedBox(width: 12),
-                      Text(akRupiah(t.items[i].subtotal),
-                          textAlign: TextAlign.right, style: ks(14, w: FontWeight.w700, c: KP.ink)),
-                    ]),
-                  ),
-                ],
-              ]),
-            ),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-              decoration: const BoxDecoration(color: KP.cream, border: Border(top: BorderSide(color: KP.line))),
-              child: Row(children: [
-                Expanded(child: Text('Total (${t.itemCount} Item)', style: ks(14, w: FontWeight.w600, c: KP.brown))),
-                Text(akRupiah(t.total), style: ks(16, w: FontWeight.w700, c: KP.navy)),
-              ]),
-            ),
-          ]),
-        ),
-      ]),
+          )
+          .toList(),
+    );
+    final body = DetailTransaksiBody(trx: mapped);
+    return Scaffold(
+      backgroundColor: KP.bg,
+      body: Column(
+        children: [
+          const KitchenTopBar(title: 'Detail Transaksi'),
+          Expanded(
+            child: AdaptiveCenteredPane(maxWidth: 720, child: body),
+          ),
+        ],
+      ),
     );
   }
 }

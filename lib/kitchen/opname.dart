@@ -109,26 +109,12 @@ class _OpnamePageState extends State<OpnamePage> {
                 (s.endDate.year == _tahun && s.endDate.month == _bulan))
             .toList();
 
-        final emptyBox = Container(
-          width: double.infinity,
-          padding: const EdgeInsets.symmetric(vertical: 32, horizontal: 16),
-          decoration: kCardDecoration(),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(
-                Icons.assignment_outlined,
-                size: 36,
-                color: KP.inkSoft,
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'Belum ada sesi opname di ${namaBulan[_bulan - 1]} $_tahun',
-                textAlign: TextAlign.center,
-                style: ks(13, w: FontWeight.w500, c: KP.inkSoft),
-              ),
-            ],
-          ),
+        final emptyBox = AppEmptyState(
+          icon: Icons.fact_check_outlined,
+          title: 'Belum ada sesi opname',
+          subtitle:
+              'Belum ada sesi opname di ${namaBulan[_bulan - 1]} $_tahun.',
+          showSubtitle: true,
         );
 
         if (layout.isTablet) {
@@ -136,9 +122,15 @@ class _OpnamePageState extends State<OpnamePage> {
           return SingleChildScrollView(
             padding: EdgeInsets.fromLTRB(padH, 18, padH, bawah + 24),
             child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 filterRow,
                 const SizedBox(height: 16),
+                Text(
+                  'Riwayat Opname',
+                  style: ks(17, w: FontWeight.w700, c: KP.ink),
+                ),
+                const SizedBox(height: 10),
                 if (list.isEmpty)
                   emptyBox
                 else
@@ -157,10 +149,18 @@ class _OpnamePageState extends State<OpnamePage> {
         }
 
         return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 18, 20, 12),
               child: filterRow,
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+              child: Text(
+                'Riwayat Opname',
+                style: ks(17, w: FontWeight.w700, c: KP.ink),
+              ),
             ),
             Expanded(
               child: list.isEmpty

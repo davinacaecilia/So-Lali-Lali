@@ -7,6 +7,7 @@ import '../constants/ingredient_options.dart';
 import '../kasir/kasir_theme.dart';
 import '../kasir/kasir_widgets.dart';
 import '../widgets/adaptive_layout.dart';
+import '../widgets/app_toast.dart';
 import '../models/ingredient.dart';
 import '../services/cloudinary_service.dart';
 import '../services/ingredient_service.dart';
@@ -150,11 +151,7 @@ class _TambahWastePageState extends State<TambahWastePage> {
     final size = await file.length();
     if (!mounted) return;
     if (size > _maxBytes) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          const SnackBar(content: Text('Ukuran foto maksimal 5 MB')),
-        );
+      showErrorToast(ScaffoldMessenger.of(context), 'Ukuran foto maksimal 5 MB');
       return;
     }
     setState(() => _fotoFile = file);
@@ -173,15 +170,14 @@ class _TambahWastePageState extends State<TambahWastePage> {
         photoUrl: photoUrl,
       );
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(const SnackBar(content: Text('Waste berhasil dicatat')));
+      showSuccessToast(
+        ScaffoldMessenger.of(context),
+        'Waste berhasil dicatat',
+      );
       Navigator.pop(context);
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(e.toString())));
+      showErrorToast(ScaffoldMessenger.of(context), e.toString());
     } finally {
       if (mounted) setState(() => _saving = false);
     }

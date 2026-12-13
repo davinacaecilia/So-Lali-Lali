@@ -2,6 +2,8 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 
+import '../../widgets/app_toast.dart';
+
 import '../../kitchen/review_hasil_opname.dart' show HasilOpnameView;
 import '../../models/opname_data.dart';
 import '../../services/cloudinary_service.dart';
@@ -139,14 +141,10 @@ class _HasilOpnamePageState extends State<HasilOpnamePage> {
       );
     } on ServiceException catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.message)),
-      );
+      showErrorToast(ScaffoldMessenger.of(context), e.message);
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.toString())),
-      );
+      showErrorToast(ScaffoldMessenger.of(context), e.toString());
     } finally {
       if (mounted) setState(() => _submitting = false);
     }

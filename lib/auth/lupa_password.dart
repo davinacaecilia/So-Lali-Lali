@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 
 import '../services/auth_service.dart';
+import '../widgets/app_toast.dart';
 import 'auth_widgets.dart';
 
 class ForgotPasswordScreen extends StatefulWidget {
@@ -24,9 +26,9 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       final email = _emailController.text.trim();
       await AuthService.instance.sendPasswordReset(email);
       if (mounted) {
-        showAuthMessage(
-          context,
-          'Tautan reset password sudah dikirim. Cek inbox atau folder spam email $email.',
+        showSuccessToast(
+          ScaffoldMessenger.of(context),
+          'Tautan reset password sudah dikirim ke $email',
         );
       }
     } on AuthException catch (e) {
@@ -44,54 +46,80 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isTablet = MediaQuery.sizeOf(context).shortestSide >= 520;
+    final maxW = isTablet ? 460.0 : double.infinity;
     return AuthPageBackground(
-      child: LayoutBuilder(
-        builder: (context, constraints) => SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(25, 145, 25, 24),
-          child: ConstrainedBox(
-            constraints: BoxConstraints(minHeight: constraints.maxHeight - 169),
-            child: Form(
-              key: _formKey,
-              child: Column(
-                children: [
-                  const AuthLogoHeader(
-                    title: 'Lupa Password?',
-                    subtitle:
-                        'Masukkan email yang terdaftar untuk pengaturan ulang password.',
-                    logoWidth: 180,
-                  ),
-                  const SizedBox(height: 30),
-                  AuthTextField(
-                    label: 'Email',
-                    controller: _emailController,
-                    keyboardType: TextInputType.emailAddress,
-                    validator: (v) => v == null || !v.contains('@')
-                        ? 'Masukkan email yang valid'
-                        : null,
-                  ),
-                  const SizedBox(height: 68),
-                  AuthPrimaryButton(
-                    text: 'Kirim Tautan Reset',
-                    onPressed: _kirimReset,
-                  ),
-                  const SizedBox(height: 10),
-                  SizedBox(
-                    width: double.infinity,
-                    height: 45,
-                    child: OutlinedButton(
-                      onPressed: () => Navigator.pop(context),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: authNavy,
-                        side: BorderSide(color: authNavy.withOpacity(0.6)),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: maxW),
+          child: Form(
+            key: _formKey,
+            child: Column(
+              children: [
+                Expanded(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(25, 100, 25, 24),
+                    child: Column(
+                      children: [
+                        const AuthLogoHeader(
+                          title: 'Lupa Password?',
+                          subtitle:
+                              'Masukkan email yang terdaftar untuk pengaturan\nulang password.',
+                          logoWidth: 160,
                         ),
-                      ),
-                      child: const Text('Kembali ke Halaman Masuk'),
+                        const SizedBox(height: 28),
+                        AuthTextField(
+                          label: 'Email',
+                          hint: 'Masukkan email terdaftar',
+                          controller: _emailController,
+                          keyboardType: TextInputType.emailAddress,
+                          validator: (v) => v == null || !v.contains('@')
+                              ? 'Masukkan email yang valid'
+                              : null,
+                        ),
+                      ],
                     ),
                   ),
-                ],
-              ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(25, 12, 25, 24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      AuthPrimaryButton(
+                        text: 'Kirim Tautan Reset',
+                        loading: _loading,
+                        onPressed: _kirimReset,
+                      ),
+                      const SizedBox(height: 12),
+                      SizedBox(
+                        width: double.infinity,
+                        height: 48,
+                        child: OutlinedButton(
+                          onPressed: () => Navigator.pop(context),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: authNavy,
+                            side: BorderSide(
+                              color: authNavy.withValues(alpha: 0.7),
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(11),
+                            ),
+                          ),
+                          child: Text(
+                            'Kembali ke Halaman Masuk',
+                            style: GoogleFonts.plusJakartaSans(
+                              color: authNavy,
+                              fontSize: 15,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
           ),
         ),

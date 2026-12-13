@@ -14,6 +14,8 @@ import '../services/waste_service.dart';
 import 'aktivitas/aktivitas_common.dart' show akWaktu, akTanggalPendek;
 
 import '../kitchen/kitchen_chrome.dart' show KP, KitchenTopBar;
+import '../kitchen/kitchen_inventory.dart' show ikonKategoriBahan;
+import '../kitchen/kitchen_widgets.dart' show BahanIcon;
 import '../widgets/adaptive_layout.dart';
 import '../kitchen/kitchen_model.dart' show KitchenStore, RestockStatus;
 import '../models/opname_data.dart' show OpnameSession, OpnameStatus;
@@ -39,8 +41,10 @@ class _Gerak {
   final int base; // jumlah satuan dasar (positif)
   final String unitKey;
   final String? photoUrl;
+  final String categoryKey;
   const _Gerak(this.nama, this.sumber, this.qty, this.at, this.masuk,
-      this.ingredientId, this.base, this.unitKey, this.photoUrl);
+      this.ingredientId, this.base, this.unitKey, this.photoUrl,
+      [this.categoryKey = 'lainnya']);
 
   String get waktu => akWaktu(at);
 }
@@ -66,7 +70,7 @@ List<_Gerak> _susunGerakan({
         final base = i == null ? l.received.round() : (l.received * i.unit.factor).round();
         out.add(_Gerak(
           l.name,
-          'Purchase Order · ${po.code}',
+          po.code,
           i == null ? '+${l.received} ${l.unit}' : _fmtQty(base, i.unitKey, sign: '+'),
           r.createdAt,
           true,
@@ -74,6 +78,7 @@ List<_Gerak> _susunGerakan({
           base,
           i?.unitKey ?? 'pcs',
           i?.photoUrl,
+          i?.categoryKey ?? 'lainnya',
         ));
       }
     }
@@ -91,6 +96,7 @@ List<_Gerak> _susunGerakan({
       w.quantity,
       w.unitKey,
       ing[w.ingredientId]?.photoUrl,
+      ing[w.ingredientId]?.categoryKey ?? w.categoryKey,
     ));
   }
 
@@ -110,6 +116,7 @@ List<_Gerak> _susunGerakan({
         it.diff.abs(),
         it.unitKey,
         ing[it.ingredientId]?.photoUrl,
+        ing[it.ingredientId]?.categoryKey ?? it.categoryKey,
       ));
     }
   }
@@ -124,8 +131,17 @@ List<_Gerak> _susunGerakan({
       final base = ((e['qty'] as num?) ?? 0).toInt();
       if (base <= 0) continue;
       final unitKey = ing[id]?.unitKey ?? 'pcs';
-      out.add(_Gerak((e['name'] ?? '') as String, 'Transaksi · ${data['code'] ?? ''}',
-          _fmtQty(base, unitKey, sign: '-'), at, false, id, base, unitKey, ing[id]?.photoUrl));
+      out.add(_Gerak(
+          (e['name'] ?? '') as String,
+          '${data['code'] ?? ''}',
+          _fmtQty(base, unitKey, sign: '-'),
+          at,
+          false,
+          id,
+          base,
+          unitKey,
+          ing[id]?.photoUrl,
+          ing[id]?.categoryKey ?? 'lainnya'));
     }
   }
 
@@ -547,14 +563,18 @@ class _ApprovalCard extends StatelessWidget {
     final active = count > 0;
     return Expanded(
       child: Container(
-        height: 36,
-        padding: const EdgeInsets.symmetric(horizontal: 8),
+        height: 30,
+        padding: const EdgeInsets.symmetric(horizontal: 6),
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: active ? const Color(0xFFFEF3C7) : KP.bg,
+          color: active
+              ? Colors.white.withValues(alpha: 0.22)
+              : Colors.white.withValues(alpha: 0.12),
           borderRadius: BorderRadius.circular(8),
           border: Border.all(
-            color: active ? KP.orange.withValues(alpha: 0.45) : KP.line,
+            color: active
+                ? Colors.white.withValues(alpha: 0.55)
+                : Colors.white.withValues(alpha: 0.25),
           ),
         ),
         child: FittedBox(
@@ -563,9 +583,9 @@ class _ApprovalCard extends StatelessWidget {
             '$count $label',
             maxLines: 1,
             style: ks(
-              12.5,
-              w: active ? FontWeight.w600 : FontWeight.w400,
-              c: active ? KP.brown : KP.inkSoft,
+              11.5,
+              w: active ? FontWeight.w700 : FontWeight.w500,
+              c: Colors.white,
             ),
           ),
         ),
@@ -579,7 +599,17 @@ class _ApprovalCard extends StatelessWidget {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(16),
-      decoration: _dashCardDeco(),
+      decoration: BoxDecoration(
+        color: AppColors.brown,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x18000000),
+            blurRadius: 10,
+            offset: Offset(0, 3),
+          ),
+        ],
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -587,19 +617,19 @@ class _ApprovalCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               Container(
-                width: 44,
-                height: 44,
+                width: 52,
+                height: 52,
                 decoration: BoxDecoration(
-                  color: KP.cream,
-                  borderRadius: BorderRadius.circular(12),
+                  color: Colors.white.withValues(alpha: 0.18),
+                  borderRadius: BorderRadius.circular(14),
                 ),
                 child: const Icon(
                   Icons.inventory_2_outlined,
-                  color: KP.brown,
-                  size: 22,
+                  color: Colors.white,
+                  size: 26,
                 ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: 14),
               Expanded(
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.baseline,
@@ -607,7 +637,7 @@ class _ApprovalCard extends StatelessWidget {
                   children: [
                     Text(
                       '$total',
-                      style: ks(32, w: FontWeight.w600, c: KP.ink, h: 1.05)
+                      style: ks(36, w: FontWeight.w700, c: Colors.white, h: 1.05)
                           .copyWith(fontFeatures: const [
                         FontFeature.tabularFigures(),
                       ]),
@@ -618,7 +648,7 @@ class _ApprovalCard extends StatelessWidget {
                         'menunggu persetujuan',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: ks(14, w: FontWeight.w500, c: KP.inkSoft),
+                        style: ks(15.5, w: FontWeight.w600, c: Colors.white),
                       ),
                     ),
                   ],
@@ -636,9 +666,9 @@ class _ApprovalCard extends StatelessWidget {
               _chip(opname, 'Opname'),
             ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 14),
           Material(
-            color: AppColors.brown,
+            color: KP.orange,
             borderRadius: BorderRadius.circular(12),
             child: InkWell(
               onTap: onTap,
@@ -649,7 +679,7 @@ class _ApprovalCard extends StatelessWidget {
                 alignment: Alignment.center,
                 child: Text(
                   'Lihat Aktivitas',
-                  style: ks(14, w: FontWeight.w600, c: Colors.white),
+                  style: ks(14.5, w: FontWeight.w700, c: Colors.white),
                 ),
               ),
             ),
@@ -931,14 +961,12 @@ class _TopUsedCard extends StatelessWidget {
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(4),
                       child: LinearProgressIndicator(
-                        value: rows[i].ratio,
+                        value: rows[i].ratio > 0
+                            ? rows[i].ratio.clamp(0.12, 1.0)
+                            : 0.0,
                         minHeight: 6,
                         backgroundColor: KP.cream,
-                        valueColor: AlwaysStoppedAnimation(
-                          i == 0
-                              ? _kMasukColor
-                              : KP.brown.withValues(alpha: 0.40),
-                        ),
+                        valueColor: const AlwaysStoppedAnimation(KP.orange),
                       ),
                     ),
                   ),
@@ -999,22 +1027,27 @@ class _FilterChips extends StatelessWidget {
 
 class _GerakThumb extends StatelessWidget {
   final String? photoUrl;
+  final String categoryKey;
   final double size;
   final double radius;
   final Color bg;
   final Color iconColor;
   const _GerakThumb(
-      this.photoUrl, {
-        this.size = 44,
-        this.radius = 12,
-        this.bg = KP.cream,
-        this.iconColor = KP.brown,
-      });
+    this.photoUrl, {
+    this.categoryKey = 'lainnya',
+    this.size = 44,
+    this.radius = 12,
+    this.bg = KP.cream,
+    this.iconColor = KP.brown,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final fallback = Icon(Icons.bakery_dining_outlined,
-        color: iconColor, size: size * 0.54);
+    final fallback = BahanIcon(
+      ikonKategoriBahan(categoryKey),
+      size: size,
+      bg: bg,
+    );
     final url = photoUrl;
     return Container(
       width: size,
@@ -1049,7 +1082,7 @@ class _GerakRow extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 12),
       child: Row(children: [
-        _GerakThumb(g.photoUrl),
+        _GerakThumb(g.photoUrl, categoryKey: g.categoryKey),
         const SizedBox(width: 12),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../../kasir/kasir_theme.dart' show ks;
 import '../../kitchen/kitchen_chrome.dart' show KP;
 import '../../models/purchase_order.dart' show PoLine, PoStatus, PurchaseOrder;
 import '../../models/receipt_data.dart' show PoReceipt;

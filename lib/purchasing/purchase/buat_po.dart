@@ -1,9 +1,10 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+
+import '../../widgets/app_toast.dart';
 import 'package:flutter/services.dart';
 
-import '../../kasir/kasir_theme.dart' show ks;
 import '../../kitchen/kitchen_chrome.dart' show KP;
 import '../../models/purchase_order.dart'
     show PoDraft, PoLine, PoStatus, PoSupplier, PurchaseOrder;
@@ -418,9 +419,7 @@ class _BuatPoPageState extends State<BuatPoPage> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _state = _state.copyWith(submitting: false));
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Gagal mengajukan PO: $e')),
-      );
+      showErrorToast(ScaffoldMessenger.of(context), 'Gagal mengajukan PO: $e');
       return;
     }
 

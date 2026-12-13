@@ -27,7 +27,7 @@ class AppHeader extends StatelessWidget {
 
   static List<BoxShadow> get _btnShadow => [
         BoxShadow(
-          color: KP.navy.withOpacity(0.22),
+          color: KP.navy.withValues(alpha: 0.22),
           blurRadius: 8,
           offset: const Offset(0, 3),
         ),
@@ -73,7 +73,7 @@ class AppHeader extends StatelessWidget {
                         vertical: 2,
                       ),
                       decoration: BoxDecoration(
-                        color: Colors.white.withOpacity(0.6),
+                        color: Colors.white.withValues(alpha: 0.6),
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: Text(
@@ -133,7 +133,7 @@ class AppHeader extends StatelessWidget {
         borderRadius: const BorderRadius.vertical(bottom: Radius.circular(24)),
         boxShadow: [
           BoxShadow(
-            color: KP.navy.withOpacity(0.12),
+            color: KP.navy.withValues(alpha: 0.12),
             blurRadius: 14,
             offset: const Offset(0, 5),
           ),

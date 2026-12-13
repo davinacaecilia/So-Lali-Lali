@@ -1,5 +1,4 @@
 import '../../kitchen/kitchen_chrome.dart' show KP, KT, KitchenTopBar, kCardDecoration;
-import '../../kasir/kasir_theme.dart' show ks;
 import 'package:flutter/material.dart';
 
 import '../../models/staff_data.dart';
@@ -155,7 +154,7 @@ class _TambahStaffPageState extends State<TambahStaffPage> {
                     style: ElevatedButton.styleFrom(
                       elevation: 0,
                       backgroundColor: KP.orange,
-                      disabledBackgroundColor: KP.orange.withOpacity(0.6),
+                      disabledBackgroundColor: KP.orange.withValues(alpha: 0.6),
                       foregroundColor: AppColors.white,
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                     ),

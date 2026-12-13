@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../kasir/kasir_widgets.dart' show showCustomDateRangeDialog;
 import '../purchasing/purchase/purchase_widgets.dart' show PurchaseStatusColors;
 import 'kitchen_model.dart';
 import 'kitchen_widgets.dart';
@@ -14,7 +13,7 @@ class RestockFilter {
 
   bool get isDefault => periode == null && status.isEmpty;
 
-  int get activeCount => (periode != null ? 1 : 0) + status.length;
+  int get activeCount => status.length;
 
   RestockFilter copyWith({
     DateTimeRange? periode,
@@ -63,17 +62,6 @@ class _Sheet extends StatefulWidget {
 class _SheetState extends State<_Sheet> {
   late RestockFilter _draft = widget.initial;
 
-  Future<void> _pilihTanggal() async {
-    final now = DateTime.now();
-    final res = await showCustomDateRangeDialog(
-      context,
-      firstDate: DateTime(now.year - 2),
-      lastDate: DateTime(now.year + 1),
-      initial: _draft.periode,
-    );
-    if (res != null) setState(() => _draft = _draft.copyWith(periode: res));
-  }
-
   int _statusCount(List<RestockRequest> all, RestockStatus s) {
     return all.where((r) {
       final withoutStatus = _draft.copyWith(status: const {});
@@ -96,31 +84,17 @@ class _SheetState extends State<_Sheet> {
   Widget build(BuildContext context) {
     final all = KitchenStore.instance.requests;
     final matchCount = all.where(_draft.cocok).length;
-    final teks = _draft.periode == null
-        ? 'Pilih rentang tanggal'
-        : '${formatTanggalPanjang(_draft.periode!.start)} - ${formatTanggalPanjang(_draft.periode!.end)}';
 
     return FilterSheetFrame(
       title: 'Filter riwayat request',
-      subtitle: 'Pilih periode dan status request restock',
-      canReset: !_draft.isDefault,
+      subtitle: 'Pilih status request restock',
+      canReset: _draft.status.isNotEmpty,
       matchCount: matchCount,
       itemUnitLabel: 'request',
-      onReset: () => setState(() => _draft = const RestockFilter()),
+      onReset: () =>
+          setState(() => _draft = RestockFilter(periode: _draft.periode)),
       onApply: () => Navigator.pop(context, _draft),
       children: [
-        const FilterSectionLabel('Periode'),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          child: KDropdownField(
-            height: 48,
-            text: teks,
-            isPlaceholder: _draft.periode == null,
-            onTap: _pilihTanggal,
-            leading: const Icon(Icons.calendar_today_outlined,
-                size: 18, color: KP.ink),
-          ),
-        ),
         const FilterSectionLabel('Status request'),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20),

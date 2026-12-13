@@ -251,7 +251,8 @@ class _DashboardPurchasingState extends State<DashboardPurchasing> {
               }
 
               return SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
+                padding: EdgeInsets.fromLTRB(
+                    20, 20, 20, 24 + AppBottomNav.clearance(context)),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [

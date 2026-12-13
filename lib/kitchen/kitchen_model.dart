@@ -11,6 +11,7 @@ import '../models/waste_data.dart';
 import '../services/restock_service.dart' show RestockService;
 import '../services/waste_service.dart';
 import '../services/company_service.dart';
+import 'kitchen_inventory.dart' show KitchenInventory, ikonKategoriBahan;
 
 // ---------------------------------------------------------------------------
 // Helper format
@@ -306,6 +307,7 @@ class KitchenStore extends ChangeNotifier {
   WasteRecord _wasteDariItem(WasteItem w) {
     final unit = unitByKey(w.unitKey);
     final cat = categoryByKey(w.categoryKey);
+    final ing = KitchenInventory.instance.bahanById(w.ingredientId);
     return WasteRecord(
       id: w.id,
       bahan: BahanStok(
@@ -313,9 +315,10 @@ class KitchenStore extends ChangeNotifier {
         nama: w.ingredientName,
         kategori: cat.label,
         satuan: unit.label,
-        ikon: Icons.inventory_2_outlined,
+        ikon: ikonKategoriBahan(ing?.categoryKey ?? w.categoryKey),
         minimum: 0,
         batasKadaluwarsaHari: 0,
+        gambar: ing?.photoUrl ?? '',
         batches: const [],
       ),
       batch: w.batchLabel,
@@ -411,20 +414,26 @@ class KitchenStore extends ChangeNotifier {
       // Item: { ingredientId, name, unit, qty } (format sama dengan item PO)
       items: [
         for (final e in (d['items'] as List? ?? const []))
-          if (e is Map)
-            RestockItem(
-              BahanStok(
-                id: (e['ingredientId'] ?? '') as String,
-                nama: (e['name'] ?? '') as String,
-                kategori: '',
-                satuan: (e['unit'] ?? '') as String,
-                ikon: Icons.inventory_2_outlined,
-                minimum: 0,
-                batasKadaluwarsaHari: 0,
-                batches: [],
-              ),
-              ((e['qty'] as num?) ?? 0).toDouble(),
-            ),
+          if (e is Map) ...[
+            () {
+              final ingId = (e['ingredientId'] ?? '') as String;
+              final ing = KitchenInventory.instance.bahanById(ingId);
+              return RestockItem(
+                BahanStok(
+                  id: ingId,
+                  nama: (e['name'] ?? '') as String,
+                  kategori: ing?.category.label ?? '',
+                  satuan: (e['unit'] ?? '') as String,
+                  ikon: ikonKategoriBahan(ing?.categoryKey ?? 'lainnya'),
+                  minimum: 0,
+                  batasKadaluwarsaHari: 0,
+                  gambar: ing?.photoUrl ?? '',
+                  batches: [],
+                ),
+                ((e['qty'] as num?) ?? 0).toDouble(),
+              );
+            }(),
+          ],
       ],
     );
   }

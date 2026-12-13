@@ -186,7 +186,7 @@ class TransactionService {
           if (customerName != null && customerName.trim().isNotEmpty)
             'customerName': customerName.trim(),
           'paymentMethod': paymentMethod,
-          'status': TrxStatus.diproses,
+          'status': TrxStatus.selesai,
           'total': total,
           'itemCount': itemCount,
           'items': items,

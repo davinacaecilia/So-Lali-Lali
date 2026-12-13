@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../constants/menu_options.dart' show menuIconForCategory;
 import '../kasir/filter_menu.dart'; // MenuFilter + sheet filter menu (sama dengan Kasir)
 import '../kasir/kasir_model.dart' show MenuProduk; // MenuProduk + KasirStore (data menu)
 import '../kasir/kasir_theme.dart';
@@ -33,6 +34,12 @@ class _DaftarMenuKitchenPageState extends State<DaftarMenuKitchenPage> {
             .where((m) => m.nama.toLowerCase().contains(_query.toLowerCase()))
             .toList();
 
+        final categories = ({
+          for (final m in inv.menus)
+            if (m.kategori.trim().isNotEmpty) m.kategori,
+        }).toList()
+          ..sort();
+
         final searchAndChips = Column(
           children: [
             Row(
@@ -58,6 +65,20 @@ class _DaftarMenuKitchenPageState extends State<DaftarMenuKitchenPage> {
                 ),
               ],
             ),
+            if (categories.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              KasirCategoryStrip(
+                categories: categories,
+                isSelected: (v) => v == null
+                    ? _filter.kategori.isEmpty
+                    : _filter.kategori.contains(v),
+                onSelect: (v) => setState(
+                  () => _filter = _filter.copyWith(
+                    kategori: v == null ? const {} : {v},
+                  ),
+                ),
+              ),
+            ],
             if (_filter.aktif) ...[
               const SizedBox(height: 10),
               Align(
@@ -105,6 +126,10 @@ class _DaftarMenuKitchenPageState extends State<DaftarMenuKitchenPage> {
           return AdaptiveStickyListLayout(
             bottomPadding: 24 + clear,
             scrollToTopBottom: 16 + clear,
+            onRefresh: () async {
+              inv.muatUlang();
+              await Future<void>.delayed(const Duration(milliseconds: 350));
+            },
             header: searchAndChips,
             body: inv.error != null && inv.menus.isEmpty
                 ? Center(
@@ -118,12 +143,14 @@ class _DaftarMenuKitchenPageState extends State<DaftarMenuKitchenPage> {
                         child: Center(child: CircularProgressIndicator()),
                       )
                     : menus.isEmpty
-                        ? Padding(
-                            padding: const EdgeInsets.only(top: 40),
-                            child: Center(
-                              child: Text('Menu tidak ditemukan',
-                                  style: ks(KT.secondary, c: KP.inkSoft)),
-                            ),
+                        ? AppEmptyState(
+                            icon: Icons.restaurant_menu_rounded,
+                            title: inv.menus.isEmpty
+                                ? 'Menu belum tersedia'
+                                : 'Menu tidak ditemukan',
+                            subtitle: inv.menus.isEmpty
+                                ? 'Daftar menu yang tersedia akan tampil di sini.'
+                                : 'Coba ubah kata kunci atau filter kategori menu.',
                           )
                         : AdaptiveCardGrid(
                             children: [
@@ -180,28 +207,48 @@ class _DaftarMenuKitchenPageState extends State<DaftarMenuKitchenPage> {
       return const Center(child: CircularProgressIndicator());
     }
     if (menus.isEmpty) {
-      return Center(
-          child: Text('Menu tidak ditemukan', style: ks(KT.secondary, c: KP.inkSoft)));
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: AppEmptyState(
+            icon: Icons.restaurant_menu_rounded,
+            title: inv.menus.isEmpty
+                ? 'Menu belum tersedia'
+                : 'Menu tidak ditemukan',
+            subtitle: inv.menus.isEmpty
+                ? 'Daftar menu yang tersedia akan tampil di sini.'
+                : 'Coba ubah kata kunci atau filter kategori menu.',
+          ),
+        ),
+      );
     }
-    return ListView.builder(
-      padding: EdgeInsets.only(
-          top: 4, bottom: 20 + KitchenBottomNav.clearance(context) + (tablet ? 0 : 90)),
-      itemCount: menus.length,
-      itemBuilder: (context, i) => _MenuRow(
-        menu: menus[i],
-        tablet: tablet,
-        selected: tablet && selectedId == menus[i].id,
-        onTap: () {
-          if (tablet && onSelect != null) {
-            onSelect(menus[i]);
-            return;
-          }
-          Navigator.push(
-            context,
-            slideRoute(
-                builder: (_) => InformasiMenuKitchenPage(menu: menus[i])),
-          );
-        },
+    return appRefreshIndicator(
+      onRefresh: () async {
+        inv.muatUlang();
+        await Future<void>.delayed(const Duration(milliseconds: 350));
+      },
+      child: ListView.builder(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: EdgeInsets.only(
+            top: 4, bottom: 20 + KitchenBottomNav.clearance(context) + (tablet ? 0 : 90)),
+        itemCount: menus.length,
+        itemBuilder: (context, i) => _MenuRow(
+          menu: menus[i],
+          tablet: tablet,
+          selected: tablet && selectedId == menus[i].id,
+          onTap: () {
+            if (tablet && onSelect != null) {
+              onSelect(menus[i]);
+              return;
+            }
+            Navigator.push(
+              context,
+              slideRoute(
+                  builder: (_) => InformasiMenuKitchenPage(menu: menus[i])),
+            );
+          },
+        ),
       ),
     );
   }
@@ -247,46 +294,52 @@ class _MenuRow extends StatelessWidget {
                     border: Border.all(color: KP.line),
                     boxShadow: kCardShadow,
                   ),
-            child: Row(
-              children: [
-                Opacity(
-                  opacity: dim ? 0.6 : 1,
-                  child: KImage(menu.gambar, width: 72, height: 72, radius: 14),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(menu.nama,
-                          maxLines: 2,
+            child: Opacity(
+              opacity: dim ? 0.40 : 1,
+              child: Row(
+                children: [
+                  KImage(
+                    menu.gambar,
+                    width: 72,
+                    height: 72,
+                    radius: 14,
+                    fallbackIcon: menuIconForCategory(menu.kategoriKey),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(menu.nama,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: ks(KT.body, w: FontWeight.w700, c: textColor, h: 1.25)),
+                        const SizedBox(height: 2),
+                        Text(
+                          menu.kategori,
+                          maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: ks(KT.body, w: FontWeight.w700, c: textColor, h: 1.25)),
-                      const SizedBox(height: 4),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: KP.sand.withOpacity(dim ? 0.5 : 1),
-                          borderRadius: BorderRadius.circular(8),
+                          style: ks(
+                            KT.caption,
+                            w: FontWeight.w500,
+                            c: dim ? KColors.grey : KP.inkSoft,
+                          ),
                         ),
-                        child: Text(menu.kategori,
-                            style: ks(KT.caption, w: FontWeight.w600,
-                                c: dim ? KColors.grey : KP.brown)),
-                      ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      StatusPill(tersedia: menu.tersedia),
+                      const SizedBox(height: 8),
+                      Text('${menu.resep.length} bahan',
+                          style: ks(KT.secondary, w: FontWeight.w700, c: textColor)),
                     ],
                   ),
-                ),
-                const SizedBox(width: 8),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Text('${menu.resep.length} bahan',
-                        style: ks(KT.secondary, w: FontWeight.w700, c: textColor)),
-                    const SizedBox(height: 8),
-                    StatusPill(tersedia: menu.tersedia),
-                  ],
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

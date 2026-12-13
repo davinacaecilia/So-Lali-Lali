@@ -140,17 +140,18 @@ class _InformasiBahanPageState extends State<InformasiBahanPage> {
                               ),
                               sliver: SliverList(
                                 delegate: SliverChildListDelegate([
-                                  _BahanHeader(bahan: bahan),
+                                  StockBahanHeader(bahan: bahan),
                                   const SizedBox(height: 16),
                                   StockSummaryCard(
                                     ingredient: bahan,
                                     totalBaseQty: totalStock,
                                   ),
-                                  if (status == StokStatus.menipis ||
-                                      status == StokStatus.habis) ...[
+                                  if (shouldShowLowStockBanner(
+                                      bahan, totalStock)) ...[
                                     const SizedBox(height: 12),
                                     LowStockBanner(
                                       status: status,
+                                      isBelowMin: totalStock < bahan.minStock,
                                       onCreatePo: _openBuatPo,
                                     ),
                                   ],
@@ -270,10 +271,15 @@ class _InformasiBahanPageState extends State<InformasiBahanPage> {
   }
 }
 
-class _BahanHeader extends StatelessWidget {
+class StockBahanHeader extends StatelessWidget {
   final Ingredient bahan;
+  final Widget? trailing;
 
-  const _BahanHeader({required this.bahan});
+  const StockBahanHeader({
+    super.key,
+    required this.bahan,
+    this.trailing,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -365,6 +371,10 @@ class _BahanHeader extends StatelessWidget {
             ],
           ),
         ),
+        if (trailing != null) ...[
+          const SizedBox(width: 8),
+          trailing!,
+        ],
       ],
     );
   }

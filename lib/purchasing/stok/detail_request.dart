@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../../kasir/kasir_theme.dart' show ks;
+import '../../widgets/app_toast.dart';
+
 import '../../kitchen/kitchen_chrome.dart' show KP, KitchenTopBar, kCardDecoration;
 import '../../kitchen/kitchen_model.dart'
     show KitchenStore, RestockItem, RestockRequest, formatTanggalPanjang;
@@ -178,8 +179,9 @@ class DetailRequestPage extends StatelessWidget {
           .where((o) => o.requestCode == code)
           .firstOrNull;
       if (po == null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('PO untuk request ini belum ditemukan')),
+        showErrorToast(
+          ScaffoldMessenger.of(context),
+          'PO untuk request ini belum ditemukan',
         );
         return;
       }

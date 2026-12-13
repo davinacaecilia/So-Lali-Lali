@@ -276,8 +276,8 @@ Widget _kv(String k, String v, {bool bold = false}) => Container(
   padding: const EdgeInsets.symmetric(vertical: 10),
   decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.divider))),
   child: Row(children: [
-    Expanded(child: Text(k, style: ts(11, FontWeight.w400, AppColors.brown))),
-    Text(v, style: ts(11, bold ? FontWeight.w600 : FontWeight.w400, AppColors.brownDark)),
+    Expanded(child: Text(k, style: ts(13, FontWeight.w400, AppColors.brown))),
+    Text(v, style: ts(13, bold ? FontWeight.w600 : FontWeight.w400, AppColors.brownDark)),
   ]),
 );
 
@@ -433,7 +433,7 @@ class _InputItemPageState extends State<InputItemPage> {
                                   ),
                                 ),
                                 const SizedBox(width: 4),
-                                Text(widget.item.unit, style: ts(11, FontWeight.w400, AppColors.subText)),
+                                Text(widget.item.unit, style: ts(13.5, FontWeight.w400, AppColors.subText)),
                               ]),
                             ),
                           ),
@@ -454,7 +454,7 @@ class _InputItemPageState extends State<InputItemPage> {
                               Expanded(
                                   child: Text(
                                       '${_date.day.toString().padLeft(2, '0')}/${_date.month.toString().padLeft(2, '0')}/${_date.year}',
-                                      style: ts(12, FontWeight.w400, AppColors.brownDark))),
+                                      style: ts(14, FontWeight.w400, AppColors.brownDark))),
                               const Icon(Icons.keyboard_arrow_down, size: 20, color: AppColors.brown),
                             ]),
                           ),
@@ -473,12 +473,12 @@ class _InputItemPageState extends State<InputItemPage> {
                           child: TextField(
                             controller: _note,
                             maxLines: 4,
-                            style: ts(12, FontWeight.w400, AppColors.brownDark),
+                            style: ts(14, FontWeight.w400, AppColors.brownDark),
                             decoration: InputDecoration(
                               border: InputBorder.none,
                               contentPadding: const EdgeInsets.all(12),
                               hintText: 'Contoh: Kemasan sedikit penyok.',
-                              hintStyle: ts(12, FontWeight.w400, AppColors.subText.withOpacity(0.6)),
+                              hintStyle: ts(14, FontWeight.w400, AppColors.subText.withValues(alpha: 0.6)),
                             ),
                           ),
                         ),
@@ -501,9 +501,9 @@ class _InputItemPageState extends State<InputItemPage> {
   Widget _label(String t, {bool required = false, bool optional = false}) => Padding(
     padding: const EdgeInsets.only(bottom: 6),
     child: Row(children: [
-      Expanded(child: Text(t, style: ts(12, FontWeight.w600, AppColors.brownDark))),
-      if (required) Text('*Wajib', style: ts(10, FontWeight.w500, AppColors.red)),
-      if (optional) Text('Opsional', style: ts(10, FontWeight.w400, AppColors.subText)),
+      Expanded(child: Text(t, style: ts(14, FontWeight.w600, AppColors.brownDark))),
+      if (required) Text('*Wajib', style: ts(12, FontWeight.w500, AppColors.red)),
+      if (optional) Text('Opsional', style: ts(12, FontWeight.w400, AppColors.subText)),
     ]),
   );
 }

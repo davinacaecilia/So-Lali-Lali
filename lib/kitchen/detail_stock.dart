@@ -138,7 +138,13 @@ class _DetailStockSheetState extends State<_DetailStockSheet> {
                                 ),
                                 child: Text.rich(
                                   TextSpan(
-                                    text: fmtQty(item.displaySystem),
+                                    text: item.displaySystem ==
+                                            item.displaySystem.roundToDouble()
+                                        ? '${item.displaySystem.toInt()},0'
+                                        : item.displaySystem
+                                            .toStringAsFixed(2)
+                                            .replaceFirst(RegExp(r'0+$'), '')
+                                            .replaceAll('.', ','),
                                     style: ks(24, w: FontWeight.w800, c: coklat),
                                     children: [
                                       TextSpan(

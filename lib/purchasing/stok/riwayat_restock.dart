@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../../kasir/kasir_model.dart' show formatWaktu;
-import '../../kasir/kasir_theme.dart' show ks;
 import '../../kasir/kasir_widgets.dart' show showCustomDateRangeDialog;
 import '../../kitchen/kitchen_chrome.dart'
     show KP, KT, KitchenSearchField, KitchenTopBar, kCardDecoration;
@@ -48,6 +47,19 @@ class RiwayatRestockPage extends StatefulWidget {
 class _RiwayatRestockPageState extends State<RiwayatRestockPage> {
   String _query = '';
   RiwayatFilter _filter = const RiwayatFilter();
+
+  Future<void> _pickDateRange() async {
+    final now = DateTime.now();
+    final res = await showCustomDateRangeDialog(
+      context,
+      firstDate: DateTime(now.year - 2),
+      lastDate: DateTime(now.year + 1),
+      initial: _filter.range,
+    );
+    if (res != null && mounted) {
+      setState(() => _filter = _filter.copyWith(range: res));
+    }
+  }
 
   bool _cocok(RestockRequest r) {
     final efektif = PoService.instance.statusEfektif(r);
@@ -102,6 +114,30 @@ class _RiwayatRestockPageState extends State<RiwayatRestockPage> {
                         if (res != null) setState(() => _filter = res);
                       },
                     ),
+                    const SizedBox(width: 10),
+                    Material(
+                      color: _filter.range != null ? KP.cream : Colors.white,
+                      borderRadius: BorderRadius.circular(18),
+                      child: InkWell(
+                        onTap: _pickDateRange,
+                        borderRadius: BorderRadius.circular(18),
+                        child: Container(
+                          width: 52,
+                          height: 52,
+                          decoration: _filter.range != null
+                              ? BoxDecoration(
+                                  borderRadius: BorderRadius.circular(18),
+                                  border: Border.all(color: KP.orange),
+                                )
+                              : kCardDecoration(),
+                          child: Icon(
+                            Icons.calendar_month_rounded,
+                            color: _filter.range != null ? KP.orange : KP.brown,
+                            size: 24,
+                          ),
+                        ),
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -146,19 +182,56 @@ class _RiwayatRestockPageState extends State<RiwayatRestockPage> {
                     ),
                   ),
                 ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 4, 20, 10),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    'Riwayat Request',
+                    style: ks(17, w: FontWeight.w700, c: KP.ink),
+                  ),
+                ),
+              ),
               Expanded(
                 child: list.isEmpty
-                    ? Center(
-                        child: Text(
-                          'Request tidak ditemukan',
-                          style: ks(KT.secondary, c: KP.inkSoft),
+                    ? Padding(
+                        padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
+                        child: Align(
+                          alignment: Alignment.topCenter,
+                          child: AppEmptyState(
+                            icon: KitchenStore.instance.requests.isEmpty
+                                ? Icons.history_rounded
+                                : _filter.range != null && _query.trim().isEmpty
+                                    ? Icons.event_busy_outlined
+                                    : Icons.search_off_rounded,
+                            title: KitchenStore.instance.requests.isEmpty
+                                ? 'Belum ada request restock'
+                                : _filter.range != null && _query.trim().isEmpty
+                                    ? 'Tidak ada request di tanggal ini'
+                                    : 'Request tidak ditemukan',
+                            subtitle: KitchenStore.instance.requests.isEmpty
+                                ? 'Riwayat pengajuan restock akan muncul di sini.'
+                                : _filter.range != null && _query.trim().isEmpty
+                                    ? 'Coba pilih rentang tanggal lain.'
+                                    : 'Tidak ada request yang sesuai dengan pencarian atau filter.',
+                          ),
                         ),
                       )
-                    : ListView.separated(
-                        padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
-                        itemCount: list.length,
-                        separatorBuilder: (_, __) => const SizedBox(height: 10),
-                        itemBuilder: (context, i) => _RiwayatCard(req: list[i]),
+                    : appRefreshIndicator(
+                        onRefresh: () async {
+                          setState(() {});
+                          await Future<void>.delayed(
+                              const Duration(milliseconds: 350));
+                        },
+                        child: ListView.separated(
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+                          itemCount: list.length,
+                          separatorBuilder: (_, __) =>
+                              const SizedBox(height: 10),
+                          itemBuilder: (context, i) =>
+                              _RiwayatCard(req: list[i]),
+                        ),
                       ),
               ),
                     ],
@@ -284,7 +357,7 @@ class RiwayatFilter {
 
   bool get isDefault => range == null && statuses.isEmpty;
 
-  int get activeCount => (range != null ? 1 : 0) + statuses.length;
+  int get activeCount => statuses.length;
 
   RiwayatFilter copyWith({
     DateTimeRange? range,
@@ -329,17 +402,6 @@ class _FilterRiwayatSheet extends StatefulWidget {
 class _FilterRiwayatSheetState extends State<_FilterRiwayatSheet> {
   late RiwayatFilter _draft = widget.initial;
 
-  Future<void> _pickRange() async {
-    final now = DateTime.now();
-    final res = await showCustomDateRangeDialog(
-      context,
-      initial: _draft.range,
-      firstDate: DateTime(now.year - 2),
-      lastDate: DateTime(now.year + 1),
-    );
-    if (res != null) setState(() => _draft = _draft.copyWith(range: res));
-  }
-
   int _statusCount(AppStatus? target) {
     final all = KitchenStore.instance.requests;
     return all.where((r) {
@@ -372,64 +434,11 @@ class _FilterRiwayatSheetState extends State<_FilterRiwayatSheet> {
 
     return FilterSheetFrame(
       title: 'Filter riwayat request',
-      subtitle: 'Pilih rentang tanggal dan status request',
-      canReset: !_draft.isDefault,
-      onReset: () => setState(() => _draft = const RiwayatFilter()),
+      subtitle: 'Pilih status request restock',
+      canReset: _draft.statuses.isNotEmpty,
+      onReset: () => setState(() => _draft = RiwayatFilter(range: _draft.range)),
       onApply: () => Navigator.pop(context, _draft),
       children: [
-        const FilterSectionLabel('Rentang Tanggal'),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          child: InkWell(
-            onTap: _pickRange,
-            borderRadius: BorderRadius.circular(14),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(
-                  color: _draft.range != null ? KP.orange : KP.line,
-                ),
-              ),
-              child: Row(
-                children: [
-                  Icon(
-                    Icons.calendar_month_rounded,
-                    size: 20,
-                    color: _draft.range != null ? KP.orange : KP.brown,
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      _draft.range == null
-                          ? 'Pilih rentang tanggal'
-                          : '${formatTanggalPanjang(_draft.range!.start)} - ${formatTanggalPanjang(_draft.range!.end)}',
-                      style: ks(
-                        13.5,
-                        w: _draft.range != null
-                            ? FontWeight.w700
-                            : FontWeight.w500,
-                        c: _draft.range != null ? KP.ink : KP.inkSoft,
-                      ),
-                    ),
-                  ),
-                  if (_draft.range != null)
-                    GestureDetector(
-                      onTap: () => setState(
-                        () => _draft = _draft.copyWith(clearRange: true),
-                      ),
-                      child: const Icon(
-                        Icons.close_rounded,
-                        size: 18,
-                        color: KP.inkSoft,
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ),
-        ),
         const FilterSectionLabel('Status'),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20),

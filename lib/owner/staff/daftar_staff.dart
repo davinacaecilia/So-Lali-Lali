@@ -79,9 +79,7 @@ class _DaftarStaffPageState extends State<DaftarStaffPage> {
 
   void _pesan(String teks) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(teks)));
+    showErrorToast(ScaffoldMessenger.of(context), teks);
   }
 
   Future<void> _tambah() async {
@@ -299,6 +297,10 @@ class _DaftarStaffPageState extends State<DaftarStaffPage> {
       body = AdaptiveStickyListLayout(
         bottomPadding: 96 + clear,
         scrollToTopBottom: 86 + clear,
+        onRefresh: () async {
+          setState(() {});
+          await Future<void>.delayed(const Duration(milliseconds: 350));
+        },
         header: searchAndTabs,
         body: _buildBody(list, tablet: true),
       );
@@ -339,6 +341,29 @@ class _DaftarStaffPageState extends State<DaftarStaffPage> {
           child: Text(_staff.isEmpty ? 'Belum ada akun staff' : 'Staff tidak ditemukan',
               style: _t(14, FontWeight.w400, AppColors.mutedText)));
     }
+    void openDetail(StaffData s) {
+      showDialog<void>(
+        context: context,
+        builder: (dialogCtx) => Dialog(
+          backgroundColor: Colors.white,
+          surfaceTintColor: Colors.transparent,
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+          child: _StaffDetailPane(
+            staff: s,
+            roleLabel: kStaffRoles
+                .firstWhere((r) => r.key == s.role,
+                    orElse: () => kStaffRoles.first)
+                .label,
+            onToggleStatus: () {
+              Navigator.pop(dialogCtx);
+              _konfirmasi(s);
+            },
+          ),
+        ),
+      );
+    }
+
     if (tablet) {
       return AdaptiveCardGrid(
         children: [
@@ -346,26 +371,7 @@ class _DaftarStaffPageState extends State<DaftarStaffPage> {
             _StaffTile(
               staff: s,
               tablet: true,
-              onTap: () => showDialog<void>(
-                context: context,
-                builder: (_) => Dialog(
-                  backgroundColor: Colors.white,
-                  surfaceTintColor: Colors.transparent,
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(18)),
-                  child: _StaffDetailPane(
-                    staff: s,
-                    roleLabel: kStaffRoles
-                        .firstWhere((r) => r.key == s.role,
-                            orElse: () => kStaffRoles.first)
-                        .label,
-                    onToggleStatus: () {
-                      Navigator.pop(context);
-                      _konfirmasi(s);
-                    },
-                  ),
-                ),
-              ),
+              onTap: () => openDetail(s),
               onSwipe: () => _konfirmasi(s),
             ),
         ],
@@ -380,7 +386,9 @@ class _DaftarStaffPageState extends State<DaftarStaffPage> {
         staff: list[i],
         tablet: tablet,
         selected: tablet && selectedUid == list[i].uid,
-        onTap: tablet && onSelect != null ? () => onSelect(list[i]) : null,
+        onTap: tablet && onSelect != null
+            ? () => onSelect(list[i])
+            : () => openDetail(list[i]),
         onSwipe: () => _konfirmasi(list[i]),
       ),
     );

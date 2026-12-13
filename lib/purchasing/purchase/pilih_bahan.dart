@@ -3,8 +3,10 @@ import 'package:flutter/services.dart';
 
 import '../../kitchen/kitchen_chrome.dart'
     show KP, KitchenSearchField, kCardDecoration;
+import '../../kitchen/kitchen_inventory.dart' show ikonKategoriBahan;
 import '../../kitchen/kitchen_widgets.dart'
     show
+    BahanIcon,
     FilterButtonWithBadge,
     FilterChipX,
     FilterSectionLabel,
@@ -29,6 +31,7 @@ class BahanOption {
   final String id;
   final String name;
   final String category;
+  final String categoryKey;
   final String unit;
   final double stock;
   final StokLevel level;
@@ -38,6 +41,7 @@ class BahanOption {
     required this.id,
     required this.name,
     required this.category,
+    this.categoryKey = 'lainnya',
     required this.unit,
     required this.stock,
     required this.level,
@@ -54,6 +58,7 @@ BahanOption _keOpsi(Ingredient i) => BahanOption(
   id: i.id,
   name: i.name,
   category: i.category.label,
+  categoryKey: i.categoryKey,
   unit: i.unit.label,
   stock: i.totalStock / i.unit.factor,
   level: i.totalStock <= 0
@@ -331,21 +336,14 @@ class _PilihBahanSheetState extends State<_PilihBahanSheet> {
 
 class _BahanThumb extends StatelessWidget {
   final String? photoUrl;
-  const _BahanThumb({this.photoUrl});
+  final String categoryKey;
+  const _BahanThumb({this.photoUrl, this.categoryKey = 'lainnya'});
 
-  Widget _fallback() => Container(
-    width: 48,
-    height: 48,
-    decoration: BoxDecoration(
-      color: KP.cream,
-      borderRadius: BorderRadius.circular(12),
-    ),
-    child: const Icon(
-      Icons.inventory_2_outlined,
-      size: 22,
-      color: KP.brown,
-    ),
-  );
+  Widget _fallback() => BahanIcon(
+        ikonKategoriBahan(categoryKey),
+        size: 48,
+        bg: KP.cream,
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -407,7 +405,10 @@ class _BahanRow extends StatelessWidget {
             opacity: disabled ? 0.55 : 1,
             child: Row(
               children: [
-                _BahanThumb(photoUrl: bahan.photoUrl),
+                _BahanThumb(
+                  photoUrl: bahan.photoUrl,
+                  categoryKey: bahan.categoryKey,
+                ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
@@ -462,12 +463,6 @@ class _BahanRow extends StatelessWidget {
                   ],
                 ),
                 if (!disabled) ...[
-                  const SizedBox(width: 8),
-                  const Icon(
-                    Icons.add_circle_outline_rounded,
-                    size: 22,
-                    color: KP.orange,
-                  ),
                 ],
               ],
             ),

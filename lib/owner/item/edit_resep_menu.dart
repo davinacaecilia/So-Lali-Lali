@@ -1,8 +1,9 @@
 import '../../kitchen/kitchen_chrome.dart' show KP, KT, KitchenTopBar, KitchenSearchRow, kCardDecoration;
-import '../../kasir/kasir_theme.dart' show ks;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+
+import '../../widgets/app_toast.dart';
 import 'package:flutter/services.dart';
 
 import '../../constants/ingredient_options.dart' show cloudinaryResize;
@@ -114,9 +115,7 @@ class _EditResepMenuPageState extends State<EditResepMenuPage> {
 
   void _showError(String msg) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(msg)));
+    showErrorToast(ScaffoldMessenger.of(context), msg);
   }
 
   Future<void> _showPilihBahan() async {
@@ -473,7 +472,7 @@ class _EditResepMenuPageState extends State<EditResepMenuPage> {
                   onPressed: _busy ? null : _save,
                   style: ElevatedButton.styleFrom(
                     backgroundColor: _orange,
-                    disabledBackgroundColor: _orange.withOpacity(0.6),
+                    disabledBackgroundColor: _orange.withValues(alpha: 0.6),
                     foregroundColor: Colors.white,
                     elevation: 0,
                     shape: RoundedRectangleBorder(
@@ -491,7 +490,7 @@ class _EditResepMenuPageState extends State<EditResepMenuPage> {
                       Icon(Icons.check_circle_outline, size: 20),
                       SizedBox(width: 8),
                       Text('Simpan Perubahan',
-                          style: ks(16, w: FontWeight.w700)),
+                          style: ks(16, w: FontWeight.w700, c: Colors.white)),
                     ],
                   ),
                 ),

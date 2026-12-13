@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../auth/auth_widgets.dart';
+import '../constants/menu_options.dart' show menuIconForCategory;
 import '../kitchen/kitchen_chrome.dart' show KP, KT, kCardDecoration, kCardShadow;
 import 'kasir_model.dart';
 import 'kasir_theme.dart';
@@ -21,6 +22,7 @@ class KImage extends StatelessWidget {
   final double? height;
   final double radius;
   final BoxFit fit;
+  final IconData? fallbackIcon;
 
   const KImage(
     this.name, {
@@ -29,29 +31,37 @@ class KImage extends StatelessWidget {
     this.height,
     this.radius = 0,
     this.fit = BoxFit.cover,
+    this.fallbackIcon,
   });
 
   Widget _placeholder() => Container(
         width: width,
         height: height,
-        color: KColors.sand,
-        child: const Icon(Icons.image_outlined, color: KColors.muted),
+        color: fallbackIcon != null ? const Color(0xFFFFEAD8) : KColors.sand,
+        child: Icon(
+          fallbackIcon ?? Icons.image_outlined,
+          size: (height != null && height! >= 120) ? 44 : 28,
+          color: fallbackIcon != null ? KP.brown : KColors.muted,
+        ),
       );
 
   @override
   Widget build(BuildContext context) {
+    final trimmed = name.trim();
     return ClipRRect(
       borderRadius: BorderRadius.circular(radius),
-       child: name.startsWith('http')
+      child: trimmed.isEmpty
+          ? _placeholder()
+          : trimmed.startsWith('http')
           ? Image.network(
-              name, // URL foto dari Cloudinary
+              trimmed, // URL foto dari Cloudinary
               width: width,
               height: height,
               fit: fit,
               errorBuilder: (_, __, ___) => _placeholder(),
             )
           : Image.asset(
-              'assets/images/$name',
+              'assets/images/$trimmed',
               width: width,
               height: height,
               fit: fit,
@@ -969,6 +979,7 @@ class MenuRow extends StatelessWidget {
                     width: thumbSize,
                     height: thumbSize,
                     radius: 12,
+                    fallbackIcon: menuIconForCategory(menu.kategoriKey),
                   ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -1004,12 +1015,12 @@ class MenuRow extends StatelessWidget {
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
+                    StatusPill(tersedia: menu.tersedia),
+                    const SizedBox(height: 6),
                     Text(
                       rupiah(menu.harga),
                       style: ks(KT.body, w: FontWeight.w800, c: textColor),
                     ),
-                    const SizedBox(height: 6),
-                    StatusPill(tersedia: menu.tersedia),
                   ],
                 ),
               ],

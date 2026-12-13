@@ -165,6 +165,10 @@ class _StokPageState extends State<StokPage> {
               AdaptiveStickyListLayout(
                 bottomPadding: 96 + clear,
                 scrollToTopBottom: 84 + clear,
+                onRefresh: () async {
+                  inv.muatUlang();
+                  await Future<void>.delayed(const Duration(milliseconds: 350));
+                },
                 header: searchAndBanner,
                 body: inv.error != null && inv.bahan.isEmpty
                     ? Center(
@@ -178,12 +182,14 @@ class _StokPageState extends State<StokPage> {
                             child: Center(child: CircularProgressIndicator()),
                           )
                         : list.isEmpty
-                            ? Padding(
-                                padding: const EdgeInsets.only(top: 40),
-                                child: Center(
-                                  child: Text('Bahan tidak ditemukan',
-                                      style: ks(KT.secondary, c: KP.inkSoft)),
-                                ),
+                            ? AppEmptyState(
+                                icon: Icons.inventory_2_outlined,
+                                title: inv.bahan.isEmpty
+                                    ? 'Bahan belum tersedia'
+                                    : 'Bahan tidak ditemukan',
+                                subtitle: inv.bahan.isEmpty
+                                    ? 'Daftar stok bahan akan tampil di sini.'
+                                    : 'Coba ubah kata kunci atau filter stok bahan.',
                               )
                             : AdaptiveCardGrid(
                                 children: [
@@ -239,18 +245,38 @@ class _StokPageState extends State<StokPage> {
       return const Center(child: CircularProgressIndicator());
     }
     if (list.isEmpty) {
-      return Center(
-          child: Text('Bahan tidak ditemukan', style: ks(KT.secondary, c: KP.inkSoft)));
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: AppEmptyState(
+            icon: Icons.inventory_2_outlined,
+            title: inv.bahan.isEmpty
+                ? 'Bahan belum tersedia'
+                : 'Bahan tidak ditemukan',
+            subtitle: inv.bahan.isEmpty
+                ? 'Daftar stok bahan akan tampil di sini.'
+                : 'Coba ubah kata kunci atau filter stok bahan.',
+          ),
+        ),
+      );
     }
-    return ListView.builder(
-      padding: EdgeInsets.only(
-          top: 4, bottom: KitchenBottomNav.clearance(context) + 84),
-      itemCount: list.length,
-      itemBuilder: (context, i) => _BahanRow(
-        bahan: list[i],
-        tablet: tablet,
-        selected: tablet && selectedId == list[i].id,
-        onTap: tablet && onSelect != null ? () => onSelect(list[i]) : null,
+    return appRefreshIndicator(
+      onRefresh: () async {
+        inv.muatUlang();
+        await Future<void>.delayed(const Duration(milliseconds: 350));
+      },
+      child: ListView.builder(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: EdgeInsets.only(
+            top: 4, bottom: KitchenBottomNav.clearance(context) + 84),
+        itemCount: list.length,
+        itemBuilder: (context, i) => _BahanRow(
+          bahan: list[i],
+          tablet: tablet,
+          selected: tablet && selectedId == list[i].id,
+          onTap: tablet && onSelect != null ? () => onSelect(list[i]) : null,
+        ),
       ),
     );
   }

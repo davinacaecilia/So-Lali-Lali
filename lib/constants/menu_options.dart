@@ -1,3 +1,5 @@
+import 'package:flutter/material.dart';
+
 // =====================================================
 // KATEGORI MENU
 // =====================================================
@@ -28,4 +30,25 @@ MenuCategoryOption menuCategoryByLabel(String label) {
         (c) => c.label.toLowerCase() == l,
     orElse: () => kMenuCategories.last,
   );
+}
+
+IconData menuIconForCategory(String categoryKey) {
+  switch (categoryKey) {
+    case 'makanan_utama':
+      return Icons.lunch_dining_outlined;
+    case 'camilan_penutup':
+      return Icons.icecream_outlined;
+    case 'roti_kue':
+      return Icons.bakery_dining_outlined;
+    case 'minuman_kopi':
+      return Icons.coffee_outlined;
+    case 'minuman_non_kopi':
+      return Icons.emoji_food_beverage_outlined;
+    case 'paket_combo':
+      return Icons.takeout_dining_outlined;
+    case 'tambahan_topping':
+      return Icons.add_circle_outline;
+    default:
+      return Icons.restaurant_menu;
+  }
 }

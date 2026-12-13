@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../../kasir/kasir_theme.dart' show ks;
 import '../../kitchen/kitchen_chrome.dart' show KP, KitchenTopBar;
 import '../../kitchen/kitchen_inventory.dart' show KitchenInventory;
 import '../../models/purchase_order.dart' show PoLine, PurchaseOrder;
@@ -147,7 +146,10 @@ class _DetailNotaPageState extends State<DetailNotaPage> {
                                   20,
                                   16,
                                   20,
-                                  MediaQuery.paddingOf(context).bottom + 24,
+                                  po != null
+                                      ? 20
+                                      : MediaQuery.paddingOf(context).bottom +
+                                          24,
                                 ),
                                 sliver: SliverList(
                                   delegate: SliverChildListDelegate(
@@ -169,6 +171,41 @@ class _DetailNotaPageState extends State<DetailNotaPage> {
                           ),
                         ),
                       ),
+                      if (po != null)
+                        Container(
+                          padding: EdgeInsets.fromLTRB(
+                            20,
+                            12,
+                            20,
+                            MediaQuery.paddingOf(context).bottom + 14,
+                          ),
+                          decoration: BoxDecoration(
+                            color: KP.bg,
+                            border: Border(top: BorderSide(color: theme.border)),
+                          ),
+                          child: ElevatedButton.icon(
+                            onPressed: () => _openPo(po),
+                            style: ElevatedButton.styleFrom(
+                              minimumSize: const Size.fromHeight(48),
+                              backgroundColor: KP.orange,
+                              foregroundColor: Colors.white,
+                              elevation: 0,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(
+                                  PurchaseTokens.buttonRadius,
+                                ),
+                              ),
+                            ),
+                            icon: const Icon(
+                              Icons.receipt_long_outlined,
+                              size: 18,
+                            ),
+                            label: Text(
+                              'Lihat Detail PO',
+                              style: ks(14, w: FontWeight.w700, c: Colors.white),
+                            ),
+                          ),
+                        ),
                     ],
                   );
                 },
@@ -290,101 +327,118 @@ class _DetailNotaPageState extends State<DetailNotaPage> {
       }
 
       if (rIdx > 0) {
-        widgets.add(const SizedBox(height: 24));
+        widgets.add(const SizedBox(height: 18));
       }
 
-      widgets.add(
-        ReceiptHeaderCard(
-          receipt: r,
-          po: po,
-          allMatched: allMatched,
-          onOpenPo: po != null ? () => _openPo(po) : null,
-          onOpenPhoto: r.photoUrl.isNotEmpty
-              ? () => _openPhoto(r, offline: isOffline)
-              : null,
-        ),
-      );
-
-      if (r.photoUrl.isNotEmpty) {
-        widgets.add(const SizedBox(height: 10));
-        widgets.add(
-          OutlinedButton.icon(
-            onPressed: () => _openPhoto(r, offline: isOffline),
-            style: OutlinedButton.styleFrom(
-              minimumSize: const Size.fromHeight(48),
-              backgroundColor: theme.surface,
-              side: BorderSide(color: theme.border),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(PurchaseTokens.buttonRadius),
-              ),
-            ),
-            icon: Icon(
-              Icons.photo_camera_outlined,
-              size: 18,
-              color: theme.navy,
-            ),
-            label: Text(
-              'Lihat foto nota',
-              style: ks(13.5, w: FontWeight.w700, c: theme.navy),
-            ),
-          ),
-        );
-      }
-
-      widgets.add(const SizedBox(height: 20));
-      widgets.add(
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                'Barang diterima',
-                style: ks(16, w: FontWeight.w700, c: theme.ink),
-              ),
-            ),
-            Text(
-              '${r.items.length} item',
-              style: ks(13, w: FontWeight.w600, c: theme.inkSoft),
-            ),
-          ],
-        ),
-      );
-      widgets.add(const SizedBox(height: 10));
       widgets.add(
         Container(
+          padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
             color: theme.surface,
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(18),
             border: Border.all(color: theme.border),
           ),
-          clipBehavior: Clip.antiAlias,
-          child: Column(children: itemWidgets),
-        ),
-      );
-
-      if (notaTotal > 0) {
-        widgets.add(const SizedBox(height: 12));
-        widgets.add(TotalBar(total: notaTotal));
-      }
-    }
-
-    if (po != null) {
-      widgets.add(const SizedBox(height: 18));
-      widgets.add(
-        ElevatedButton.icon(
-          onPressed: () => _openPo(po),
-          style: ElevatedButton.styleFrom(
-            minimumSize: const Size.fromHeight(48),
-            backgroundColor: KP.orange,
-            foregroundColor: Colors.white,
-            elevation: 0,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(PurchaseTokens.buttonRadius),
-            ),
-          ),
-          icon: const Icon(Icons.receipt_long_outlined, size: 18),
-          label: Text(
-            'Buka PO',
-            style: ks(14, w: FontWeight.w700, c: Colors.white),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Row(
+                  children: [
+                    Text(
+                      'Penerimaan ${rIdx + 1}',
+                      style: ks(15, w: FontWeight.w700, c: theme.ink),
+                    ),
+                    const Spacer(),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: allMatched
+                            ? const Color(0xFFE6F4EA)
+                            : theme.diffBg,
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Text(
+                        allMatched ? 'Selesai' : 'Sebagian',
+                        style: ks(
+                          12,
+                          w: FontWeight.w700,
+                          c: allMatched
+                              ? const Color(0xFF1E8E4E)
+                              : theme.diff,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              ReceiptHeaderCard(
+                receipt: r,
+                po: po,
+                allMatched: allMatched,
+                onOpenPo: po != null ? () => _openPo(po) : null,
+                onOpenPhoto: r.photoUrl.isNotEmpty
+                    ? () => _openPhoto(r, offline: isOffline)
+                    : null,
+              ),
+              if (r.photoUrl.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                OutlinedButton.icon(
+                  onPressed: () => _openPhoto(r, offline: isOffline),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(48),
+                    backgroundColor: theme.surface,
+                    side: BorderSide(color: theme.border),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(
+                        PurchaseTokens.buttonRadius,
+                      ),
+                    ),
+                  ),
+                  icon: Icon(
+                    Icons.photo_camera_outlined,
+                    size: 18,
+                    color: theme.navy,
+                  ),
+                  label: Text(
+                    'Lihat foto nota',
+                    style: ks(13.5, w: FontWeight.w700, c: theme.navy),
+                  ),
+                ),
+              ],
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Barang diterima',
+                      style: ks(15, w: FontWeight.w700, c: theme.ink),
+                    ),
+                  ),
+                  Text(
+                    '${r.items.length} item',
+                    style: ks(13, w: FontWeight.w600, c: theme.inkSoft),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Container(
+                decoration: BoxDecoration(
+                  color: KP.bg,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: theme.border),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: Column(children: itemWidgets),
+              ),
+              if (notaTotal > 0) ...[
+                const SizedBox(height: 12),
+                TotalBar(total: notaTotal),
+              ],
+            ],
           ),
         ),
       );

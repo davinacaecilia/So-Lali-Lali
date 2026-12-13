@@ -1,5 +1,4 @@
 import '../../kitchen/kitchen_chrome.dart' show KP, KT, KitchenTopBar, KitchenFilterButton, kCardDecoration;
-import '../../kasir/kasir_theme.dart' show ks;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -10,12 +9,13 @@ import '../../purchasing/purchase/purchase_widgets.dart' show SheetDropdownField
 import '../../services/ingredient_service.dart';
 import '../../services/supplier_service.dart';
 import '../../widgets/adaptive_layout.dart';
+import '../../widgets/app_toast.dart';
 import '../partials/colors.dart';
 import '../partials/owner_stepper.dart';
 import 'detail_supplier.dart';
 import 'popup_pilihbahan.dart';
 
-/// Toast sukses (kotak cokelat gelap, ikon centang hijau, aksi "Lihat").
+/// Toast sukses (kotak cokelat gelap, ikon centang hijau).
 /// Bisa dipakai ulang di halaman lain.
 void tampilToastSukses(
     ScaffoldMessengerState messenger,
@@ -23,60 +23,7 @@ void tampilToastSukses(
       VoidCallback? onLihat,
       String labelAksi = 'Lihat',
     }) {
-  messenger
-    ..hideCurrentSnackBar()
-    ..showSnackBar(
-      SnackBar(
-        // fixed = menempel tepat di atas bottom nav (seperti snackbar lama),
-        // FAB otomatis ikut naik. floating akan muncul di atas FAB.
-        behavior: SnackBarBehavior.fixed,
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        clipBehavior: Clip.none,
-        padding: const EdgeInsets.symmetric(horizontal: 25),
-        duration: const Duration(seconds: 4),
-        content: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
-          decoration: BoxDecoration(
-            color: const Color(0xFF3B2A1A),
-            borderRadius: BorderRadius.circular(12),
-            boxShadow: const [
-              BoxShadow(
-                color: Color(0x33000000),
-                blurRadius: 12,
-                offset: Offset(0, 4),
-              ),
-            ],
-          ),
-          child: Row(
-            children: [
-              const Icon(Icons.check, size: 20, color: Color(0xFF5FD38D)),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  pesan,
-                  style: ks(14.5, c: Colors.white),
-                ),
-              ),
-              if (onLihat != null) ...[
-                const SizedBox(width: 12),
-                GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () {
-                    messenger.hideCurrentSnackBar();
-                    onLihat();
-                  },
-                  child: Text(
-                    labelAksi,
-                    style: ks(14.5, w: FontWeight.w700, c: Color(0xFFF2C94C)),
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
-      ),
-    );
+  showSuccessToast(messenger, pesan);
 }
 
 /// Bahan yang dipilih di langkah 2 (belum disimpan).
@@ -140,9 +87,7 @@ class _TambahSupplier2PageState extends State<TambahSupplier2Page> {
 
   void _pesan(String teks) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(teks)));
+    showErrorToast(ScaffoldMessenger.of(context), teks);
   }
 
   /// Simpan supplier + bahannya ke Firestore, lalu kembali ke daftar.
@@ -510,7 +455,13 @@ class _TambahSupplier2PageState extends State<TambahSupplier2Page> {
                       ),
                     )
                         : Text('Tambah Supplier',
-                        style: ks(16, w: FontWeight.w700)),
+                        style: ks(
+                          16,
+                          w: FontWeight.w700,
+                          c: (_valid && !_saving)
+                              ? Colors.white
+                              : AppColors.buttonText,
+                        )),
                   ),
                 ),
               ),

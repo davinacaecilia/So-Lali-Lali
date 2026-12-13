@@ -263,6 +263,10 @@ class _DaftarBahanState extends State<DaftarBahan>
       return AdaptiveStickyListLayout(
         bottomPadding: 100 + clear,
         scrollToTopBottom: 86 + clear,
+        onRefresh: () async {
+          setState(() {});
+          await Future<void>.delayed(const Duration(milliseconds: 350));
+        },
         header: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -498,7 +502,7 @@ class _DaftarBahanState extends State<DaftarBahan>
               icon: const Icon(Icons.add, size: 20),
               label: Text(
                 buttonLabel,
-                style: ks(14, w: FontWeight.w500),
+                style: ks(14, w: FontWeight.w600, c: Colors.white),
               ),
             ),
           ),

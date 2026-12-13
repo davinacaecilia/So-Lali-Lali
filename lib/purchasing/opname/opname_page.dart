@@ -117,25 +117,12 @@ class _OpnamePageState extends State<OpnamePage> {
             ),
           ]);
 
-          final emptyCard = Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(vertical: 32, horizontal: 16),
-            decoration: cardDeco(),
-            child: Column(
-              children: [
-                const Icon(
-                  Icons.assignment_outlined,
-                  size: 36,
-                  color: AppColors.subText,
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'Belum ada sesi opname di ${_namaBulan[_bulan - 1]} $_tahun',
-                  textAlign: TextAlign.center,
-                  style: ts(12, FontWeight.w500, AppColors.subText),
-                ),
-              ],
-            ),
+          final emptyCard = AppEmptyState(
+            icon: Icons.fact_check_outlined,
+            title: 'Belum ada sesi opname',
+            subtitle:
+                'Belum ada sesi opname di ${_namaBulan[_bulan - 1]} $_tahun.',
+            showSubtitle: true,
           );
 
           if (layout.isTablet) {
@@ -144,9 +131,15 @@ class _OpnamePageState extends State<OpnamePage> {
               padding: EdgeInsets.fromLTRB(
                   padH, 20, padH, 24 + AppBottomNav.clearance(context)),
               child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   filterRow,
                   const SizedBox(height: 16),
+                  Text(
+                    'Riwayat Opname',
+                    style: ks(17, w: FontWeight.w700, c: KP.ink),
+                  ),
+                  const SizedBox(height: 10),
                   if (filtered.isEmpty)
                     emptyCard
                   else
@@ -179,9 +172,15 @@ class _OpnamePageState extends State<OpnamePage> {
             padding: EdgeInsets.fromLTRB(
                 25, 22, 25, 24 + AppBottomNav.clearance(context)),
             child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 filterRow,
                 const SizedBox(height: 14),
+                Text(
+                  'Riwayat Opname',
+                  style: ks(17, w: FontWeight.w700, c: KP.ink),
+                ),
+                const SizedBox(height: 10),
                 if (filtered.isEmpty)
                   emptyCard
                 else
