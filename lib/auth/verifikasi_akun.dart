@@ -103,43 +103,49 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
     return SizedBox(
       width: 49,
       height: 53,
-      child: TextField(
-        controller: _otpControllers[index],
-        focusNode: _otpFocusNodes[index],
-        textAlign: TextAlign.center,
-        keyboardType: TextInputType.number,
-        maxLength: 1,
-        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-        style: GoogleFonts.plusJakartaSans(
-          color: authBrown,
-          fontSize: 19,
-          fontWeight: FontWeight.w700,
+      // Warna kotak mengikuti isi: kosong = terang, sudah diketik = krem tua.
+      child: ValueListenableBuilder<TextEditingValue>(
+        valueListenable: _otpControllers[index],
+        builder: (context, value, _) => TextField(
+          controller: _otpControllers[index],
+          focusNode: _otpFocusNodes[index],
+          textAlign: TextAlign.center,
+          keyboardType: TextInputType.number,
+          maxLength: 1,
+          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+          style: GoogleFonts.plusJakartaSans(
+            color: authBrown,
+            fontSize: 19,
+            fontWeight: FontWeight.w700,
+          ),
+          decoration: InputDecoration(
+            counterText: '',
+            filled: true,
+            fillColor: value.text.isNotEmpty
+                ? const Color(0xFFFFE8BF)
+                : Colors.white,
+            contentPadding: EdgeInsets.zero,
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(8),
+              borderSide: BorderSide(color: authBrown.withValues(alpha: 0.6)),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(8),
+              borderSide: BorderSide(color: authBrown.withValues(alpha: 0.6)),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(8),
+              borderSide: const BorderSide(color: authOrange, width: 1.5),
+            ),
+          ),
+          onChanged: (value) {
+            if (value.isNotEmpty && index < 3) {
+              _otpFocusNodes[index + 1].requestFocus();
+            } else if (value.isEmpty && index > 0) {
+              _otpFocusNodes[index - 1].requestFocus();
+            }
+          },
         ),
-        decoration: InputDecoration(
-          counterText: '',
-          filled: true,
-          fillColor: index < 2 ? const Color(0xFFFFE8BF) : Colors.white,
-          contentPadding: EdgeInsets.zero,
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(8),
-            borderSide: BorderSide(color: authBrown.withValues(alpha: 0.6)),
-          ),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(8),
-            borderSide: BorderSide(color: authBrown.withValues(alpha: 0.6)),
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(8),
-            borderSide: const BorderSide(color: authOrange, width: 1.5),
-          ),
-        ),
-        onChanged: (value) {
-          if (value.isNotEmpty && index < 3) {
-            _otpFocusNodes[index + 1].requestFocus();
-          } else if (value.isEmpty && index > 0) {
-            _otpFocusNodes[index - 1].requestFocus();
-          }
-        },
       ),
     );
   }

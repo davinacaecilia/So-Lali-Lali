@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'firebase_options.dart';
+import 'app_navigator.dart';
 
 import 'owner/dashboard.dart';
 import 'kitchen/kitchen_screen.dart';
@@ -27,6 +28,8 @@ class MyApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
+      navigatorKey: appNavigatorKey,
+      scaffoldMessengerKey: appMessengerKey,
       title: 'SO LALI-LALI',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
