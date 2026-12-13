@@ -1,7 +1,11 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart' show SnackBar, Text;
+import '../app_navigator.dart';
 import 'company_service.dart';
 
 /// Error yang pesannya sudah siap ditampilkan ke user.
@@ -88,6 +92,7 @@ class AuthService {
           'createdAt': FieldValue.serverTimestamp(),
         });
         CompanyService.instance.set(user.uid);
+        _startAccountWatch(user.uid);
         return 'owner';
       }
 
@@ -102,6 +107,7 @@ class AuthService {
         throw AuthException('Akun Anda nonaktif. Hubungi Owner.');
       }
       CompanyService.instance.setFromUserDoc(user.uid, data);
+      _startAccountWatch(user.uid);
       return 'owner';
     } on GoogleSignInException catch (e) {
       if (e.code == GoogleSignInExceptionCode.canceled) return null;
@@ -110,6 +116,28 @@ class AuthService {
       throw AuthException(_firebaseMessage(e));
     } on FirebaseException catch (e) {
       throw AuthException('Gagal mengakses database: ${e.message ?? e.code}');
+    }
+  }
+
+  /// Nama perusahaan milik akun Owner yang sedang login ('' bila belum diisi).
+  Future<String> currentBusinessName() async {
+    final u = _auth.currentUser;
+    if (u == null) return '';
+    final doc = await _db.collection('users').doc(u.uid).get();
+    return ((doc.data()?['businessName'] as String?) ?? '').trim();
+  }
+
+  /// Simpan / ubah nama perusahaan (hanya Owner, untuk dirinya sendiri).
+  Future<void> setBusinessName(String name) async {
+    final u = _auth.currentUser;
+    if (u == null) throw AuthException('Sesi berakhir. Silakan login ulang.');
+    final v = name.trim();
+    if (v.isEmpty) throw AuthException('Nama perusahaan wajib diisi.');
+    if (v.length > 100) throw AuthException('Nama perusahaan maksimal 100 karakter.');
+    try {
+      await _db.collection('users').doc(u.uid).update({'businessName': v});
+    } on FirebaseException catch (e) {
+      throw AuthException('Gagal menyimpan nama perusahaan: ${e.message ?? e.code}');
     }
   }
 
@@ -172,6 +200,7 @@ class AuthService {
       throw AuthException('Akun Anda nonaktif. Hubungi Owner.');
     }
     CompanyService.instance.setFromUserDoc(uid, data);
+    _startAccountWatch(uid);
     return data['role'] as String;
   }
 
@@ -221,7 +250,47 @@ class AuthService {
     }
   }
 
+  // ---------- Pantau status akun ----------
+
+  StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _accountSub;
+  bool _forcingLogout = false;
+
+  /// Pantau dokumen `users/{uid}`. Kalau akun dinonaktifkan Owner (atau dihapus)
+  /// saat sedang dipakai, otomatis keluar dan kembali ke halaman login.
+  void _startAccountWatch(String uid) {
+    _accountSub?.cancel();
+    _accountSub = _db.collection('users').doc(uid).snapshots().listen(
+          (snap) {
+        if (_forcingLogout) return;
+        final data = snap.data();
+        // Abaikan snapshot kosong dari cache saat belum ada data sama sekali.
+        if (!snap.exists && snap.metadata.isFromCache) return;
+        if (!snap.exists || data == null || data['isActive'] != true) {
+          _forceLogout('Akun Anda telah dinonaktifkan. Hubungi Owner.');
+        }
+      },
+      onError: (e) => debugPrint('Pantau akun error: $e'),
+    );
+  }
+
+  Future<void> _forceLogout(String message) async {
+    if (_forcingLogout) return;
+    _forcingLogout = true;
+    try {
+      await logout();
+      appNavigatorKey.currentState
+          ?.pushNamedAndRemoveUntil('/login', (_) => false);
+      appMessengerKey.currentState
+        ?..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(message)));
+    } finally {
+      _forcingLogout = false;
+    }
+  }
+
   Future<void> logout() async {
+    _accountSub?.cancel();
+    _accountSub = null;
     CompanyService.instance.clear();
     await _auth.signOut();
     if (_googleReady) await GoogleSignIn.instance.signOut();

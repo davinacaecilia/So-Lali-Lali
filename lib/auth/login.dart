@@ -158,6 +158,9 @@ class _LoginScreenState extends State<LoginScreen>
     try {
       final role = await AuthService.instance.signInWithGoogle();
       if (role == null || !mounted) return; // dibatalkan user
+      // Akun Google tidak mengisi nama perusahaan saat daftar: tanyakan di sini.
+      if (role == 'owner') await promptBusinessNameIfMissing(context);
+      if (!mounted) return;
       Navigator.pushNamedAndRemoveUntil(
         context,
         AuthService.routeForRole(role),

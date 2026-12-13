@@ -279,20 +279,20 @@ class AuthPrimaryButton extends StatelessWidget {
         ),
         child: loading
             ? const SizedBox(
-                width: 20,
-                height: 20,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2.4,
-                  color: Colors.white,
-                ),
-              )
+          width: 20,
+          height: 20,
+          child: CircularProgressIndicator(
+            strokeWidth: 2.4,
+            color: Colors.white,
+          ),
+        )
             : Text(
-                text,
-                style: GoogleFonts.plusJakartaSans(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
+          text,
+          style: GoogleFonts.plusJakartaSans(
+            fontSize: 16,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
       ),
     );
   }
@@ -381,48 +381,177 @@ void showAuthMessage(BuildContext context, String message) {
   showErrorToast(ScaffoldMessenger.of(context), message);
 }
 
-const _kDefaultBusinessName = 'Bubblingo Cafe and Restaurant';
-
-Future<({String name, String company})> _loadAccountProfile(
-  User? user,
-  String fallbackName,
-) async {
+/// Muat nama akun & nama perusahaan dari Firestore (tidak ada nilai bawaan).
+/// - Owner: dari dokumen dirinya sendiri.
+/// - Staff: dari dokumen Owner pemilik perusahaan (selalu terbaru); kalau tidak
+///   terbaca, pakai salinan di dokumennya sendiri.
+Future<({String name, String company, String role})> _loadAccountProfile(
+    User? user,
+    String fallbackName,
+    ) async {
   var name = (user?.displayName ?? '').trim();
   var company = '';
+  var role = '';
   try {
     await CompanyService.instance.ensureLoaded();
     final db = FirebaseFirestore.instance;
     if (user != null) {
-      final userDoc = await db.collection('users').doc(user.uid).get();
-      final data = userDoc.data();
+      final data = (await db.collection('users').doc(user.uid).get()).data();
       if (data != null) {
         final docName = (data['name'] as String? ?? '').trim();
         if (docName.isNotEmpty) name = docName;
+        role = (data['role'] as String? ?? '').trim();
         company = (data['businessName'] as String? ?? '').trim();
       }
-    }
-    if (company.isEmpty && CompanyService.instance.ready) {
-      final ownerDoc =
-          await db.collection('users').doc(CompanyService.instance.id).get();
-      final ownerData = ownerDoc.data();
-      if (ownerData != null) {
-        company = (ownerData['businessName'] as String? ?? '').trim();
+      if (role != 'owner' && CompanyService.instance.ready) {
+        try {
+          final o = (await db
+              .collection('users')
+              .doc(CompanyService.instance.id)
+              .get())
+              .data();
+          final c = (o?['businessName'] as String? ?? '').trim();
+          if (c.isNotEmpty) company = c;
+        } catch (_) {/* pakai salinan di dokumen sendiri */}
       }
     }
   } catch (_) {}
-  final isTestCompany = company.toLowerCase() == 'tes';
   return (
-    name: name.isNotEmpty ? name : fallbackName,
-    company:
-        company.isNotEmpty && !isTestCompany ? company : _kDefaultBusinessName,
+  name: name.isNotEmpty ? name : fallbackName,
+  company: company,
+  role: role,
   );
+}
+
+/// Dialog isi / ubah nama perusahaan. Mengembalikan true bila tersimpan.
+Future<bool> showBusinessNameDialog(
+    BuildContext context, {
+      String initial = '',
+      bool allowSkip = true,
+    }) async {
+  final ok = await showDialog<bool>(
+    context: context,
+    barrierDismissible: allowSkip,
+    builder: (_) => _BusinessNameDialog(initial: initial, allowSkip: allowSkip),
+  );
+  // Beri waktu animasi tutup dialog selesai sebelum pemanggil berpindah halaman
+  // (menghindari error framework saat route dibuang di tengah animasi).
+  await Future.delayed(const Duration(milliseconds: 350));
+  return ok ?? false;
+}
+
+class _BusinessNameDialog extends StatefulWidget {
+  final String initial;
+  final bool allowSkip;
+  const _BusinessNameDialog({required this.initial, required this.allowSkip});
+
+  @override
+  State<_BusinessNameDialog> createState() => _BusinessNameDialogState();
+}
+
+class _BusinessNameDialogState extends State<_BusinessNameDialog> {
+  late final TextEditingController _ctrl =
+  TextEditingController(text: widget.initial);
+  String? _error;
+  bool _saving = false;
+
+  // Controller dibuang oleh dialog itu sendiri, bukan oleh pemanggil.
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      await AuthService.instance.setBusinessName(_ctrl.text);
+      if (mounted) Navigator.pop(context, true);
+    } on AuthException catch (e) {
+      if (mounted) {
+        setState(() {
+          _saving = false;
+          _error = e.message;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      backgroundColor: Colors.white,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      title: Text(
+        'Nama Perusahaan',
+        style: GoogleFonts.plusJakartaSans(
+            fontSize: 17, fontWeight: FontWeight.w800, color: authNavy),
+      ),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Nama ini tampil di profil Anda dan seluruh staff.',
+            style: GoogleFonts.plusJakartaSans(
+                fontSize: 13, color: const Color(0xFF7B6F63)),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _ctrl,
+            maxLength: 100,
+            textCapitalization: TextCapitalization.words,
+            decoration: InputDecoration(
+              hintText: 'Contoh: Kedai Kopi Senja',
+              errorText: _error,
+              border:
+              OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+            ),
+          ),
+        ],
+      ),
+      actions: [
+        if (widget.allowSkip)
+          TextButton(
+            onPressed: _saving ? null : () => Navigator.pop(context, false),
+            child: Text('Nanti saja',
+                style: GoogleFonts.plusJakartaSans(
+                    color: const Color(0xFF7B6F63))),
+          ),
+        ElevatedButton(
+          onPressed: _saving ? null : _save,
+          style: ElevatedButton.styleFrom(
+            backgroundColor: authOrange,
+            foregroundColor: Colors.white,
+            elevation: 0,
+          ),
+          child: Text('Simpan',
+              style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w700)),
+        ),
+      ],
+    );
+  }
+}
+
+/// Dipanggil setelah login Google (Owner): kalau nama perusahaan belum ada,
+/// minta diisi (boleh dilewati dan diisi nanti lewat menu profil).
+Future<void> promptBusinessNameIfMissing(BuildContext context) async {
+  try {
+    final current = await AuthService.instance.currentBusinessName();
+    if (current.isNotEmpty || !context.mounted) return;
+    await showBusinessNameDialog(context);
+  } catch (_) {/* tidak menghalangi login */}
 }
 
 /// Bottom sheet profil + tombol Logout untuk semua role (Owner, Purchasing, Kitchen, Kasir).
 void showProfileLogoutSheet(
-  BuildContext context, {
-  required String roleLabel,
-}) {
+    BuildContext context, {
+      required String roleLabel,
+    }) {
   final user = FirebaseAuth.instance.currentUser;
   final initialName = (user?.displayName ?? '').trim().isNotEmpty
       ? user!.displayName!.trim()
@@ -459,12 +588,14 @@ void showProfileLogoutSheet(
             ),
           ),
           const SizedBox(height: 18),
-          FutureBuilder<({String name, String company})>(
+          FutureBuilder<({String name, String company, String role})>(
             future: profileFuture,
-            initialData: (name: initialName, company: _kDefaultBusinessName),
+            initialData: (name: initialName, company: '', role: ''),
             builder: (_, snap) {
               final data = snap.data ??
-                  (name: initialName, company: _kDefaultBusinessName);
+                  (name: initialName, company: '', role: '');
+              final isOwnerAcc = data.role == 'owner';
+              final loading = snap.connectionState != ConnectionState.done;
               return Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
@@ -498,15 +629,44 @@ void showProfileLogoutSheet(
                           ),
                         ),
                         const SizedBox(height: 3),
-                        Text(
-                          data.company,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.plusJakartaSans(
-                            fontSize: 13,
-                            color: const Color(0xFF7B6F63),
-                          ),
-                        ),
+                        if (data.company.isNotEmpty)
+                          Text(
+                            data.company,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 13,
+                              color: const Color(0xFF7B6F63),
+                            ),
+                          )
+                        else if (!loading && isOwnerAcc)
+                        // Owner (mis. login Google) yang belum punya nama perusahaan
+                          InkWell(
+                            onTap: () async {
+                              Navigator.pop(sheetCtx);
+                              final saved = await showBusinessNameDialog(context);
+                              if (saved && context.mounted) {
+                                showAuthMessage(context,
+                                    'Nama perusahaan disimpan. Buka profil lagi untuk melihatnya.');
+                              }
+                            },
+                            child: Text(
+                              '+ Tambah nama perusahaan',
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: authOrange,
+                              ),
+                            ),
+                          )
+                        else if (!loading)
+                            Text(
+                              roleLabel,
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 13,
+                                color: const Color(0xFF7B6F63),
+                              ),
+                            ),
                       ],
                     ),
                   ),
@@ -565,98 +725,98 @@ void showProfileLogoutSheet(
                     child: ConstrainedBox(
                       constraints: BoxConstraints(
                         maxWidth:
-                            MediaQuery.sizeOf(dialogCtx).shortestSide >= 600
-                                ? 380
-                                : double.infinity,
+                        MediaQuery.sizeOf(dialogCtx).shortestSide >= 600
+                            ? 380
+                            : double.infinity,
                       ),
                       child: Padding(
                         padding: const EdgeInsets.all(20),
                         child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Container(
-                            width: 56,
-                            height: 56,
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFFFEBEE),
-                              borderRadius: BorderRadius.circular(12),
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              width: 56,
+                              height: 56,
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFFFEBEE),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: const Icon(
+                                Icons.logout_rounded,
+                                color: Color(0xFFC62828),
+                                size: 28,
+                              ),
                             ),
-                            child: const Icon(
-                              Icons.logout_rounded,
-                              color: Color(0xFFC62828),
-                              size: 28,
+                            const SizedBox(height: 14),
+                            Text(
+                              'Keluar dari Akun?',
+                              textAlign: TextAlign.center,
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 17,
+                                fontWeight: FontWeight.w700,
+                                color: authNavy,
+                              ),
                             ),
-                          ),
-                          const SizedBox(height: 14),
-                          Text(
-                            'Keluar dari Akun?',
-                            textAlign: TextAlign.center,
-                            style: GoogleFonts.plusJakartaSans(
-                              fontSize: 17,
-                              fontWeight: FontWeight.w700,
-                              color: authNavy,
+                            const SizedBox(height: 6),
+                            Text(
+                              'Anda perlu masuk kembali untuk mengakses aplikasi.',
+                              textAlign: TextAlign.center,
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 13,
+                                color: const Color(0xFF7B6F63),
+                                height: 1.4,
+                              ),
                             ),
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            'Anda perlu masuk kembali untuk mengakses aplikasi.',
-                            textAlign: TextAlign.center,
-                            style: GoogleFonts.plusJakartaSans(
-                              fontSize: 13,
-                              color: const Color(0xFF7B6F63),
-                              height: 1.4,
-                            ),
-                          ),
-                          const SizedBox(height: 20),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: OutlinedButton(
-                                  onPressed: () =>
-                                      Navigator.pop(dialogCtx, false),
-                                  style: OutlinedButton.styleFrom(
-                                    foregroundColor: authNavy,
-                                    side: const BorderSide(
-                                      color: Color(0xFFD6CEC2),
+                            const SizedBox(height: 20),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: OutlinedButton(
+                                    onPressed: () =>
+                                        Navigator.pop(dialogCtx, false),
+                                    style: OutlinedButton.styleFrom(
+                                      foregroundColor: authNavy,
+                                      side: const BorderSide(
+                                        color: Color(0xFFD6CEC2),
+                                      ),
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
                                     ),
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(8),
-                                    ),
-                                  ),
-                                  child: Text(
-                                    'Batal',
-                                    style: GoogleFonts.plusJakartaSans(
-                                      fontWeight: FontWeight.w600,
+                                    child: Text(
+                                      'Batal',
+                                      style: GoogleFonts.plusJakartaSans(
+                                        fontWeight: FontWeight.w600,
+                                      ),
                                     ),
                                   ),
                                 ),
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: ElevatedButton(
-                                  onPressed: () =>
-                                      Navigator.pop(dialogCtx, true),
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: const Color(0xFFC62828),
-                                    foregroundColor: Colors.white,
-                                    elevation: 0,
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(8),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: ElevatedButton(
+                                    onPressed: () =>
+                                        Navigator.pop(dialogCtx, true),
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: const Color(0xFFC62828),
+                                      foregroundColor: Colors.white,
+                                      elevation: 0,
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
                                     ),
-                                  ),
-                                  child: Text(
-                                    'Ya, Keluar',
-                                    style: GoogleFonts.plusJakartaSans(
-                                      fontWeight: FontWeight.w700,
+                                    child: Text(
+                                      'Ya, Keluar',
+                                      style: GoogleFonts.plusJakartaSans(
+                                        fontWeight: FontWeight.w700,
+                                      ),
                                     ),
                                   ),
                                 ),
-                              ),
-                            ],
-                          ),
-                        ],
+                              ],
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
                     ),
                   ),
                 );
@@ -666,7 +826,7 @@ void showProfileLogoutSheet(
                 Navigator.pushNamedAndRemoveUntil(
                   context,
                   '/login',
-                  (_) => false,
+                      (_) => false,
                 );
               },
               style: ElevatedButton.styleFrom(
@@ -805,93 +965,93 @@ class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(20),
           child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Ubah Password',
-              style: GoogleFonts.plusJakartaSans(
-                fontSize: 17,
-                fontWeight: FontWeight.w700,
-                color: authNavy,
-              ),
-            ),
-            const SizedBox(height: 14),
-            TextField(
-              controller: _oldCtrl,
-              obscureText: _hideOld,
-              decoration: _dec(
-                'Password lama',
-                _hideOld,
-                () => setState(() => _hideOld = !_hideOld),
-              ),
-            ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: _newCtrl,
-              obscureText: _hideNew,
-              decoration: _dec(
-                'Password baru (min. 6 karakter)',
-                _hideNew,
-                () => setState(() => _hideNew = !_hideNew),
-              ),
-            ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: _confirmCtrl,
-              obscureText: _hideConfirm,
-              decoration: _dec(
-                'Konfirmasi password baru',
-                _hideConfirm,
-                () => setState(() => _hideConfirm = !_hideConfirm),
-              ),
-            ),
-            if (_error != null) ...[
-              const SizedBox(height: 10),
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
               Text(
-                _error!,
+                'Ubah Password',
                 style: GoogleFonts.plusJakartaSans(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w500,
-                  color: const Color(0xFFC62828),
+                  fontSize: 17,
+                  fontWeight: FontWeight.w700,
+                  color: authNavy,
                 ),
               ),
-            ],
-            const SizedBox(height: 18),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: _loading ? null : () => Navigator.pop(context),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: authNavy,
-                      side: const BorderSide(color: Color(0xFFD6CEC2)),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                    ),
-                    child: const Text('Batal'),
-                  ),
+              const SizedBox(height: 14),
+              TextField(
+                controller: _oldCtrl,
+                obscureText: _hideOld,
+                decoration: _dec(
+                  'Password lama',
+                  _hideOld,
+                      () => setState(() => _hideOld = !_hideOld),
                 ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: ElevatedButton(
-                    onPressed: _loading ? null : _submit,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: authOrange,
-                      foregroundColor: Colors.white,
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                    ),
-                    child: Text(_loading ? 'Menyimpan...' : 'Simpan'),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: _newCtrl,
+                obscureText: _hideNew,
+                decoration: _dec(
+                  'Password baru (min. 6 karakter)',
+                  _hideNew,
+                      () => setState(() => _hideNew = !_hideNew),
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: _confirmCtrl,
+                obscureText: _hideConfirm,
+                decoration: _dec(
+                  'Konfirmasi password baru',
+                  _hideConfirm,
+                      () => setState(() => _hideConfirm = !_hideConfirm),
+                ),
+              ),
+              if (_error != null) ...[
+                const SizedBox(height: 10),
+                Text(
+                  _error!,
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                    color: const Color(0xFFC62828),
                   ),
                 ),
               ],
-            ),
-          ],
-        ),
+              const SizedBox(height: 18),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: _loading ? null : () => Navigator.pop(context),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: authNavy,
+                        side: const BorderSide(color: Color(0xFFD6CEC2)),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                      ),
+                      child: const Text('Batal'),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: ElevatedButton(
+                      onPressed: _loading ? null : _submit,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: authOrange,
+                        foregroundColor: Colors.white,
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                      ),
+                      child: Text(_loading ? 'Menyimpan...' : 'Simpan'),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );
