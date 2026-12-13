@@ -109,7 +109,7 @@ List<_Gerak> _susunGerakan({
       out.add(_Gerak(
         it.name,
         'Variance',
-        it.formatQty(it.diff, withSign: true),
+        _fmtQty(it.diff, it.unitKey, sign: it.diff > 0 ? '+' : ''),
         at,
         it.diff > 0,
         it.ingredientId,
@@ -1033,13 +1033,13 @@ class _GerakThumb extends StatelessWidget {
   final Color bg;
   final Color iconColor;
   const _GerakThumb(
-    this.photoUrl, {
-    this.categoryKey = 'lainnya',
-    this.size = 44,
-    this.radius = 12,
-    this.bg = KP.cream,
-    this.iconColor = KP.brown,
-  });
+      this.photoUrl, {
+        this.categoryKey = 'lainnya',
+        this.size = 44,
+        this.radius = 12,
+        this.bg = KP.cream,
+        this.iconColor = KP.brown,
+      });
 
   @override
   Widget build(BuildContext context) {
