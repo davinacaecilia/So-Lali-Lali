@@ -7,6 +7,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart' show SnackBar, Text;
 import '../app_navigator.dart';
 import 'company_service.dart';
+import 'notif_service.dart';
+import 'background_task.dart';
 
 /// Error yang pesannya sudah siap ditampilkan ke user.
 class AuthException implements Exception {
@@ -258,6 +260,8 @@ class AuthService {
   /// Pantau dokumen `users/{uid}`. Kalau akun dinonaktifkan Owner (atau dihapus)
   /// saat sedang dipakai, otomatis keluar dan kembali ke halaman login.
   void _startAccountWatch(String uid) {
+    NotifService.requestPermission().catchError((_) {});
+    startBackgroundCheck().catchError((_) {});
     _accountSub?.cancel();
     _accountSub = _db.collection('users').doc(uid).snapshots().listen(
           (snap) {
@@ -289,6 +293,7 @@ class AuthService {
   }
 
   Future<void> logout() async {
+    stopBackgroundCheck().catchError((_) {});
     _accountSub?.cancel();
     _accountSub = null;
     CompanyService.instance.clear();

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:tubes/services/notif_service.dart';
+import 'package:tubes/services/background_task.dart';
 import 'firebase_options.dart';
 import 'app_navigator.dart';
 
@@ -19,6 +21,7 @@ import 'auth/verifikasi_akun.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  await NotifService.init();
   runApp(const MyApp());
 }
 
