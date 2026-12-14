@@ -1,0 +1,754 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Helper Functions
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function userExists() {
+      return exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function getUserData() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function isActiveUser() {
+      return isAuthenticated() && userExists() && getUserData().isActive == true;
+    }
+
+    function hasRole(role) {
+      return isActiveUser() && getUserData().role == role;
+    }
+
+    function hasAnyRole(roles) {
+      return isActiveUser() && getUserData().role in roles;
+    }
+
+    function isOwnerRole() {
+      return hasRole('owner');
+    }
+
+    function isStaffAdmin() {
+      return hasAnyRole(['owner', 'purchasing']);
+    }
+
+    function isOpsStaff() {
+      return hasAnyRole(['owner', 'purchasing', 'kitchen']);
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function validString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidOptionalString(field, minLen, maxLen) {
+      return !(field in request.resource.data) ||
+             validString(request.resource.data[field], minLen, maxLen);
+    }
+
+    function isValidOptionalTimestamp(field) {
+      return !(field in request.resource.data) ||
+             request.resource.data[field] is timestamp;
+    }
+
+    function isValidUrl(url) {
+      return url is string &&
+             url.size() <= 500 &&
+             (url.matches('^https://.*') || url.matches('^http://.*'));
+    }
+
+    function isValidOptionalUrl(field) {
+      return !(field in request.resource.data) ||
+             isValidUrl(request.resource.data[field]);
+    }
+
+
+    // ---- Multi-perusahaan (tenant) ----
+    // ownerId perusahaan: untuk Owner = uid-nya, untuk staff = uid Owner pembuatnya.
+    function companyId() {
+      return getUserData().ownerId;
+    }
+
+    // Dokumen yang sudah ada milik perusahaan user (untuk update/delete).
+    function inCompany() {
+      return resource.data.ownerId == companyId();
+    }
+
+    // Untuk read: dokumen yang belum ada (get id yang belum dibuat) tetap
+    // boleh dibaca supaya pola "cek lalu buat" tetap jalan.
+    function canSee() {
+      return resource == null || resource.data.ownerId == companyId();
+    }
+
+    // Dokumen baru harus ditandai dengan perusahaan user.
+    function newInCompany() {
+      return request.resource.data.ownerId == companyId();
+    }
+
+    function ingredientInCompany(id) {
+      return get(/databases/$(database)/documents/ingredients/$(id)).data.ownerId == companyId();
+    }
+
+    function ingredientInCompanyAfter(id) {
+      return getAfter(/databases/$(database)/documents/ingredients/$(id)).data.ownerId == companyId();
+    }
+
+    function supplierInCompany(id) {
+      return get(/databases/$(database)/documents/suppliers/$(id)).data.ownerId == companyId();
+    }
+
+    function supplierInCompanyAfter(id) {
+      return getAfter(/databases/$(database)/documents/suppliers/$(id)).data.ownerId == companyId();
+    }
+
+    function poInCompany(id) {
+      return get(/databases/$(database)/documents/purchase_orders/$(id)).data.ownerId == companyId();
+    }
+
+    function companyCounter(counterId) {
+      return counterId in [
+        companyId() + '_ingredients',
+        companyId() + '_menus',
+        companyId() + '_suppliers'
+      ] || counterId.matches(companyId() + '_rr-[0-9]{6}');
+    }
+
+    function poCounter(counterId) {
+      return counterId.matches(companyId() + '_po-[0-9]{6}');
+    }
+
+    function trxCounter(counterId) {
+      return counterId.matches(companyId() + '_trx-[0-9]{6}');
+    }
+
+
+    // Domain Validators
+
+
+    function isValidUser(data) {
+      return hasOnlyAllowedFields([
+               'ownerId',
+               'name', 'email', 'role', 'isActive',
+               'businessName', 'createdBy', 'createdAt'
+             ]) &&
+             hasRequiredFields([
+               'ownerId','name', 'email', 'role', 'isActive', 'createdAt']) &&
+             validString(data.ownerId, 1, 128) &&
+             validString(data.name, 0, 100) &&
+             validString(data.email, 1, 150) &&
+             data.role in ['owner', 'purchasing', 'kitchen', 'cashier'] &&
+             data.isActive is bool &&
+             isValidOptionalString('businessName', 0, 100) &&
+             isValidOptionalString('createdBy', 1, 128) &&
+             data.createdAt is timestamp;
+    }
+
+    function isValidCounter(data) {
+      return hasOnlyAllowedFields(['last']) &&
+             hasRequiredFields(['last']) &&
+             data.last is int &&
+             data.last >= 1;
+    }
+
+    function isValidIngredient(data) {
+      return hasOnlyAllowedFields([
+               'ownerId',
+               'code', 'name', 'categoryKey', 'unitKey', 'minStock',
+               'shelfLifeValue', 'shelfLifeUnit', 'totalStock', 'batchCounter',
+               'nearestExpiry', 'isActive', 'photoUrl', 'mainSupplierId',
+               'createdBy', 'createdAt', 'updatedAt'
+             ]) &&
+             hasRequiredFields([
+               'ownerId',
+               'code', 'name', 'categoryKey', 'unitKey', 'minStock',
+               'shelfLifeValue', 'shelfLifeUnit', 'totalStock', 'batchCounter',
+               'isActive', 'createdAt', 'updatedAt'
+             ]) &&
+             validString(data.ownerId, 1, 128) &&
+             validString(data.code, 1, 30) &&
+             validString(data.name, 1, 100) &&
+             validString(data.categoryKey, 1, 50) &&
+             validString(data.unitKey, 1, 20) &&
+             data.minStock is int && data.minStock >= 0 &&
+             data.shelfLifeValue is int && data.shelfLifeValue >= 0 &&
+             data.shelfLifeUnit in ['hari', 'minggu', 'bulan'] &&
+             data.totalStock is int && data.totalStock >= 0 &&
+             data.batchCounter is int && data.batchCounter >= 0 &&
+             isValidOptionalTimestamp('nearestExpiry') &&
+             data.isActive is bool &&
+             isValidOptionalUrl('photoUrl') &&
+             isValidOptionalString('mainSupplierId', 1, 128) &&
+             isValidOptionalString('createdBy', 1, 128) &&
+             data.createdAt is timestamp &&
+             data.updatedAt is timestamp;
+    }
+
+    function isValidBatch(data) {
+      return hasOnlyAllowedFields([
+               'batchNumber', 'quantity', 'initialQuantity',
+               'expiryDate', 'receivedAt'
+             ]) &&
+             hasRequiredFields([
+               'batchNumber', 'quantity', 'initialQuantity',
+               'expiryDate', 'receivedAt'
+             ]) &&
+             data.batchNumber is int && data.batchNumber >= 1 &&
+             data.quantity is int && data.quantity >= 0 &&
+             data.initialQuantity is int && data.initialQuantity >= 1 &&
+             data.expiryDate is timestamp &&
+             data.receivedAt is timestamp;
+    }
+
+    function isValidMenu(data) {
+      return hasOnlyAllowedFields([
+               'ownerId',
+               'code', 'name', 'categoryKey', 'price', 'recipe',
+               'photoUrl', 'isActive', 'createdBy', 'createdAt', 'updatedAt'
+             ]) &&
+             hasRequiredFields([
+               'ownerId',
+               'code', 'name', 'categoryKey', 'price', 'recipe',
+               'isActive', 'createdAt', 'updatedAt'
+             ]) &&
+             validString(data.ownerId, 1, 128) &&
+             validString(data.code, 1, 30) &&
+             validString(data.name, 1, 100) &&
+             validString(data.categoryKey, 1, 50) &&
+             data.price is int && data.price > 0 &&
+             data.recipe is list && data.recipe.size() <= 100 &&
+             isValidOptionalUrl('photoUrl') &&
+             data.isActive is bool &&
+             isValidOptionalString('createdBy', 1, 128) &&
+             data.createdAt is timestamp &&
+             data.updatedAt is timestamp;
+    }
+
+    function isValidSupplier(data) {
+      return hasOnlyAllowedFields([
+               'ownerId',
+               'code', 'name', 'pic', 'phone', 'email', 'address',
+               'paymentTerm', 'isActive', 'isDeleted', 'categoryKeys',
+               'createdAt', 'updatedAt'
+             ]) &&
+             hasRequiredFields([
+               'ownerId',
+               'code', 'name', 'pic', 'phone', 'email', 'address',
+               'paymentTerm', 'isActive', 'isDeleted', 'categoryKeys',
+               'createdAt', 'updatedAt'
+             ]) &&
+             validString(data.ownerId, 1, 128) &&
+             validString(data.code, 1, 30) &&
+             validString(data.name, 1, 100) &&
+             validString(data.pic, 1, 100) &&
+             validString(data.phone, 0, 30) &&
+             validString(data.email, 0, 150) &&
+             validString(data.address, 0, 300) &&
+             validString(data.paymentTerm, 0, 50) &&
+             data.isActive is bool &&
+             data.isDeleted is bool &&
+             data.categoryKeys is list && data.categoryKeys.size() <= 20 &&
+             data.createdAt is timestamp &&
+             data.updatedAt is timestamp;
+    }
+
+    function isValidSupplierItem(data, itemId) {
+      return hasOnlyAllowedFields(['ingredientId', 'price', 'createdAt']) &&
+             hasRequiredFields(['ingredientId', 'price', 'createdAt']) &&
+             validString(data.ingredientId, 1, 128) &&
+             data.ingredientId == itemId &&
+             data.price is int && data.price > 0 &&
+             data.createdAt is timestamp;
+    }
+
+    function isValidRestockRequest(data) {
+      return hasOnlyAllowedFields([
+               'ownerId',
+               'code', 'status', 'requestedBy', 'requestedByName',
+               'neededBy', 'items', 'createdAt',
+               'decidedBy', 'decidedAt', 'rejectReason',
+               'processedAt', 'poCreatedAt'
+             ]) &&
+             hasRequiredFields([
+               'ownerId',
+               'code', 'status', 'requestedBy', 'requestedByName',
+               'neededBy', 'items', 'createdAt'
+             ]) &&
+             validString(data.ownerId, 1, 128) &&
+             validString(data.code, 1, 30) &&
+             data.status in ['diajukan', 'disetujui', 'ditolak', 'diproses', 'selesai'] &&
+             validString(data.requestedBy, 1, 128) &&
+             validString(data.requestedByName, 0, 100) &&
+             data.neededBy is timestamp &&
+             data.items is list && data.items.size() >= 1 && data.items.size() <= 100 &&
+             data.createdAt is timestamp &&
+             isValidOptionalString('decidedBy', 1, 128) &&
+             isValidOptionalTimestamp('decidedAt') &&
+             isValidOptionalString('rejectReason', 0, 500) &&
+             isValidOptionalTimestamp('processedAt') &&
+             isValidOptionalTimestamp('poCreatedAt');
+    }
+
+    function isValidPurchaseOrder(data) {
+      return hasOnlyAllowedFields([
+               'ownerId',
+               'code', 'supplierId', 'supplierName', 'status',
+               'requestedBy', 'requestedByName', 'requestCode',
+               'createdAt', 'items', 'total',
+               'decidedBy', 'decidedAt', 'rejectReason', 'receivedAt'
+             ]) &&
+             hasRequiredFields([
+               'ownerId',
+               'code', 'supplierId', 'supplierName', 'status',
+               'requestedBy', 'requestedByName', 'createdAt', 'items', 'total'
+             ]) &&
+             validString(data.ownerId, 1, 128) &&
+             validString(data.code, 1, 30) &&
+             validString(data.supplierId, 0, 128) &&
+             validString(data.supplierName, 1, 100) &&
+             data.status in ['draft', 'menunggu', 'diproses', 'ditolak', 'diterima'] &&
+             validString(data.requestedBy, 1, 128) &&
+             validString(data.requestedByName, 0, 100) &&
+             (!('requestCode' in data) ||
+              data.requestCode == null ||
+              validString(data.requestCode, 1, 30)) &&
+             data.createdAt is timestamp &&
+             data.items is list && data.items.size() >= 1 && data.items.size() <= 100 &&
+             data.total is int && data.total >= 0 &&
+             isValidOptionalString('decidedBy', 1, 128) &&
+             isValidOptionalTimestamp('decidedAt') &&
+             isValidOptionalString('rejectReason', 0, 500) &&
+             isValidOptionalTimestamp('receivedAt');
+    }
+
+    function isValidReceipt(data) {
+      return hasOnlyAllowedFields([
+               'ownerId',
+               'number', 'items', 'photoUrl', 'createdBy', 'createdByName', 'createdAt'
+             ]) &&
+             hasRequiredFields([
+               'ownerId',
+               'number', 'items', 'photoUrl', 'createdBy', 'createdByName', 'createdAt'
+             ]) &&
+             validString(data.ownerId, 1, 128) &&
+             data.number is int && data.number >= 1 &&
+             data.items is list && data.items.size() >= 1 && data.items.size() <= 100 &&
+             isValidUrl(data.photoUrl) &&
+             validString(data.createdBy, 1, 128) &&
+             validString(data.createdByName, 0, 100) &&
+             data.createdAt is timestamp;
+    }
+
+    function isValidWaste(data) {
+      return hasOnlyAllowedFields([
+               'ownerId',
+               'ingredientId', 'ingredientName', 'categoryKey', 'unitKey',
+               'batchId', 'batchNumber', 'batchLabel', 'quantity',
+               'reason', 'photoUrl', 'createdBy', 'createdByName', 'createdAt'
+             ]) &&
+             hasRequiredFields([
+               'ownerId',
+               'ingredientId', 'ingredientName', 'categoryKey', 'unitKey',
+               'batchId', 'batchNumber', 'batchLabel', 'quantity',
+               'reason', 'photoUrl', 'createdBy', 'createdByName', 'createdAt'
+             ]) &&
+             validString(data.ownerId, 1, 128) &&
+             validString(data.ingredientId, 1, 128) &&
+             validString(data.ingredientName, 0, 100) &&
+             validString(data.categoryKey, 1, 50) &&
+             validString(data.unitKey, 1, 20) &&
+             validString(data.batchId, 1, 128) &&
+             data.batchNumber is int && data.batchNumber >= 0 &&
+             validString(data.batchLabel, 1, 30) &&
+             data.quantity is int && data.quantity > 0 &&
+             data.reason in ['Rusak', 'Tumpah', 'Expired'] &&
+             (
+               (data.reason == 'Expired' && (data.photoUrl == null || isValidUrl(data.photoUrl))) ||
+               (data.reason in ['Rusak', 'Tumpah'] && isValidUrl(data.photoUrl))
+             ) &&
+             validString(data.createdBy, 1, 128) &&
+             validString(data.createdByName, 0, 100) &&
+             data.createdAt is timestamp;
+    }
+
+        function isValidOpname(data) {
+      return hasOnlyAllowedFields([
+               'ownerId',
+               'title', 'startDate', 'endDate', 'status', 'items',
+               'createdBy', 'createdByName', 'createdAt',
+               'submittedBy', 'submittedByName', 'submittedAt',
+               'reviewedBy', 'reviewedByName', 'reviewedAt', 'note',
+               'photoUrl'
+             ]) &&
+             hasRequiredFields([
+               'ownerId',
+               'title', 'startDate', 'endDate', 'status', 'items',
+               'createdBy', 'createdByName', 'createdAt'
+             ]) &&
+             validString(data.ownerId, 1, 128) &&
+             validString(data.title, 1, 100) &&
+             data.startDate is timestamp &&
+             data.endDate is timestamp &&
+             data.status in ['draft', 'menunggu', 'selesai', 'ditolak'] &&
+             data.items is list && data.items.size() >= 1 && data.items.size() <= 500 &&
+             validString(data.createdBy, 1, 128) &&
+             validString(data.createdByName, 0, 100) &&
+             data.createdAt is timestamp &&
+             isValidOptionalString('submittedBy', 1, 128) &&
+             isValidOptionalString('submittedByName', 0, 100) &&
+             isValidOptionalTimestamp('submittedAt') &&
+             isValidOptionalString('reviewedBy', 1, 128) &&
+             isValidOptionalString('reviewedByName', 0, 100) &&
+             isValidOptionalTimestamp('reviewedAt') &&
+             isValidOptionalString('note', 0, 500) &&
+             isValidOptionalUrl('photoUrl');
+    }
+
+
+    // Collection Rules
+    // Semua koleksi bisnis dibatasi per perusahaan lewat field ownerId.
+    // Query dari aplikasi wajib memakai where('ownerId', isEqualTo: <ownerId user>).
+
+    // Users:
+    // - Profil sendiri boleh dibaca user itu sendiri.
+    // - Owner hanya melihat/mengubah staff yang dibuatnya (ownerId == uid Owner).
+    // - Owner mendaftar sendiri dengan ownerId == uid-nya.
+    match /users/{userId} {
+      allow read: if isOwner(userId) ||
+                     (isOwnerRole() &&
+                      resource.data.ownerId == request.auth.uid &&
+                      resource.data.role in ['purchasing', 'kitchen', 'cashier']) ||
+                     // Staff boleh membaca profil Owner perusahaannya (nama perusahaan).
+                     (isActiveUser() && userId == companyId());
+
+      allow create: if isValidUser(request.resource.data) &&
+                       request.resource.data.isActive == true &&
+                       (
+                         (isOwner(userId) &&
+                          !exists(/databases/$(database)/documents/users/$(userId)) &&
+                          request.resource.data.role == 'owner' &&
+                          request.resource.data.ownerId == userId) ||
+                         (isOwnerRole() &&
+                          request.resource.data.role in ['purchasing', 'kitchen', 'cashier'] &&
+                          request.resource.data.createdBy == request.auth.uid &&
+                          request.resource.data.ownerId == request.auth.uid)
+                       );
+
+      allow update: if isOwnerRole() &&
+                       resource.data.role in ['purchasing', 'kitchen', 'cashier'] &&
+                       resource.data.ownerId == request.auth.uid &&
+                       isValidUser(request.resource.data) &&
+                       areImmutableFieldsUnchanged([
+                         'name', 'email', 'role', 'businessName', 'createdBy', 'createdAt', 'ownerId'
+                       ]);
+
+      // Owner boleh mengisi / mengubah nama perusahaannya sendiri
+      // (mis. akun Google yang belum mengisi saat daftar). Hanya field businessName.
+      allow update: if isOwner(userId) &&
+                       isOwnerRole() &&
+                       isValidUser(request.resource.data) &&
+                       request.resource.data.diff(resource.data).affectedKeys()
+                         .hasOnly(['businessName']);
+
+      allow delete: if false;
+    }
+
+    // Counters: nomor urut per perusahaan. ID dokumen diawali ownerId, mis.
+    // `{ownerId}_ingredients`, `{ownerId}_po-261210`, `{ownerId}_trx-261210`.
+    match /counters/{counterId} {
+      allow read: if (isOpsStaff() && companyCounter(counterId)) ||
+                     (hasRole('purchasing') && poCounter(counterId)) ||
+                     (hasRole('cashier') && trxCounter(counterId));
+
+      allow create: if isValidCounter(request.resource.data) &&
+                       request.resource.data.last <= 100 &&
+                       ((isOpsStaff() && companyCounter(counterId)) ||
+                        (hasRole('purchasing') && poCounter(counterId)) ||
+                        (hasRole('cashier') && trxCounter(counterId)));
+
+      // PO bisa membuat beberapa kode sekaligus, jadi naik > 1 diperbolehkan (maks 100).
+      allow update: if isValidCounter(request.resource.data) &&
+                       request.resource.data.last > resource.data.last &&
+                       request.resource.data.last <= resource.data.last + 100 &&
+                       ((isOpsStaff() && companyCounter(counterId)) ||
+                        (hasRole('purchasing') && poCounter(counterId)) ||
+                        (hasRole('cashier') && trxCounter(counterId)));
+
+      allow delete: if false;
+    }
+
+    // Ingredients & Batches (per perusahaan)
+    match /ingredients/{ingredientId} {
+      allow read: if isActiveUser() && canSee();
+
+      allow create: if isStaffAdmin() &&
+                       newInCompany() &&
+                       isValidIngredient(request.resource.data) &&
+                       (!('createdBy' in request.resource.data) ||
+                        request.resource.data.createdBy == request.auth.uid);
+
+      allow update: if inCompany() &&
+                       isValidIngredient(request.resource.data) &&
+                       areImmutableFieldsUnchanged(['code', 'unitKey', 'createdBy', 'createdAt', 'ownerId']) &&
+                       (
+                         isStaffAdmin() ||
+                         (hasAnyRole(['kitchen', 'cashier']) &&
+                          request.resource.data.diff(resource.data).affectedKeys()
+                            .hasOnly(['totalStock', 'nearestExpiry', 'updatedAt']))
+                       );
+
+      allow delete: if false;
+
+      match /batches/{batchId} {
+        allow read: if isActiveUser() && ingredientInCompany(ingredientId);
+
+        allow create: if isStaffAdmin() &&
+                         isValidBatch(request.resource.data) &&
+                         ingredientInCompanyAfter(ingredientId);
+
+        allow update: if ingredientInCompany(ingredientId) &&
+                         (isOpsStaff() ||
+                          (hasRole('cashier') &&
+                           request.resource.data.diff(resource.data).affectedKeys()
+                             .hasOnly(['quantity']))) &&
+                         isValidBatch(request.resource.data) &&
+                         areImmutableFieldsUnchanged([
+                           'batchNumber', 'initialQuantity', 'expiryDate', 'receivedAt'
+                         ]);
+
+        allow delete: if false;
+      }
+    }
+
+    // Menus (per perusahaan): dibaca semua user aktif, ditulis owner & purchasing.
+    match /menus/{menuId} {
+      allow read: if isActiveUser() && canSee();
+
+      allow create: if isStaffAdmin() &&
+                       newInCompany() &&
+                       isValidMenu(request.resource.data) &&
+                       (!('createdBy' in request.resource.data) ||
+                        request.resource.data.createdBy == request.auth.uid);
+
+      allow update: if isStaffAdmin() &&
+                       inCompany() &&
+                       isValidMenu(request.resource.data) &&
+                       areImmutableFieldsUnchanged(['code', 'createdBy', 'createdAt', 'ownerId']);
+
+      allow delete: if false;
+    }
+
+    // Suppliers & Supplier Items (per perusahaan)
+    // - Baca: owner dan purchasing. Tulis: owner saja.
+    match /suppliers/{supplierId} {
+      allow read: if isStaffAdmin() && canSee();
+
+      allow create: if isOwnerRole() &&
+                       newInCompany() &&
+                       isValidSupplier(request.resource.data);
+
+      allow update: if isOwnerRole() &&
+                       inCompany() &&
+                       isValidSupplier(request.resource.data) &&
+                       areImmutableFieldsUnchanged(['code', 'createdAt', 'ownerId']);
+
+      allow delete: if false;
+
+      match /items/{itemId} {
+        allow read: if isStaffAdmin() && supplierInCompany(supplierId);
+
+        allow create: if isOwnerRole() &&
+                         isValidSupplierItem(request.resource.data, itemId) &&
+                         supplierInCompanyAfter(supplierId);
+
+        allow update: if isOwnerRole() &&
+                         supplierInCompany(supplierId) &&
+                         isValidSupplierItem(request.resource.data, itemId) &&
+                         areImmutableFieldsUnchanged(['ingredientId', 'createdAt']);
+
+        allow delete: if isOwnerRole() && supplierInCompany(supplierId);
+      }
+    }
+
+    // Restock Requests (per perusahaan)
+    match /restock_requests/{requestId} {
+      allow read: if isOpsStaff() && canSee();
+
+      allow create: if isOpsStaff() &&
+                       newInCompany() &&
+                       isValidRestockRequest(request.resource.data) &&
+                       request.resource.data.status == 'diajukan' &&
+                       request.resource.data.requestedBy == request.auth.uid;
+
+      allow update: if inCompany() &&
+                       isValidRestockRequest(request.resource.data) &&
+                       (
+                         (isOwnerRole() &&
+                          resource.data.status == 'diajukan' &&
+                          request.resource.data.status in ['disetujui', 'ditolak'] &&
+                          request.resource.data.decidedBy == request.auth.uid &&
+                          areImmutableFieldsUnchanged([
+                            'code', 'requestedBy', 'requestedByName', 'neededBy', 'items', 'createdAt', 'ownerId'
+                          ])) ||
+                         (isStaffAdmin() &&
+                          ((resource.data.status == 'disetujui' && request.resource.data.status == 'diproses') ||
+                           (resource.data.status == 'diproses' && request.resource.data.status == 'selesai')) &&
+                          areImmutableFieldsUnchanged([
+                            'code', 'requestedBy', 'requestedByName', 'neededBy', 'items',
+                            'createdAt', 'decidedBy', 'decidedAt', 'rejectReason', 'ownerId'
+                          ]))
+                       );
+
+      allow delete: if false;
+    }
+
+    // Purchase Orders (per perusahaan) + penerimaan barang
+    match /purchase_orders/{poId} {
+      allow read: if isStaffAdmin() && canSee();
+
+      allow create: if hasRole('purchasing') &&
+                       newInCompany() &&
+                       isValidPurchaseOrder(request.resource.data) &&
+                       request.resource.data.status in ['draft', 'menunggu'] &&
+                       request.resource.data.requestedBy == request.auth.uid;
+
+      allow update: if inCompany() &&
+                       isValidPurchaseOrder(request.resource.data) &&
+                       areImmutableFieldsUnchanged([
+                         'code', 'supplierId', 'supplierName', 'requestedBy',
+                         'requestedByName', 'requestCode', 'createdAt', 'items', 'total', 'ownerId'
+                       ]) &&
+                       (
+                         (hasRole('purchasing') &&
+                          resource.data.status == 'draft' &&
+                          request.resource.data.status == 'menunggu') ||
+                         (isOwnerRole() &&
+                          resource.data.status == 'menunggu' &&
+                          request.resource.data.status in ['diproses', 'ditolak'] &&
+                          request.resource.data.decidedBy == request.auth.uid) ||
+                         (hasRole('purchasing') &&
+                          resource.data.status == 'diproses' &&
+                          request.resource.data.status == 'diterima')
+                       );
+
+      allow delete: if false;
+
+      match /receipts/{receiptId} {
+        allow read: if isStaffAdmin() && poInCompany(poId);
+
+        allow create: if hasRole('purchasing') &&
+                         newInCompany() &&
+                         isValidReceipt(request.resource.data) &&
+                         request.resource.data.createdBy == request.auth.uid &&
+                         poInCompany(poId) &&
+                         get(/databases/$(database)/documents/purchase_orders/$(poId)).data.status == 'diproses';
+
+        allow update, delete: if false;
+      }
+    }
+
+    // Semua penerimaan lintas PO (collection group). Query wajib memakai
+    // where('ownerId', isEqualTo: ...) dan butuh indeks collection-group.
+    match /{path=**}/receipts/{receiptId} {
+      allow read: if isStaffAdmin() && resource.data.ownerId == companyId();
+    }
+
+    // Wastes (per perusahaan, log audit tidak bisa diubah)
+    match /wastes/{wasteId} {
+      allow read: if isOpsStaff() && canSee();
+
+      allow create: if isOpsStaff() &&
+                       newInCompany() &&
+                       isValidWaste(request.resource.data) &&
+                       (request.resource.data.createdBy == request.auth.uid ||
+                        (request.resource.data.reason == 'Expired' &&
+                         request.resource.data.createdBy == 'system'));
+
+      allow update, delete: if false;
+    }
+
+    // Opnames (per perusahaan)
+    match /opnames/{sessionId} {
+      allow read: if isActiveUser() && canSee();
+
+      allow create: if isOpsStaff() &&
+                       newInCompany() &&
+                       isValidOpname(request.resource.data) &&
+                       request.resource.data.status == 'draft' &&
+                       request.resource.data.createdBy == request.auth.uid;
+
+      allow update: if inCompany() &&
+                       isValidOpname(request.resource.data) &&
+                       (
+                         (isOpsStaff() &&
+                          resource.data.status == 'draft' &&
+                          request.resource.data.status == 'draft' &&
+                          areImmutableFieldsUnchanged([
+                            'title', 'startDate', 'endDate', 'status',
+                            'createdBy', 'createdByName', 'createdAt', 'ownerId'
+                          ])) ||
+                         (isOpsStaff() &&
+                          resource.data.status == 'draft' &&
+                          request.resource.data.status == 'menunggu' &&
+                          request.resource.data.submittedBy == request.auth.uid &&
+                          areImmutableFieldsUnchanged([
+                            'title', 'startDate', 'endDate', 'items',
+                            'createdBy', 'createdByName', 'createdAt', 'ownerId'
+                          ])) ||
+                         (isOwnerRole() &&
+                          resource.data.status == 'menunggu' &&
+                          request.resource.data.status in ['selesai', 'ditolak', 'draft'] &&
+                          request.resource.data.reviewedBy == request.auth.uid &&
+                          areImmutableFieldsUnchanged([
+                            'title', 'startDate', 'endDate', 'items',
+                            'createdBy', 'createdByName', 'createdAt',
+                            'submittedBy', 'submittedByName', 'submittedAt', 'ownerId'
+                          ]))
+                       );
+
+      allow delete: if false;
+    }
+
+    // Transactions (per perusahaan)
+    match /transactions/{trxId} {
+      allow read: if hasAnyRole(['owner', 'cashier']) && canSee();
+
+      allow create: if hasRole('cashier') &&
+                       newInCompany() &&
+                       request.resource.data.status == 'diproses' &&
+                       request.resource.data.cashierId == request.auth.uid;
+
+      allow update: if hasRole('cashier') &&
+                       inCompany() &&
+                       resource.data.status == 'diproses' &&
+                       request.resource.data.status in ['selesai', 'dibatalkan'] &&
+                       request.resource.data.diff(resource.data).affectedKeys()
+                         .hasOnly(['status', 'cancelReason', 'updatedAt']);
+
+      allow delete: if false;
+    }
+
+    // Default deny all other paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
