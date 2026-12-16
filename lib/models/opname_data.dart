@@ -55,14 +55,17 @@ class OpnameLineItem {
       physicalStock == null ? null : physicalStock! / unit.factor;
   double get displayDiff => diff / unit.factor;
 
-  String formatQty(int baseQty, {bool withSign = false}) {
+  String formatValue(int baseQty, {bool withSign = false}) {
     final val = baseQty / unit.factor;
     final formatted = val == val.roundToDouble()
         ? val.round().toString()
-        : val.toStringAsFixed(2).replaceFirst(RegExp(r'\.?0+$'), '');
+        : val.toStringAsFixed(6).replaceFirst(RegExp(r'\.?0+$'), '');
     final prefix = withSign && baseQty > 0 ? '+' : '';
-    return '$prefix$formatted ${unit.label}';
+    return '$prefix$formatted';
   }
+
+  String formatQty(int baseQty, {bool withSign = false}) =>
+      '${formatValue(baseQty, withSign: withSign)} ${unit.label}';
 
   Map<String, dynamic> toMap() => {
         'ingredientId': ingredientId,
@@ -107,6 +110,7 @@ class OpnameSession {
   final String? createdBy;
   final String createdByName;
   final DateTime createdAt;
+  final String? submittedByName;
   final DateTime? submittedAt;
   final String? reviewedByName;
   final DateTime? reviewedAt;
@@ -123,12 +127,18 @@ class OpnameSession {
     this.createdBy,
     this.createdByName = 'Purchasing',
     required this.createdAt,
+    this.submittedByName,
     this.submittedAt,
     this.reviewedByName,
     this.reviewedAt,
     this.note,
     this.photoUrl,
   });
+
+  String get recorderName =>
+      (submittedByName != null && submittedByName!.trim().isNotEmpty)
+          ? submittedByName!
+          : createdByName;
 
   int get totalCount => items.length;
   int get countedCount => items.where((e) => e.isCounted).length;
@@ -211,6 +221,7 @@ class OpnameSession {
       createdBy: d['createdBy'] as String?,
       createdByName: (d['createdByName'] as String?) ?? 'Purchasing',
       createdAt: (d['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
+      submittedByName: d['submittedByName'] as String?,
       submittedAt: (d['submittedAt'] as Timestamp?)?.toDate(),
       reviewedByName: d['reviewedByName'] as String?,
       reviewedAt: (d['reviewedAt'] as Timestamp?)?.toDate(),

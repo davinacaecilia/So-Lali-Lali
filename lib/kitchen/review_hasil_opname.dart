@@ -256,10 +256,21 @@ class _HasilOpnameViewState extends State<HasilOpnameView> {
                     style: ks(13.5, w: FontWeight.w500, c: KP.inkSoft),
                   ),
                   const Spacer(),
-                  Text(
-                    s.createdByName,
-                    style: ks(15.5, w: FontWeight.w700, c: KP.ink),
-                  ),
+                  if (s.status == OpnameStatus.draft &&
+                      (s.submittedByName == null ||
+                          s.submittedByName!.trim().isEmpty))
+                    FutureBuilder<String?>(
+                      future: OpnameService.instance.currentUserName(),
+                      builder: (_, snap) => Text(
+                        snap.data ?? s.recorderName,
+                        style: ks(15.5, w: FontWeight.w700, c: KP.ink),
+                      ),
+                    )
+                  else
+                    Text(
+                      s.recorderName,
+                      style: ks(15.5, w: FontWeight.w700, c: KP.ink),
+                    ),
                 ],
               ),
               const Divider(height: 20, color: KP.line),

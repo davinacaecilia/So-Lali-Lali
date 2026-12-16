@@ -146,7 +146,7 @@ class _NotificationBellButtonState extends State<NotificationBellButton> {
         entries.add(_NotifEntry(
           id: 'opname_owner_${s.id}_${s.status.name}',
           title: 'Opname Menunggu Persetujuan',
-          subtitle: '${s.dateRangeLabel} · oleh ${s.createdByName}',
+          subtitle: '${s.dateRangeLabel} · oleh ${s.recorderName}',
           icon: Icons.assignment_outlined,
           bg: const Color(0xFFFEF3C7),
           fg: const Color(0xFFB45309),

@@ -90,13 +90,17 @@ class _ScanQrPageState extends State<ScanQrPage> {
       return;
     }
 
+    final messenger = ScaffoldMessenger.of(context);
     try {
       await OpnameService.instance.savePhysicalCount(
         sessionId: widget.sessionId,
         ingredientId: item.ingredientId,
         physicalStock: baseQty,
       );
-      if (mounted) Navigator.pop(context);
+      if (mounted) {
+        Navigator.pop(context);
+        showSuccessToast(messenger, 'Stok ${item.name} berhasil disimpan');
+      }
     } on ServiceException catch (e) {
       if (!mounted) return;
       await _scannerCtrl.start();
