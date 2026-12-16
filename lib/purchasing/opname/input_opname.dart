@@ -729,14 +729,9 @@ class _StockSheet extends StatefulWidget {
 
 class _StockSheetState extends State<_StockSheet> {
   late final TextEditingController _c = TextEditingController(
-    text: widget.item.displayPhysical == null
+    text: widget.item.physicalStock == null
         ? ''
-        : widget.item.displayPhysical! ==
-                widget.item.displayPhysical!.roundToDouble()
-            ? widget.item.displayPhysical!.round().toString()
-            : widget.item.displayPhysical!
-                .toStringAsFixed(2)
-                .replaceFirst(RegExp(r'\.?0+$'), ''),
+        : widget.item.formatValue(widget.item.physicalStock!),
   );
   bool _saving = false;
 
@@ -758,6 +753,7 @@ class _StockSheetState extends State<_StockSheet> {
   Future<void> _simpan() async {
     final base = _baseVal;
     if (base == null || _saving) return;
+    final messenger = ScaffoldMessenger.of(context);
     setState(() => _saving = true);
     try {
       await OpnameService.instance.savePhysicalCount(
@@ -765,7 +761,13 @@ class _StockSheetState extends State<_StockSheet> {
         ingredientId: widget.item.ingredientId,
         physicalStock: base,
       );
-      if (mounted) Navigator.pop(context);
+      if (mounted) {
+        Navigator.pop(context);
+        showSuccessToast(
+          messenger,
+          'Stok ${widget.item.name} berhasil disimpan',
+        );
+      }
     } on ServiceException catch (e) {
       if (!mounted) return;
       showErrorToast(ScaffoldMessenger.of(context), e.message);

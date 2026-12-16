@@ -36,6 +36,11 @@ class _InputOpnamePageState extends State<InputOpnamePage> {
         ingredientId: item.ingredientId,
         physicalStock: baseQty,
       );
+      if (!mounted) return;
+      showSuccessToast(
+        ScaffoldMessenger.of(context),
+        'Stok ${item.name} berhasil disimpan',
+      );
     } on ServiceException catch (e) {
       if (!mounted) return;
       showErrorToast(ScaffoldMessenger.of(context), e.message);
@@ -374,7 +379,7 @@ class _BahanRow extends StatelessWidget {
                 Text(
                   item.isCounted
                       ? item.formatQty(item.systemStock)
-                      : '${item.displaySystem == item.displaySystem.roundToDouble() ? '${item.displaySystem.toInt()},0' : item.displaySystem.toStringAsFixed(2).replaceFirst(RegExp(r'0+$'), '').replaceAll('.', ',')} ${item.unit.label}',
+                      : '${item.displaySystem == item.displaySystem.roundToDouble() ? '${item.displaySystem.toInt()},0' : item.formatValue(item.systemStock).replaceAll('.', ',')} ${item.unit.label}',
                   style: ks(14, w: FontWeight.w700),
                 ),
               ],

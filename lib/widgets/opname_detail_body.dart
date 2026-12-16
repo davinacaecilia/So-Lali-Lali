@@ -145,7 +145,7 @@ class _OpnameDetailBodyState extends State<OpnameDetailBody> {
                       ),
                       const Spacer(),
                       Text(
-                        s.createdByName,
+                        s.recorderName,
                         style: const TextStyle(
                           fontSize: 12.5,
                           fontWeight: FontWeight.w600,

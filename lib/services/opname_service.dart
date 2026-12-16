@@ -16,6 +16,22 @@ class OpnameService {
   CollectionReference<Map<String, dynamic>> get _ingredientsCol =>
       _db.collection('ingredients');
 
+  String? _cachedUid;
+  String? _cachedUserName;
+
+  Future<String?> currentUserName() async {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) return null;
+    if (_cachedUid == uid && _cachedUserName != null) {
+      return _cachedUserName;
+    }
+    final me = await _db.collection('users').doc(uid).get();
+    final name = (me.data()?['name'] as String?)?.trim();
+    _cachedUid = uid;
+    _cachedUserName = (name != null && name.isNotEmpty) ? name : null;
+    return _cachedUserName;
+  }
+
   Stream<List<OpnameSession>> watchAll() =>
       CompanyService.instance.scope(_col).snapshots().map((s) {
         final list = s.docs.map(OpnameSession.fromDoc).toList();
