@@ -4,8 +4,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart' show SnackBar, Text;
 import '../app_navigator.dart';
+import '../widgets/app_toast.dart';
 import 'company_service.dart';
 import 'notif_service.dart';
 import 'background_task.dart';
@@ -284,9 +284,10 @@ class AuthService {
       await logout();
       appNavigatorKey.currentState
           ?.pushNamedAndRemoveUntil('/login', (_) => false);
-      appMessengerKey.currentState
-        ?..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(message)));
+      final messenger = appMessengerKey.currentState;
+      if (messenger != null) {
+        showErrorToast(messenger, message);
+      }
     } finally {
       _forcingLogout = false;
     }

@@ -6,6 +6,7 @@ import '../../models/ingredient.dart' show Ingredient;
 import '../../models/purchase_order.dart' show poWaktu;
 import '../../services/ingredient_service.dart' show IngredientService;
 import '../../widgets/adaptive_layout.dart';
+import '../../widgets/app_toast.dart';
 import '../partials/colors.dart';
 import '../purchase/purchase_widgets.dart'
     show
@@ -379,8 +380,9 @@ class _InputItemPageState extends State<InputItemPage> {
     // Tanggal belum terisi otomatis (data bahan belum termuat / batas belum
     // diatur) dan belum dipilih manual: minta pilih tanggal dulu.
     if (!_manual && (!_shelfLoaded || _shelfValue <= 0)) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Pilih tanggal kadaluwarsa terlebih dahulu.')),
+      showErrorToast(
+        ScaffoldMessenger.of(context),
+        'Pilih tanggal kadaluwarsa terlebih dahulu.',
       );
       return;
     }
